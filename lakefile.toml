@@ -1,7 +1,7 @@
-name = "ATL LEAN"
+name = "ATL_LEAN"
 version = "0.1.0"
 keywords = ["math"]
-defaultTargets = ["«ATL LEAN»"]
+defaultTargets = ["CGS", "ATL","Automata","Games","ACG","LTLtoAutomata","Centraltheorem"]
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
@@ -15,4 +15,23 @@ scope = "leanprover-community"
 rev = "v4.33.1"
 
 [[lean_lib]]
-name = "«ATL LEAN»"
+name = "CGS"
+
+[[lean_lib]]
+name = "ATL"
+
+[[lean_lib]]
+name = "Automata"
+
+[[lean_lib]]
+name = "Games"
+
+[[lean_lib]]
+name = "ACG"
+
+[[lean_lib]]
+name = "LTLtoAutomata"
+
+[[lean_lib]]
+name = "Centraltheorem"
+

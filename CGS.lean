@@ -164,3 +164,32 @@ theorem heat_lock_triggers_efficient : IsSuccessor PowerPlantCGS start efficient
 
   -- Ahora Lean sí puede entrar en 'd', ver el 1 y el 2, y evaluar la tabla
   exact ⟨d, rfl⟩
+
+/--
+  Simulador interactivo de la Central Nuclear.
+  Toma un estado, el movimiento del Reactor (1 o 2) y el de la Valve (1 o 2).
+  'by decide' le dice a Lean que calcule automáticamente las pruebas matemáticas
+  para que tú no tengas que escribirlas nunca más.
+-/
+def simularPaso (s : PlantState) (r v : Nat)
+    (hr : 1 ≤ r ∧ r ≤ 2 := by decide)
+    (hv : 1 ≤ v ∧ v ≤ 2 := by decide) : PlantState :=
+  PowerPlantCGS.tau s (fun a => match a with
+    | Reactor => ⟨r, hr⟩
+    | Valve   => ⟨v, hv⟩)
+
+-- =====================================================================
+-- 🎮 ZONA DE PRUEBAS: JUEGA CON LA CENTRAL EN TIEMPO REAL
+-- =====================================================================
+
+-- Prueba 1: (start) + (heat=1, lock=2) -> Debería salir 'efficient'
+#reduce simularPaso start 1 2
+
+-- Prueba 2: (efficient) + (heat=1, lock=2) -> Debería salir 'danger'
+#reduce simularPaso efficient 1 2
+
+-- Prueba 3: (danger) + (cool=2, open=1) -> Debería salir 'underpowered'
+#reduce simularPaso danger 2 1
+
+-- Prueba 4: (shutdown) + (lo que sea=2, lo que sea=1) -> Debería salir 'start'
+#reduce simularPaso shutdown 2 1

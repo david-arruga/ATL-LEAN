@@ -1,0 +1,271 @@
+import CGS
+open Classical
+
+variable {P Agt S : Type}
+
+-- =====================================================================
+-- 1. CAMINOS INFINITOS E HISTORIALES (El out de la Estrategia)
+-- =====================================================================
+
+/-- Un camino infinito (λ) es una secuencia de estados -/
+def Path (S : Type) := Nat → S
+
+/-- Extrae la historia del camino hasta el paso n: [λ[0], λ[1], ..., λ[n]] -/
+def pathHistory (lambda : Path S) (n : Nat) : List S :=
+  (List.range (n + 1)).map lambda
+
+/-- Lema de utilidad: la historia hasta 'n' nunca está vacía porque siempre incluye λ[0] -/
+axiom history_not_empty (lambda : Path S) (n : Nat) : pathHistory lambda n ≠ []
+
+/--
+  Formalización exacta de λ ∈ out(s, F_A).
+  Un camino λ pertenece al resultado de la estrategia F_A si:
+  1. Empieza en s.
+  2. Cada paso λ[i+1] es un resultado válido (moveOutcome) del movimiento
+     dictado por la estrategia F_A basándose en TODA la historia hasta 'i'.
+-/
+def out_paths (C : CGS P Agt S) (A : Agt → Prop) (s : S) (F_A : Strategy C A) (lambda : Path S) : Prop :=
+  lambda 0 = s ∧
+  ∀ (i : Nat),
+    moveOutcome C A
+      ((pathHistory lambda i).getLast (history_not_empty lambda i))
+      (F_A (pathHistory lambda i) (history_not_empty lambda i))
+      (lambda (i + 1))
+
+-- =====================================================================
+-- 2. SINTAXIS DE LA LÓGICA ATL
+-- =====================================================================
+
+/-- Gramática inductiva de ATL -/
+inductive ATLForm (P Agt : Type)
+  | top  : ATLForm P Agt
+  | bot  : ATLForm P Agt
+  | prop : P → ATLForm P Agt
+  | neg  : ATLForm P Agt → ATLForm P Agt
+  | or   : ATLForm P Agt → ATLForm P Agt → ATLForm P Agt
+  | ax   : (Agt → Prop) → ATLForm P Agt → ATLForm P Agt
+  | ag   : (Agt → Prop) → ATLForm P Agt → ATLForm P Agt
+  | au   : (Agt → Prop) → ATLForm P Agt → ATLForm P Agt → ATLForm P Agt
+
+-- =====================================================================
+-- 3. SEMÁNTICA: RELACIÓN DE SATISFACCIÓN (s ⊨ φ)
+-- =====================================================================
+
+/-- Mapeo recursivo directo de la Definición Semántica de la tesis -/
+def models (C : CGS P Agt S) (s : S) : ATLForm P Agt → Prop
+  | ATLForm.top    => True
+  | ATLForm.bot    => False
+  | ATLForm.prop p => C.labeling s p
+  | ATLForm.neg f  => ¬ models C s f
+  | ATLForm.or f g => models C s f ∨ models C s g
+
+  -- ⟨⟨A⟩⟩ X φ
+  | ATLForm.ax A f =>
+      ∃ (muA : CoalitionMove C A s),
+        ∀ (s' : S), moveOutcome C A s muA s' → models C s' f
+
+  -- ⟨⟨A⟩⟩ G φ
+  | ATLForm.ag A f =>
+      ∃ (F_A : Strategy C A),
+        ∀ (lambda : Path S), out_paths C A s F_A lambda →
+          ∀ (i : Nat), models C (lambda i) f
+
+  -- ⟨⟨A⟩⟩ φ U ψ
+  | ATLForm.au A f g =>
+      ∃ (F_A : Strategy C A),
+        ∀ (lambda : Path S), out_paths C A s F_A lambda →
+          ∃ (i : Nat), models C (lambda i) g ∧
+            ∀ (j : Nat), j < i → models C (lambda j) f
+
+/-- Notación visual sin ambigüedad gramatical: (𝓒, s) ⊨ φ -/
+notation "(" C ", " s ")" " ⊨ " f => models C s f
+
+-- =====================================================================
+-- 4. LÓGICA DERIVADA Y MODALIDAD DUAL ([[A]] φ)
+-- =====================================================================
+
+/-- Derivación del AND lógico (φ1 ∧ φ2) usando De Morgan -/
+def ATLForm.and (f g : ATLForm P Agt) : ATLForm P Agt :=
+  ATLForm.neg (ATLForm.or (ATLForm.neg f) (ATLForm.neg g))
+
+/-- Operador Eventually (◇): ⟨⟨A⟩⟩ ◇ φ := ⟨⟨A⟩⟩ ⊤ U φ -/
+def ATLForm.af (A : Agt → Prop) (f : ATLForm P Agt) : ATLForm P Agt :=
+  ATLForm.au A ATLForm.top f
+
+/-- Dual Next: [[A]] ◯ φ := ¬⟨⟨A⟩⟩ ◯ ¬φ -/
+def dual_ax (A : Agt → Prop) (f : ATLForm P Agt) : ATLForm P Agt :=
+  ATLForm.neg (ATLForm.ax A (ATLForm.neg f))
+
+/-- Dual Globally: [[A]] □ φ := ¬⟨⟨A⟩⟩ ◇ ¬φ -/
+def dual_ag (A : Agt → Prop) (f : ATLForm P Agt) : ATLForm P Agt :=
+  ATLForm.neg (ATLForm.af A (ATLForm.neg f))
+
+/-- Dual Eventually: [[A]] ◇ φ := ¬⟨⟨A⟩⟩ □ ¬φ -/
+def dual_af (A : Agt → Prop) (f : ATLForm P Agt) : ATLForm P Agt :=
+  ATLForm.neg (ATLForm.ag A (ATLForm.neg f))
+
+-- =====================================================================
+-- 5. DESPLIEGUE RECURSIVO (Invarianzas y Eventualidades)
+-- =====================================================================
+
+/-- Definición 10 de la tesis (Invariant formulas) -/
+axiom ag_unfold (C : CGS P Agt S) (s : S) (A : Agt → Prop) (f : ATLForm P Agt) :
+  ((C, s) ⊨ ATLForm.ag A f) ↔
+  ((C, s) ⊨ ATLForm.and f (ATLForm.ax A (ATLForm.ag A f)))
+
+/-- Definición 11 de la tesis (Eventuality formulas) -/
+axiom au_unfold (C : CGS P Agt S) (s : S) (A : Agt → Prop) (f g : ATLForm P Agt) :
+  ((C, s) ⊨ ATLForm.au A f g) ↔
+  ((C, s) ⊨ ATLForm.or g (ATLForm.and f (ATLForm.ax A (ATLForm.au A f g))))
+
+-- =====================================================================
+-- 6. COALICIÓN COMPLEMENTARIA (Ω \ A) Y PRINCIPIO DE DUALIDAD
+-- =====================================================================
+
+/-- La coalición complementaria Ω \ A engloba a todos los agentes fuera de A -/
+def complement (A : Agt → Prop) : Agt → Prop :=
+  fun a => ¬ A a
+
+/-- Principio Semántico de la Tesis -/
+axiom enforce_implies_cannot_avoid (C : CGS P Agt S) (s : S) (A : Agt → Prop) (f : ATLForm P Agt) :
+  ((C, s) ⊨ ATLForm.ax A f) → ((C, s) ⊨ dual_ax (complement A) f)
+
+-- =====================================================================
+-- 7. FORMA NORMAL DE ATL (ATL Normal Form: ∼φ)
+-- =====================================================================
+
+/-- Operador de negación normalizada (∼φ) de la Definición 8 -/
+def sim : ATLForm P Agt → ATLForm P Agt
+  | ATLForm.top      => ATLForm.bot
+  | ATLForm.bot      => ATLForm.top
+  | ATLForm.prop p   => ATLForm.neg (ATLForm.prop p)
+  | ATLForm.neg f    => f
+  | ATLForm.or f g   => ATLForm.and (sim f) (sim g)
+  | ATLForm.ax A f   => ATLForm.neg (ATLForm.ax A f)
+  | ATLForm.ag A f   => ATLForm.neg (ATLForm.ag A f)
+  | ATLForm.au A f g => ATLForm.neg (ATLForm.au A f g)
+
+-- =====================================================================
+-- 8. DESPLIEGUE RECURSIVO DE FÓRMULAS NEGADAS
+-- =====================================================================
+
+/-- Despliegue local para la negación de Globally -/
+axiom neg_ag_unfold (C : CGS P Agt S) (s : S) (A : Agt → Prop) (f : ATLForm P Agt) :
+  ((C, s) ⊨ ATLForm.neg (ATLForm.ag A f)) ↔
+  ((C, s) ⊨ ATLForm.or (sim f) (ATLForm.neg (ATLForm.ax A (ATLForm.ag A f))))
+
+/-- Despliegue local para la negación de Until -/
+axiom neg_au_unfold (C : CGS P Agt S) (s : S) (A : Agt → Prop) (f g : ATLForm P Agt) :
+  ((C, s) ⊨ ATLForm.neg (ATLForm.au A f g)) ↔
+  ((C, s) ⊨ ATLForm.and (sim g) (ATLForm.or (sim f) (ATLForm.neg (ATLForm.ax A (ATLForm.au A f g)))))
+
+-- =====================================================================
+-- 9. VERIFICACIÓN DE EJEMPLOS DE LA TESIS (Central Nuclear Real)
+-- =====================================================================
+
+/-- Coalición de la Válvula -/
+def isValve (a : PlantAgt) : Prop := a = PlantAgt.Valve
+
+/-- Coalición del Reactor -/
+def isReactor (a : PlantAgt) : Prop := a = PlantAgt.Reactor
+
+-- ---------------------------------------------------------------------
+-- EJEMPLO 1.1: ⟨⟨Valve⟩⟩ □ safe
+-- ---------------------------------------------------------------------
+
+def formula_valve_safe : ATLForm PlantProp PlantAgt :=
+  ATLForm.ag isValve (ATLForm.prop PlantProp.safe)
+
+/-- Estrategia para la Válvula: responde siempre con el movimiento 1 -/
+noncomputable def strat_valve_move1 : Strategy PowerPlantCGS isValve :=
+  fun hist h_nonempty a ha =>
+    if h_eq : a = PlantAgt.Valve then
+      ⟨1, ⟨Nat.le_refl 1, PowerPlantCGS.num_moves_pos a (hist.getLast h_nonempty)⟩⟩
+    else
+      False.elim (h_eq ha)
+
+-- ---------------------------------------------------------------------
+-- EJEMPLO 1.2: ⟨⟨Reactor⟩⟩ □ (danger → safe)
+-- ---------------------------------------------------------------------
+
+def formula_reactor_recovery : ATLForm PlantProp PlantAgt :=
+  ATLForm.ag isReactor (
+    ATLForm.or
+      (ATLForm.neg (ATLForm.prop PlantProp.danger_p))
+      (ATLForm.prop PlantProp.safe)
+  )
+
+/-- Estrategia para el Reactor: responde siempre con el movimiento 2 -/
+noncomputable def strat_reactor_move2 : Strategy PowerPlantCGS isReactor :=
+  fun _ _ a ha =>
+    if h_eq : a = PlantAgt.Reactor then
+      ⟨2, ⟨Nat.le_succ_of_le (Nat.le_refl 1), Nat.le_refl 2⟩⟩
+    else
+      False.elim (h_eq ha)
+
+-- ---------------------------------------------------------------------
+-- EJEMPLO 1.3: ¬⟨⟨Valve⟩⟩ □ ¬efficient
+-- ---------------------------------------------------------------------
+
+def formula_valve_cannot_block_efficient : ATLForm PlantProp PlantAgt :=
+  ATLForm.neg (ATLForm.ag isValve (ATLForm.neg (ATLForm.prop PlantProp.efficient_p)))
+
+-- ---------------------------------------------------------------------
+-- EJEMPLO 2: [[Reactor]] □ ¬efficient
+-- ---------------------------------------------------------------------
+
+def formula_dual_reactor_efficient : ATLForm PlantProp PlantAgt :=
+  dual_ag isReactor (ATLForm.neg (ATLForm.prop PlantProp.efficient_p))
+
+-- ---------------------------------------------------------------------
+-- VERIFICACIÓN EN EL INFOVIEW DE LEAN
+-- ---------------------------------------------------------------------
+
+#check (PowerPlantCGS, PlantState.start) ⊨ formula_valve_safe
+#check (PowerPlantCGS, PlantState.start) ⊨ formula_reactor_recovery
+#check (PowerPlantCGS, PlantState.start) ⊨ formula_valve_cannot_block_efficient
+#check (PowerPlantCGS, PlantState.start) ⊨ formula_dual_reactor_efficient
+
+
+-- =====================================================================
+-- 10 CLAUSURA DE UNA FÓRMULA (Closure: cl(φ))
+-- =====================================================================
+
+/--
+  Predicado inductivo que define si una fórmula 'psi' pertenece
+  a la clausura cl(phi) de una fórmula original 'phi'.
+  Representa el "smallest set of formulas" de la Definición de la tesis.
+-/
+inductive InClosure {P Agt : Type} : ATLForm P Agt → ATLForm P Agt → Prop
+  -- 1. La fórmula original pertenece a su propia clausura
+  | self (phi : ATLForm P Agt) : InClosure phi phi
+
+  -- Subfórmulas directas (simplificado para ilustrar la idea de "subfórmulas")
+  | sub_neg {phi psi : ATLForm P Agt} : InClosure phi (ATLForm.neg psi) → InClosure phi psi
+  | sub_and_left {phi f g : ATLForm P Agt} : InClosure phi (ATLForm.and f g) → InClosure phi f
+  | sub_and_right {phi f g : ATLForm P Agt} : InClosure phi (ATLForm.and f g) → InClosure phi g
+
+  -- 2. Si ⟨⟨A⟩⟩ ◯ ψ ∈ cl(φ), entonces ¬⟨⟨A⟩⟩ ◯ ψ ∈ cl(φ)
+  | next_neg {phi A psi} :
+      InClosure phi (ATLForm.ax A psi) →
+      InClosure phi (ATLForm.neg (ATLForm.ax A psi))
+
+  -- 3. Si ¬⟨⟨A⟩⟩ □ ψ ∈ cl(φ), entonces ⟨⟨A⟩⟩ □ ψ ∈ cl(φ)
+  | box_pos {phi A psi} :
+      InClosure phi (ATLForm.neg (ATLForm.ag A psi)) →
+      InClosure phi (ATLForm.ag A psi)
+
+  -- 4. Si ⟨⟨A⟩⟩ ψ1 U ψ2 ∈ cl(φ), entonces ¬⟨⟨A⟩⟩ ψ1 U ψ2 ∈ cl(φ)
+  | until_neg {phi A f g} :
+      InClosure phi (ATLForm.au A f g) →
+      InClosure phi (ATLForm.neg (ATLForm.au A f g))
+
+  -- 5. Si ¬⟨⟨A⟩⟩ ψ1 U ψ2 ∈ cl(φ), entonces ⟨⟨A⟩⟩ ◯ (ψ1 U ψ2) ∈ cl(φ)
+  | until_next {phi A f g} :
+      InClosure phi (ATLForm.neg (ATLForm.au A f g)) →
+      InClosure phi (ATLForm.ax A (ATLForm.au A f g))
+
+  -- 6. Si ψ ∈ cl(φ), entonces su forma normal ~ψ ∈ cl(φ)
+  | normal_form {phi psi} :
+      InClosure phi psi →
+      InClosure phi (sim psi)
