@@ -15,7 +15,39 @@ def pathHistory (lambda : Path S) (n : Nat) : List S :=
   (List.range (n + 1)).map lambda
 
 /-- Lema de utilidad: la historia hasta 'n' nunca está vacía porque siempre incluye λ[0] -/
-axiom history_not_empty (lambda : Path S) (n : Nat) : pathHistory lambda n ≠ []
+theorem history_not_empty (lambda : Path S) (n : Nat) : pathHistory lambda n ≠ [] := by
+  simp [pathHistory]
+
+/-- La historia incluye exactamente los instantes de 0 a n. -/
+@[simp] theorem pathHistory_length (lambda : Path S) (n : Nat) :
+    (pathHistory lambda n).length = n + 1 := by
+  simp [pathHistory]
+
+/-- La historia inicial es un singleton, no la historia vacía. -/
+@[simp] theorem pathHistory_zero (lambda : Path S) :
+    pathHistory lambda 0 = [lambda 0] := by
+  simp [pathHistory, List.range_succ]
+
+/-- Un paso añade el nuevo estado al final de la historia. -/
+theorem pathHistory_succ (lambda : Path S) (n : Nat) :
+    pathHistory lambda (n + 1) = pathHistory lambda n ++ [lambda (n + 1)] := by
+  simp only [pathHistory, List.range_succ, List.map_append, List.map_cons, List.map_nil]
+
+/-- El estado actual usado por Strategy coincide con el del camino.
+La afirmación admite cualquier prueba de no vacuidad. -/
+@[simp] theorem pathHistory_getLast (lambda : Path S) (n : Nat)
+    (hne : pathHistory lambda n ≠ []) :
+    (pathHistory lambda n).getLast hne = lambda n := by
+  cases n with
+  | zero => simp [pathHistory_zero]
+  | succ n => simp [pathHistory_succ]
+
+/-- La posición j de la historia conserva el estado del camino en j. -/
+theorem pathHistory_getElem (lambda : Path S) (n j : Nat)
+    (hj : j < (pathHistory lambda n).length) :
+    (pathHistory lambda n)[j] = lambda j := by
+  simp [pathHistory]
+
 
 /--
   Formalización exacta de λ ∈ out(s, F_A).
@@ -31,6 +63,21 @@ def out_paths (C : CGS P Agt S) (A : Agt → Prop) (s : S) (F_A : Strategy C A) 
       ((pathHistory lambda i).getLast (history_not_empty lambda i))
       (F_A (pathHistory lambda i) (history_not_empty lambda i))
       (lambda (i + 1))
+
+/-- Cada paso de un resultado de estrategia es una transición legal del CGS. -/
+theorem out_paths_isSuccessor (C : CGS P Agt S) (A : Agt → Prop)
+    (s : S) (F_A : Strategy C A) (lambda : Path S)
+    (hout : out_paths C A s F_A lambda) (i : Nat) :
+    IsSuccessor C (lambda i) (lambda (i + 1)) := by
+  rcases hout.2 i with ⟨d, _, ht⟩
+  have hs : IsSuccessor C
+      ((pathHistory lambda i).getLast (history_not_empty lambda i))
+      (lambda (i + 1)) := ⟨d, ht⟩
+  simpa only [pathHistory_getLast] using hs
+
+/-- Una estrategia legal existe también en historias que no son computaciones. -/
+def defaultStrategy (C : CGS P Agt S) (A : Agt → Prop) : Strategy C A :=
+  fun h hne => defaultCoalitionMove C A (h.getLast hne)
 
 -- =====================================================================
 -- 2. SINTAXIS DE LA LÓGICA ATL
@@ -127,8 +174,35 @@ def complement (A : Agt → Prop) : Agt → Prop :=
   fun a => ¬ A a
 
 /-- Principio Semántico de la Tesis -/
-axiom enforce_implies_cannot_avoid (C : CGS P Agt S) (s : S) (A : Agt → Prop) (f : ATLForm P Agt) :
-  ((C, s) ⊨ ATLForm.ax A f) → ((C, s) ⊨ dual_ax (complement A) f)
+theorem enforce_implies_cannot_avoid (C : CGS P Agt S) (s : S)
+    (A : Agt → Prop) (f : ATLForm P Agt) :
+    ((C, s) ⊨ ATLForm.ax A f) → ((C, s) ⊨ dual_ax (complement A) f) := by
+  intro h
+  rcases h with ⟨muA, hgood⟩
+  change ¬ (∃ muAc : CoalitionMove C (complement A) s,
+    ∀ s', moveOutcome C (complement A) s muAc s' → ¬ models C s' f)
+  rintro ⟨muAc, hbad⟩
+  let d := combineMoves C A s muA muAc
+  have hleft : moveOutcome C A s muA (C.tau s d) :=
+    ⟨d, restrict_combine_left C A s muA muAc, rfl⟩
+  have hright : moveOutcome C (complement A) s muAc (C.tau s d) :=
+    ⟨d, restrict_combine_right C A s muA muAc, rfl⟩
+  exact hbad (C.tau s d) hright (hgood (C.tau s d) hleft)
+
+/-- El dual de next se caracteriza por respuestas dependientes del movimiento de A. -/
+theorem models_dual_ax_iff_counterMove (C : CGS P Agt S) (s : S)
+    (A : Agt → Prop) (f : ATLForm P Agt) :
+    models C s (dual_ax A f) ↔
+      ∃ muc : CounterMove C A s,
+        ∀ s', counterMoveOutcome C A s muc s' → models C s' f := by
+  simpa only [dual_ax, models, not_not] using
+    (not_congr (goranko_van_drimmelen C A s (fun t => ¬ models C t f)))
+
+#print axioms history_not_empty
+#print axioms pathHistory_getLast
+#print axioms out_paths_isSuccessor
+#print axioms enforce_implies_cannot_avoid
+#print axioms models_dual_ax_iff_counterMove
 
 -- =====================================================================
 -- 7. FORMA NORMAL DE ATL (ATL Normal Form: ∼φ)
@@ -218,7 +292,7 @@ def formula_dual_reactor_efficient : ATLForm PlantProp PlantAgt :=
   dual_ag isReactor (ATLForm.neg (ATLForm.prop PlantProp.efficient_p))
 
 -- ---------------------------------------------------------------------
--- VERIFICACIÓN EN EL INFOVIEW DE LEAN
+-- COMPROBACIÓN DE TIPOS EN EL INFOVIEW (NO PRUEBAS DE SATISFACCIÓN)
 -- ---------------------------------------------------------------------
 
 #check (PowerPlantCGS, PlantState.start) ⊨ formula_valve_safe
