@@ -1,7 +1,7 @@
 name = "ATL_LEAN"
 version = "0.1.0"
 keywords = ["math"]
-defaultTargets = ["CGS", "ATL","Automata","Games","ACG","LTLtoAutomata","Centraltheorem","Centraltheorem2"]
+defaultTargets = ["CGS", "ATL","Automata","Games","ACG","LTLtoAutomata","Centraltheorem2"]
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
@@ -31,9 +31,6 @@ name = "ACG"
 
 [[lean_lib]]
 name = "LTLtoAutomata"
-
-[[lean_lib]]
-name = "Centraltheorem"
 
 [[lean_lib]]
 name = "Centraltheorem2"
