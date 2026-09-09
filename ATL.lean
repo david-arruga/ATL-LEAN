@@ -79,6 +79,64 @@ theorem out_paths_isSuccessor (C : CGS P Agt S) (A : Agt → Prop)
 def defaultStrategy (C : CGS P Agt S) (A : Agt → Prop) : Strategy C A :=
   fun h hne => defaultCoalitionMove C A (h.getLast hne)
 
+/-- Se elige un sucesor permitido por la estrategia en una historia no vacía. -/
+noncomputable def strategyNext (C : CGS P Agt S) (A : Agt → Prop)
+    (F_A : Strategy C A) (h : List S) (hne : h ≠ []) : S :=
+  Classical.choose (moveOutcome_nonempty C A (h.getLast hne) (F_A h hne))
+
+theorem strategyNext_spec (C : CGS P Agt S) (A : Agt → Prop)
+    (F_A : Strategy C A) (h : List S) (hne : h ≠ []) :
+    moveOutcome C A (h.getLast hne) (F_A h hne)
+      (strategyNext C A F_A h hne) :=
+  Classical.choose_spec (moveOutcome_nonempty C A (h.getLast hne) (F_A h hne))
+
+/-- Prefijos compatibles construidos recursivamente; no se exige finitud de S. -/
+noncomputable def strategyHistory (C : CGS P Agt S) (A : Agt → Prop)
+    (s : S) (F_A : Strategy C A) : Nat → {h : List S // h ≠ []}
+  | 0 => ⟨[s], by simp⟩
+  | n + 1 =>
+      let h := strategyHistory C A s F_A n
+      ⟨h.val ++ [strategyNext C A F_A h.val h.property], by simp⟩
+
+/-- Camino obtenido tomando el último estado de cada prefijo construido. -/
+noncomputable def strategyPath (C : CGS P Agt S) (A : Agt → Prop)
+    (s : S) (F_A : Strategy C A) : Path S :=
+  fun n => (strategyHistory C A s F_A n).val.getLast
+    (strategyHistory C A s F_A n).property
+
+theorem strategyPath_history (C : CGS P Agt S) (A : Agt → Prop)
+    (s : S) (F_A : Strategy C A) (n : Nat) :
+    pathHistory (strategyPath C A s F_A) n =
+      (strategyHistory C A s F_A n).val := by
+  induction n with
+  | zero => simp [pathHistory_zero, strategyPath, strategyHistory]
+  | succ n ih =>
+      rw [pathHistory_succ, ih]
+      simp [strategyPath, strategyHistory]
+
+theorem strategyPath_is_outcome (C : CGS P Agt S) (A : Agt → Prop)
+    (s : S) (F_A : Strategy C A) :
+    out_paths C A s F_A (strategyPath C A s F_A) := by
+  constructor
+  · rfl
+  · intro i
+    have hnext : strategyPath C A s F_A (i + 1) =
+        strategyNext C A F_A (strategyHistory C A s F_A i).val
+          (strategyHistory C A s F_A i).property := by
+      simp [strategyPath, strategyHistory]
+    rw [hnext]
+    simpa only [strategyPath_history] using
+      (strategyNext_spec C A F_A (strategyHistory C A s F_A i).val
+        (strategyHistory C A s F_A i).property)
+
+/-- La cuantificación sobre resultados nunca es vacía para una estrategia legal. -/
+theorem out_paths_nonempty (C : CGS P Agt S) (A : Agt → Prop)
+    (s : S) (F_A : Strategy C A) :
+    ∃ lambda : Path S, out_paths C A s F_A lambda :=
+  ⟨strategyPath C A s F_A, strategyPath_is_outcome C A s F_A⟩
+
+#print axioms out_paths_nonempty
+
 -- =====================================================================
 -- 2. SINTAXIS DE LA LÓGICA ATL
 -- =====================================================================
