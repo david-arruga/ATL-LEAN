@@ -8,7 +8,7 @@ variable {P Agt S : Type}
 -- =====================================================================
 
 /-- Un camino infinito (λ) es una secuencia de estados -/
-def Path (S : Type) := Nat → S
+abbrev Path (S : Type) := Nat → S
 
 /-- Extrae la historia del camino hasta el paso n: [λ[0], λ[1], ..., λ[n]] -/
 def pathHistory (lambda : Path S) (n : Nat) : List S :=
@@ -125,7 +125,7 @@ theorem strategyPath_is_outcome (C : CGS P Agt S) (A : Agt → Prop)
           (strategyHistory C A s F_A i).property := by
       simp [strategyPath, strategyHistory]
     rw [hnext]
-    simpa only [strategyPath_history] using
+    simpa only [strategyPath_history C A s F_A i] using
       (strategyNext_spec C A F_A (strategyHistory C A s F_A i).val
         (strategyHistory C A s F_A i).property)
 
