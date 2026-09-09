@@ -125,9 +125,18 @@ theorem strategyPath_is_outcome (C : CGS P Agt S) (A : Agt → Prop)
           (strategyHistory C A s F_A i).property := by
       simp [strategyPath, strategyHistory]
     rw [hnext]
-    simpa only [strategyPath_history C A s F_A i] using
-      (strategyNext_spec C A F_A (strategyHistory C A s F_A i).val
-        (strategyHistory C A s F_A i).property)
+    have htransport : ∀ (h : List S) (hne : h ≠ []),
+        h = (strategyHistory C A s F_A i).val →
+        moveOutcome C A (h.getLast hne) (F_A h hne)
+          (strategyNext C A F_A (strategyHistory C A s F_A i).val
+            (strategyHistory C A s F_A i).property) := by
+      intro h hne heq
+      subst h
+      exact strategyNext_spec C A F_A (strategyHistory C A s F_A i).val
+        (strategyHistory C A s F_A i).property
+    exact htransport (pathHistory (strategyPath C A s F_A) i)
+      (history_not_empty (strategyPath C A s F_A) i)
+      (strategyPath_history C A s F_A i)
 
 /-- La cuantificación sobre resultados nunca es vacía para una estrategia legal. -/
 theorem out_paths_nonempty (C : CGS P Agt S) (A : Agt → Prop)
