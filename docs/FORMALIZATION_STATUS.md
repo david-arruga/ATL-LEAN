@@ -44,18 +44,49 @@ No identifica esa respuesta con una estrategia ordinaria independiente de
 la coalición complementaria. La demostración usa lógica clásica y elección;
 estos lemas no necesitan las hipótesis de finitud del ámbito de la tesis.
 
-## Próximo bloque: ATL.lean
+## ATL.lean: historias y semántica de un paso
 
-Reemplazar history_not_empty por una prueba y establecer el enlace entre el
-último estado de pathHistory y el estado correspondiente del camino. Revisar
-después semántica de estrategias y caminos antes de demostrar los
-despliegues temporales.
+Se conserva el contenido matemático de Path, pathHistory, Strategy, out_paths
+y models. Path pasa de def a abbrev para que Lean despliegue su tipo durante
+la aplicación de lemas; sigue siendo exactamente Nat → S. Path es una
+secuencia de estados; la legalidad de sus transiciones está garantizada
+cuando se demuestra out_paths.
 
-Persisten axiomas en ATL.lean, entre ellos ag_unfold, au_unfold,
-enforce_implies_cannot_avoid, neg_ag_unfold y neg_au_unfold.
-La compilación conjunta no convierte esas suposiciones en teoremas.
-Los otros módulos y el teorema central siguen pendientes de auditoría y
-adaptación a la tesis revisada.
+history_not_empty deja de ser un axioma. Se demuestran también
+pathHistory_length, pathHistory_zero, pathHistory_succ, pathHistory_getLast
+y pathHistory_getElem. Estas pruebas enlazan las listas de estados con la
+notación matemática λ[0] ... λ[n], incluido el caso inicial singleton.
+
+out_paths_isSuccessor demuestra que cada paso de un resultado de estrategia
+es una transición legal del CGS. defaultStrategy proporciona movimientos
+legales incluso en historias que no son computaciones.
+
+strategyNext, strategyHistory y strategyPath construyen un resultado
+compatible mediante elección de sucesores legales y recursión sobre Nat.
+strategyPath_history identifica sus prefijos; strategyPath_is_outcome
+demuestra compatibilidad. out_paths_nonempty establece que toda estrategia
+tiene un resultado desde cualquier estado. No requiere finitud de S ni usa
+los axiomas de despliegue temporal.
+
+enforce_implies_cannot_avoid deja de ser un axioma: la prueba combina los
+movimientos de las dos coaliciones y obtiene un sucesor común.
+models_dual_ax_iff_counterMove conecta el dual de next con los
+contramovimientos mediante la dualidad de CGS. No afirma equivalencia entre
+la capacidad de A y el dual de la capacidad del complemento.
+
+Los ejemplos con #check siguen siendo comprobaciones de tipos, no pruebas
+de satisfacción. Se ha corregido el comentario para hacerlo explícito.
+
+## Próximas obligaciones
+
+Antes de los despliegues temporales, demostrar extensión de un sucesor
+prescrito a un resultado infinito y las operaciones de continuación y
+composición de estrategias. Estas propiedades permitirán justificar el
+puente completo entre la semántica de next con movimientos y con estrategias.
+
+Persisten como axiomas ag_unfold, au_unfold, neg_ag_unfold y neg_au_unfold.
+También queda revisar normalización, clausura y los módulos posteriores.
+La compilación conjunta no convierte estas suposiciones en teoremas.
 
 ## Validación
 
@@ -79,3 +110,26 @@ enunciados del resto del repositorio.
 
 La generación de documentación queda reservada a main en el workflow; las
 ramas de revisión conservan la compilación y las comprobaciones de Lean.
+
+### Validación del bloque ATL
+
+GitHub Actions finalizó correctamente:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34397473684
+
+Commit de código comprobado: 04579052e911b7a8a65c3292279f5bde86ee845a.
+lake build finalizó correctamente (146 trabajos), incluido el recompilado
+de ATL y de los módulos dependientes. Persisten advertencias de estilo.
+
+Dependencias observadas con #print axioms:
+
+- history_not_empty: propext.
+- pathHistory_getLast: propext, Quot.sound.
+- out_paths_isSuccessor: propext, Quot.sound.
+- out_paths_nonempty: propext, choice, Quot.sound.
+- enforce_implies_cannot_avoid: propext, choice, Quot.sound.
+- models_dual_ax_iff_counterMove: propext, choice, Quot.sound.
+
+Ninguna de estas seis consultas contiene sorryAx ni axiomas propios del
+proyecto. En particular, no dependen de los despliegues temporales pendientes.
+Los errores intermedios de simplificación y transporte dependiente quedaron
+resueltos en el commit comprobado; no se debilitaron los enunciados.
