@@ -279,6 +279,80 @@ Discrepancias y obligaciones globales:
 - Faltan la clausura finita específica de la fórmula y las hipótesis
   necesarias para las construcciones y los algoritmos finitos.
 
+## ATLCompilation.lean: contrato central y normalización
+
+Este módulo nuevo importa ACG, pero no Centraltheorem2. Se incluye como
+objetivo propio de lake build. El material anterior permanece disponible
+para rescatar pruebas; no es la base de confianza de los resultados nuevos.
+
+Referencia: MAIN_REVISADO.tex v0.19, definición ATL Normal Form, clausura
+histórica y sección ATL to Automata over Concurrent Game Structures.
+
+Form representa explícitamente constantes, literales, conjunción,
+disyunción y modalidades next/globally/until. Un booleano en literales
+y modalidades indica negación exterior (true = negada); en truth el
+booleano es el valor de la constante. Los operandos son siempre Form.
+No existe un constructor de negación booleana arbitraria.
+
+Holds reproduce las cláusulas ATL: next mediante movimientos; G y U
+mediante estrategias sobre historias y sus resultados. normalize recorre
+la sintaxis ATLForm con una polaridad; empuja las negaciones booleanas y
+normaliza recursivamente los operandos estratégicos sin intercambiar
+coaliciones. normalize_correct prueba, para todo CGS y estado, que la
+polaridad positiva conserva models y la negativa representa su negación.
+No depende de los axiomas de despliegue temporal.
+
+negate representa la negación normalizada de Form. Se demuestran su
+corrección semántica y su involución. La regresión normalize_neg_or_bot
+comprueba que neg(bot or bot) se traduce a conj(truth true, truth true).
+
+nodeCount e inputSize cuentan nodos sintácticos, no bytes de coaliciones o
+proposiciones. normalize_size_le prueba que esta forma normal no aumenta
+ese número de nodos. La conjunción es primitiva en Form; al expandir
+abreviaturas en ATLForm el tamaño de entrada ya incluye dicha expansión.
+
+closureCandidates enumera cada subfórmula, su negación normalizada y,
+para cada G/U, los dos estados next sobre la modalidad temporal POSITIVA.
+Retiene duplicados. CandidateIndex usa Fin de la longitud de la lista;
+candidateLabel interpreta cada índice.
+Se prueban pertenencia de la raíz y longitud <= 4 * nodeCount, y se obtiene
+longitud <= 4 * inputSize para la entrada normalizada.
+ESTO TODAVÍA ES UNA LISTA CANDIDATA: falta probar las propiedades de
+clausura, su relación exacta con cl(phi) y la pertenencia de todos los
+destinos de deltaSpec. No se afirma que sea ya la clausura certificada.
+
+deltaSpec y buchiSpec expresan las tablas de la tesis sobre Form:
+conjunción/disyunción delegan en átomos silenciosos; next negado responde
+contra la coalición original mediante diamond con complemento; G y U
+conservan sus obligaciones y sus duales correspondientes.
+deltaSpec no usa la regla defectuosa de dualPosBool del archivo antiguo.
+Estas son definiciones: todavía falta restringirlas a índices finitos y
+demostrar su corrección global.
+
+Output empaqueta un número finito de estados y un ACG sobre Fin.
+Correct enuncia equivalencia de aceptación POR EJECUCIONES y satisfacción
+ATL para todo estado de cada CGS dentro del ámbito explícito, sin exigir
+finitud de S. Mantiene el vocabulario P completo en las etiquetas; habrá
+que justificar su correspondencia con la proyección a AP(phi) del LaTeX.
+LinearStates enuncia una cota uniforme de estados para un compilador.
+Ni existencia del compilador ni Correct ni LinearStates se asumen.
+
+Orden de obligaciones restantes:
+1. Certificar closureCandidates (clausura, duales, continuaciones y destinos).
+2. Construir el ACG sobre índices y enlazar sus etiquetas con deltaSpec/B.
+3. Probar aceptación <-> Holds por casos; cerrar los lemas temporales y
+   argumentos de progreso que esos casos necesiten.
+4. Componer con normalize_correct para obtener Correct sobre la entrada.
+5. Probar la equivalencia ejecución/juego como teorema separado.
+6. Implementar una representación compartida indexada, definir su coste y
+   demostrar O(inputSize), distinguiéndolo de la cota de estados.
+
+La enumeración mediante árboles/listas es una especificación matemática:
+su cota de longitud NO prueba tiempo lineal. negate puede recorrer árboles
+y las concatenaciones pueden repetir trabajo. El compilador eficiente
+requerirá referencias compartidas, recorridos controlados y una prueba
+de correspondencia con esta especificación.
+
 ## Próximas obligaciones
 
 La continuación tras un primer estado, la extensión de sucesores y el
@@ -432,3 +506,29 @@ No contienen sorryAx ni axiomas propios del proyecto.
 ACG.lean no introduce axiomas ni pruebas sorry. La compilación verifica
 los resultados locales indicados; no demuestra todavía la equivalencia
 entre ejecuciones y juego ni el teorema principal ATL -> ACG.
+
+### Validación de ATLCompilation.lean
+
+GitHub Actions completado correctamente:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34458162767
+
+Commit comprobado: 68c361b3df7d50d284ed11b71a4ea45cb084980b.
+El nuevo módulo y su objetivo de compilación se introdujeron en
+be88cff02d279b0e52222e92a80336063f39eab3.
+lake build finalizó correctamente (680 trabajos), incluidos los módulos
+anteriores y ATLCompilation. La mayor parte de la demora del trabajo estuvo
+en restaurar/guardar cachés, no en comprobar los nuevos teoremas.
+
+Consultas #print axioms:
+- normalize_correct y negate_correct: propext, Classical.choice, Quot.sound.
+- negate_involutive: propext.
+- normalize_size_le e input_candidates_bound: propext, Quot.sound.
+
+Ninguna contiene sorryAx ni axiomas propios del proyecto.
+El módulo no declara axiomas ni contiene pruebas sorry.
+La primera compilación detectó sintaxis de un identificador reservado y
+del ámbito Classical, y un paso de De Morgan que se completó explícitamente.
+Se corrigieron sin debilitar los enunciados.
+Persisten advertencias de estilo. La normalización y las cotas indicadas
+están demostradas; la clausura completa, el compilador finito, soundness,
+completeness y el coste de ejecución siguen pendientes.
