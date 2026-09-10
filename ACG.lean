@@ -998,3 +998,252 @@ theorem state_sampling_buchi_iff {P Agt S Q : Type}
 #print axioms state_sampling_buchi_iff
 
 end ACGRunGame
+
+
+namespace ACGRunGame
+
+abbrev Node {Q S : Type} (r : ACGRun Q S) := {xs : List Nat // r.nodes xs}
+
+/-- The stored node is retained throughout the intermediate vertices of one round. -/
+def Safe {P Agt S Q : Type} (C : CGS P Agt S) (r : ACGRun Q S)
+    (x : Node r) : ACGGamePos C Q → Prop
+  | .statePos q s => r.label x.val = (q, s)
+  | .modelPos s H => ∀ a, H a → acgAtomCoverage C (runChildLabels r x.val) s a
+  | .atomPos s a => acgAtomCoverage C (runChildLabels r x.val) s a
+  | .boxChoice s q A mu => ∀ nu : CoalitionMove C (complement A) s,
+      runChildLabels r x.val (q, C.tau s (combineMoves C A s mu nu))
+  | .diaChoice s q A nu => ∃ mu : CoalitionMove C A s,
+      runChildLabels r x.val (q, C.tau s (combineMoves C A s mu nu))
+  | .topPos => True
+  | .botPos => False
+
+/-- A state arrival must be a child of the PREVIOUS node, not merely have its label. -/
+def NextSafe {P Agt S Q : Type} (C : CGS P Agt S) (r : ACGRun Q S)
+    (x : Node r) (w : ACGGamePos C Q) : Prop :=
+  match w with
+  | .statePos q s => runChildLabels r x.val (q, s)
+  | _ => Safe C r x w
+
+noncomputable def advance {P Agt S Q : Type} (C : CGS P Agt S)
+    (r : ACGRun Q S) (x : Node r) (_v w : ACGGamePos C Q) : Node r :=
+  match w with
+  | .statePos q s =>
+    if h : runChildLabels r x.val (q, s) then
+      ⟨x.val ++ [Classical.choose h], (Classical.choose_spec h).1⟩
+    else x
+  | _ => x
+
+theorem advance_child {P Agt S Q : Type} (C : CGS P Agt S)
+    (r : ACGRun Q S) (x : Node r) (v : ACGGamePos C Q) (q : Q) (s : S)
+    (h : runChildLabels r x.val (q, s)) :
+    (∃ k, (advance C r x v (.statePos q s)).val = x.val ++ [k]) ∧
+      r.label (advance C r x v (.statePos q s)).val = (q, s) := by
+  simp only [advance, dif_pos h]
+  exact ⟨⟨Classical.choose h, rfl⟩, (Classical.choose_spec h).2⟩
+
+theorem nextSafe_advance {P Agt S Q : Type} (C : CGS P Agt S)
+    (r : ACGRun Q S) (x : Node r) (v w : ACGGamePos C Q)
+    (h : NextSafe C r x w) : Safe C r (advance C r x v w) w := by
+  cases w with
+  | statePos q s => exact (advance_child C r x v q s h).2
+  | modelPos _ _ => exact h
+  | atomPos _ _ => exact h
+  | boxChoice _ _ _ _ => exact h
+  | diaChoice _ _ _ _ => exact h
+  | topPos => exact h
+  | botPos => exact h
+
+theorem safe_acc_move {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q0 : Q) (s0 : S) (r : ACGRun Q S)
+    (hv : validACGRunFrom C M q0 s0 r) (x : Node r) (v : ACGGamePos C Q)
+    (hs : Safe C r x v) (ho : (acgArena C M).V_acc v) :
+    ∃ w, acgE C M v w ∧ NextSafe C r x w := by
+  cases v with
+  | statePos q s =>
+    obtain ⟨H, hH, hcov⟩ := hv.2 x.val x.property
+    change r.label x.val = (q, s) at hs
+    rw [hs] at hH hcov
+    exact ⟨.modelPos s H, ⟨rfl, hH⟩, hcov⟩
+  | atomPos s a =>
+    cases a with
+    | silent _ => exact False.elim ho
+    | box q A =>
+      obtain ⟨mu, hmu⟩ := hs
+      exact ⟨.boxChoice s q A mu, ⟨rfl, rfl, rfl⟩, hmu⟩
+    | diamond _ _ => exact False.elim ho
+  | diaChoice s q A nu =>
+    obtain ⟨mu, hmu⟩ := hs
+    exact ⟨.statePos q (C.tau s (combineMoves C A s mu nu)),
+      ⟨rfl, mu, rfl⟩, hmu⟩
+  | topPos => exact ⟨.topPos, trivial, trivial⟩
+  | modelPos _ _ => exact False.elim ho
+  | boxChoice _ _ _ _ => exact False.elim ho
+  | botPos => exact False.elim hs
+
+theorem safe_rej_move {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (r : ACGRun Q S)
+    (x : Node r) (v w : ACGGamePos C Q)
+    (hs : Safe C r x v) (ho : (acgArena C M).V_rej v) (he : acgE C M v w) :
+    NextSafe C r x w := by
+  cases v with
+  | statePos _ _ => exact False.elim ho
+  | diaChoice _ _ _ _ => exact False.elim ho
+  | topPos => exact False.elim ho
+  | botPos => exact False.elim hs
+  | modelPos s H =>
+    cases w with
+    | atomPos s' a =>
+      obtain ⟨rfl, ha⟩ := he
+      exact hs a ha
+    | topPos => trivial
+    | statePos _ _ => exact False.elim he
+    | modelPos _ _ => exact False.elim he
+    | boxChoice _ _ _ _ => exact False.elim he
+    | diaChoice _ _ _ _ => exact False.elim he
+    | botPos => exact False.elim he
+  | atomPos s a =>
+    cases a with
+    | box _ _ => exact False.elim ho
+    | silent q =>
+      cases w with
+      | statePos q' s' =>
+        obtain ⟨rfl, rfl⟩ := he
+        exact hs
+      | modelPos _ _ => exact False.elim he
+      | atomPos _ _ => exact False.elim he
+      | boxChoice _ _ _ _ => exact False.elim he
+      | diaChoice _ _ _ _ => exact False.elim he
+      | topPos => exact False.elim he
+      | botPos => exact False.elim he
+    | diamond q A =>
+      cases w with
+      | diaChoice s' q' A' nu =>
+        obtain ⟨rfl, rfl, rfl⟩ := he
+        exact hs nu
+      | topPos => trivial
+      | statePos _ _ => exact False.elim he
+      | modelPos _ _ => exact False.elim he
+      | atomPos _ _ => exact False.elim he
+      | boxChoice _ _ _ _ => exact False.elim he
+      | botPos => exact False.elim he
+  | boxChoice s q A mu =>
+    cases w with
+    | statePos q' s' =>
+      obtain ⟨rfl, nu, rfl⟩ := he
+      exact hs nu
+    | topPos => trivial
+    | modelPos _ _ => exact False.elim he
+    | atomPos _ _ => exact False.elim he
+    | boxChoice _ _ _ _ => exact False.elim he
+    | diaChoice _ _ _ _ => exact False.elim he
+    | botPos => exact False.elim he
+
+/-- Choices use the stored node. Off-invariant histories receive a legal default move. -/
+noncomputable def chooseMove {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q0 : Q) (s0 : S) (r : ACGRun Q S)
+    (hv : validACGRunFrom C M q0 s0 r) (x : Node r) (v : ACGGamePos C Q) :
+    ACGGamePos C Q :=
+  if h : Safe C r x v ∧ (acgArena C M).V_acc v then
+    Classical.choose (safe_acc_move C M q0 s0 r hv x v h.1 h.2)
+  else defaultGameMove (acgArena C M) v
+
+theorem chooseMove_spec {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q0 : Q) (s0 : S) (r : ACGRun Q S)
+    (hv : validACGRunFrom C M q0 s0 r) (x : Node r) (v : ACGGamePos C Q)
+    (hs : Safe C r x v) (ho : (acgArena C M).V_acc v) :
+    acgE C M v (chooseMove C M q0 s0 r hv x v) ∧
+      NextSafe C r x (chooseMove C M q0 s0 r hv x v) := by
+  simp only [chooseMove, dif_pos (And.intro hs ho)]
+  exact Classical.choose_spec (safe_acc_move C M q0 s0 r hv x v hs ho)
+
+theorem chooseMove_legal {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q0 : Q) (s0 : S) (r : ACGRun Q S)
+    (hv : validACGRunFrom C M q0 s0 r) (x : Node r) (v : ACGGamePos C Q)
+    (ho : (acgArena C M).V_acc v) :
+    acgE C M v (chooseMove C M q0 s0 r hv x v) := by
+  by_cases hs : Safe C r x v
+  · exact (chooseMove_spec C M q0 s0 r hv x v hs ho).1
+  · have hn : ¬ (Safe C r x v ∧ (acgArena C M).V_acc v) := fun h => hs h.1
+    simp only [chooseMove, dif_neg hn]
+    exact defaultGameMove_valid (acgArena C M) (acgArena C M).V_acc v ho
+
+noncomputable def runStrategy {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q0 : Q) (s0 : S) (r : ACGRun Q S)
+    (hv : validACGRunFrom C M q0 s0 r) : HistoryStrategy (ACGGamePos C Q) :=
+  GameMemory.strategy (advance C r) ⟨[], r.root⟩ (chooseMove C M q0 s0 r hv)
+
+theorem runStrategy_valid {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q0 : Q) (s0 : S) (r : ACGRun Q S)
+    (hv : validACGRunFrom C M q0 s0 r) :
+    validHistoryStrategy (acgArena C M) (acgArena C M).V_acc
+      (runStrategy C M q0 s0 r hv) :=
+  GameMemory.strategy_valid (acgArena C M) (advance C r) ⟨[], r.root⟩
+    (chooseMove C M q0 s0 r hv) (chooseMove_legal C M q0 s0 r hv)
+
+theorem runStrategy_invariant {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q0 : Q) (s0 : S) (r : ACGRun Q S)
+    (hv : validACGRunFrom C M q0 s0 r)
+    (rho : GamePlay (ACGGamePos C Q)) (hzero : rho 0 = .statePos q0 s0)
+    (hcons : historyPlayConsistent (acgArena C M) (acgArena C M).V_acc
+      (runStrategy C M q0 s0 r hv) rho) :
+    ∀ n, Safe C r (GameMemory.trace (advance C r) ⟨[], r.root⟩ rho n) (rho n) := by
+  apply GameMemory.invariant (acgArena C M) (advance C r) ⟨[], r.root⟩
+    (chooseMove C M q0 s0 r hv) (Safe C r) (.statePos q0 s0) hv.1 ?_ ?_ rho hzero hcons
+  · intro x v hs ho
+    exact nextSafe_advance C r x v _ (chooseMove_spec C M q0 s0 r hv x v hs ho).2
+  · intro x v w hs ho he
+    exact nextSafe_advance C r x v w (safe_rej_move C M r x v w hs ho he)
+
+theorem runStrategy_nextSafe {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q0 : Q) (s0 : S) (r : ACGRun Q S)
+    (hv : validACGRunFrom C M q0 s0 r)
+    (rho : GamePlay (ACGGamePos C Q)) (hzero : rho 0 = .statePos q0 s0)
+    (hcons : historyPlayConsistent (acgArena C M) (acgArena C M).V_acc
+      (runStrategy C M q0 s0 r hv) rho) (n : Nat) :
+    NextSafe C r (GameMemory.trace (advance C r) ⟨[], r.root⟩ rho n) (rho (n + 1)) := by
+  have hs := runStrategy_invariant C M q0 s0 r hv rho hzero hcons n
+  rcases arena_owner_cases (acgArena C M) (rho n) with ha | hr
+  · have he := hcons.2 n ha
+    change rho (n + 1) = GameMemory.strategy (advance C r) ⟨[], r.root⟩
+      (chooseMove C M q0 s0 r hv) ((List.range n).map rho) (rho n) at he
+    rw [GameMemory.strategy_on_play] at he
+    rw [he]
+    exact (chooseMove_spec C M q0 s0 r hv _ _ hs ha).2
+  · exact safe_rej_move C M r _ _ _ hs hr (hcons.1 n)
+
+theorem runStrategy_state_arrival {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q0 : Q) (s0 : S) (r : ACGRun Q S)
+    (hv : validACGRunFrom C M q0 s0 r)
+    (rho : GamePlay (ACGGamePos C Q)) (hzero : rho 0 = .statePos q0 s0)
+    (hcons : historyPlayConsistent (acgArena C M) (acgArena C M).V_acc
+      (runStrategy C M q0 s0 r hv) rho) (n : Nat) (q : Q) (s : S)
+    (he : rho (n + 1) = .statePos q s) :
+    ∃ k, (GameMemory.trace (advance C r) ⟨[], r.root⟩ rho (n + 1)).val =
+      (GameMemory.trace (advance C r) ⟨[], r.root⟩ rho n).val ++ [k] := by
+  have hs := runStrategy_nextSafe C M q0 s0 r hv rho hzero hcons n
+  rw [he] at hs
+  change ∃ k, (advance C r _ (rho n) (rho (n + 1))).val = _
+  rw [he]
+  exact (advance_child C r _ (rho n) q s hs).1
+
+theorem runStrategy_avoids_bot {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q0 : Q) (s0 : S) (r : ACGRun Q S)
+    (hv : validACGRunFrom C M q0 s0 r)
+    (rho : GamePlay (ACGGamePos C Q)) (hzero : rho 0 = .statePos q0 s0)
+    (hcons : historyPlayConsistent (acgArena C M) (acgArena C M).V_acc
+      (runStrategy C M q0 s0 r hv) rho) : ∀ n, rho n ≠ .botPos := by
+  intro n he
+  have hs := runStrategy_invariant C M q0 s0 r hv rho hzero hcons n
+  rw [he] at hs
+  exact hs
+
+#print axioms advance_child
+#print axioms safe_acc_move
+#print axioms safe_rej_move
+#print axioms runStrategy_valid
+#print axioms runStrategy_invariant
+#print axioms runStrategy_nextSafe
+#print axioms runStrategy_state_arrival
+#print axioms runStrategy_avoids_bot
+
+end ACGRunGame
