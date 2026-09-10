@@ -1346,9 +1346,13 @@ theorem runStrategy_wins {P Agt S Q : Type} (C : CGS P Agt S)
     exact top_play_wins C M rho hcons.1 n hn
   · have hnotop : ∀ n, rho n ≠ .topPos := fun n hn => htop ⟨n, hn⟩
     have hnotbot := runStrategy_avoids_bot C M q0 s0 r hv rho hzero hcons
-    have future := nonsink_future_state C M rho hcons.1 hnotop hnotbot
+    have future : ∀ n : Nat, ∃ j : Nat, n < j ∧ StateVertex (rho j) :=
+      nonsink_future_state C M rho hcons.1 hnotop hnotbot
     let next (n : Nat) : Nat := Nat.find (future n)
     have hnext (n : Nat) : n < next n ∧ StateVertex (rho (next n)) := Nat.find_spec (future n)
+    have hminimal (n k : Nat) (hk : k < next n) :
+        ¬ (n < k ∧ StateVertex (rho k)) :=
+      Nat.find_min (future n) hk
     let times : Nat → Nat := Nat.rec 0 (fun _ t => next t)
     have hstep (n : Nat) : times n < times (n + 1) := (hnext (times n)).1
     have hstates : ∀ n, StateVertex (rho (times n)) := by
@@ -1366,16 +1370,16 @@ theorem runStrategy_wins {P Agt S Q : Type} (C : CGS P Agt S)
     have hbranch : RunBranch r branch := by
       refine ⟨rfl, fun n => (mem (times n)).property, ?_⟩
       intro n
-      let a := times n
-      let b := times (n + 1)
+      let a : Nat := times n
+      let b : Nat := times (n + 1)
       have hab : a < b := hstep n
       have hb : 0 < b := by omega
       have hgap : ∀ k, a < k → k ≤ a + (b - 1 - a) → ¬ StateVertex (rho k) := by
         intro k hak hkb hk
-        have hlt : k < Nat.find (future a) := by
+        have hlt : k < next a := by
           change k < b
           omega
-        exact Nat.find_min (future a) hlt ⟨hak, hk⟩
+        exact hminimal a k hlt ⟨hak, hk⟩
       have hm : mem (b - 1) = mem a := by
         have h := trace_stays_between_states C r rho a (b - 1 - a) hgap
         have he : a + (b - 1 - a) = b - 1 := by omega
