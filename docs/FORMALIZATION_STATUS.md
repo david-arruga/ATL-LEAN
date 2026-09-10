@@ -353,6 +353,51 @@ y las concatenaciones pueden repetir trabajo. El compilador eficiente
 requerirá referencias compartidas, recorridos controlados y una prueba
 de correspondencia con esta especificación.
 
+## ATLCompilation.lean: cierre de transiciones y ACG indexado
+
+candidates_negate_iff identifica la lista asociada a una fórmula y a su
+negación normalizada por pertenencia (no por orden ni multiplicidades).
+candidates_trans demuestra que, si q pertenece a la lista de f, todos los
+candidatos de q pertenecen también a la lista de f. Cubre los estados next
+auxiliares sobre las modalidades temporales positivas y ambas polaridades.
+
+AllTargets recorre TODOS los átomos de una transición, tanto en conjunciones
+como en disyunciones. delta_targets_local comprueba las reglas de deltaSpec
+y delta_targets_closed transporta ese cierre a cualquier estado de la lista.
+Esta propiedad es sintáctica: no depende de escoger una rama aceptante.
+
+memberIndex obtiene una ocurrencia de cada fórmula incluida en la lista.
+stateIndex lo extiende a una función total para mapPosBool, con un índice
+de raíz por defecto fuera de la lista. delta_targets_closed demuestra que
+ningún átomo real de las transiciones utiliza ese caso por defecto.
+stateIndex_label prueba que recuperar la etiqueta de un índice elegido
+devuelve la fórmula original.
+
+finiteAutomaton construye un ACG cuyo tipo de estados es CandidateIndex f,
+es decir Fin de la longitud de la lista. finite_initial_label identifica la
+raíz; finite_delta_labels demuestra igualdad exacta con deltaSpec después
+de recuperar las etiquetas, incluidos átomos, coaliciones y estructura
+booleana; finite_buchi_label conserva la condición de aceptación.
+
+compile normaliza la entrada y empaqueta este ACG finito.
+compile_linear_states demuestra LinearStates compile con constante 4.
+Es una construcción matemática no computable mediante elección clásica:
+NO constituye todavía el algoritmo ejecutable de tiempo lineal.
+
+Las entradas duplicadas permanecen como índices distintos. La igualdad de
+transiciones recuperadas no es por sí sola un teorema de equivalencia de
+lenguajes: la prueba de soundness/completeness deberá tratar explícitamente
+la interpretación de esos índices. Tampoco se afirma aún minimalidad de
+la lista respecto de la definición histórica de cl(phi).
+
+Pendientes tras este bloque:
+- Caracterización exacta/minimalidad de la clausura histórica, si se exige
+  literalmente Q = cl(phi), y tratamiento de índices duplicados.
+- Correct compile: aceptación por ejecuciones <-> semántica ATL.
+- Proyección del vocabulario a AP(phi) y ámbito finito del alfabeto.
+- Equivalencia con el juego y obligaciones temporales auxiliares.
+- Representación compartida ejecutable, modelo de coste y prueba temporal.
+
 ## Próximas obligaciones
 
 La continuación tras un primer estado, la extensión de sucesores y el
@@ -532,3 +577,26 @@ Se corrigieron sin debilitar los enunciados.
 Persisten advertencias de estilo. La normalización y las cotas indicadas
 están demostradas; la clausura completa, el compilador finito, soundness,
 completeness y el coste de ejecución siguen pendientes.
+
+### Validación del cierre y compilador finito
+
+GitHub Actions completado correctamente:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34459578089
+
+Commit comprobado: f3fbdf1edf77130ceca1b8b020b784e3ab597427.
+El bloque se introdujo en fef3f3236bc645902e19d16e126eaa683ce4a43f.
+lake build finalizó correctamente (680 trabajos).
+La primera compilación detectó el nombre de un lema de listas y transportes
+entre pertenencia y su expansión booleana; se corrigieron sin cambiar los
+enunciados. Persisten advertencias de estilo.
+
+Consultas #print axioms:
+- candidates_trans: propext.
+- delta_targets_closed, finite_initial_label, finite_delta_labels y
+  compile_linear_states: propext, Classical.choice, Quot.sound.
+
+Ninguna de las cinco consultas nuevas contiene sorryAx ni axiomas propios
+del proyecto. Las cinco consultas de la etapa de normalización también
+mantienen sus dependencias verificadas.
+La salida finita y su cota de estados están construidas y demostradas.
+No se ha demostrado Correct compile ni la cota de tiempo de construcción.
