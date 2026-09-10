@@ -1824,7 +1824,8 @@ theorem finite_until_nextFragment_correct {P Agt S : Type} [Finite Agt]
     AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔ Holds C s (.until false A f g) := by
   constructor
   · exact finite_until_nextFragment_sound C root i s A f g hi hf hg
-  · apply finite_until_complete C root i s A f g hi
+  · intro h
+    apply finite_until_complete C root i s A f g hi ?_ ?_ h
     · intro j t hj ht
       apply (finite_nextFragment_correct C root j t (by rw [hj]; exact hf)).mpr
       simpa only [hj] using ht
