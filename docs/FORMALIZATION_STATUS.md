@@ -77,12 +77,39 @@ la capacidad de A y el dual de la capacidad del complemento.
 Los ejemplos con #check siguen siendo comprobaciones de tipos, no pruebas
 de satisfacción. Se ha corregido el comentario para hacerlo explícito.
 
+## ATL.lean: continuación y equivalencia de next (10 de septiembre)
+
+Este bloque formaliza el párrafo posterior a la definición de resultados
+de estrategia en MAIN_REVISADO.tex: cada sucesor permitido se extiende a un
+resultado infinito, y cada movimiento inicial se extiende a una estrategia.
+
+- strategyAfter conserva la memoria de un estado anterior: sobre h aplica F
+  a s :: h, transportando el movimiento al mismo estado final.
+- prependPath y tailPath añaden o retiran el primer estado.
+- pathHistory_prepend enlaza esas operaciones con las listas de historias.
+- strategyAllows y strategyAllows_congr permiten transportar la condición
+  de un paso entre historias iguales, respetando sus tipos dependientes.
+- out_paths_prepend_iff caracteriza exactamente un camino compatible por
+  su primer paso y un resultado de la estrategia de continuación.
+- out_paths_first y out_paths_tail extraen esas dos partes.
+- out_paths_extend_first demuestra que CUALQUIER primer sucesor permitido
+  por F admite una extensión infinita compatible con la MISMA F.
+- strategyWithInitialMove extiende un movimiento inicial a una estrategia
+  total, usando movimientos legales por defecto en las otras historias.
+- models_ax_iff_strategy demuestra la equivalencia entre la cláusula actual
+  de models para next (movimientos) y la formulación mediante una estrategia
+  cuyos caminos satisfacen el operando en el instante 1.
+
+Se conservan las definiciones de out_paths y models y sus enunciados previos.
+No se supone finitud de S ni se restringen las estrategias a memoryless.
+Esta equivalencia de next no demuestra aún los despliegues temporales.
+
 ## Próximas obligaciones
 
-Antes de los despliegues temporales, demostrar extensión de un sucesor
-prescrito a un resultado infinito y las operaciones de continuación y
-composición de estrategias. Estas propiedades permitirán justificar el
-puente completo entre la semántica de next con movimientos y con estrategias.
+La continuación tras un primer estado, la extensión de sucesores y el
+puente de next quedan demostrados en este bloque. Falta construir y
+verificar la composición de estrategias elegidas para los distintos
+sucesores; después se abordarán los despliegues de G y U.
 
 Persisten como axiomas ag_unfold, au_unfold, neg_ag_unfold y neg_au_unfold.
 También queda revisar normalización, clausura y los módulos posteriores.
@@ -133,3 +160,24 @@ Ninguna de estas seis consultas contiene sorryAx ni axiomas propios del
 proyecto. En particular, no dependen de los despliegues temporales pendientes.
 Los errores intermedios de simplificación y transporte dependiente quedaron
 resueltos en el commit comprobado; no se debilitaron los enunciados.
+
+### Validación de continuación y next (10 de septiembre)
+
+Comprobación completa satisfactoria:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34448564417
+
+Commit comprobado: 79e736a4cca80f45302d3179b80d585b60b19795.
+lake build terminó correctamente (146 trabajos), recompilando ATL y sus
+dependientes, incluido Centraltheorem2. Persisten advertencias de estilo.
+
+Consultas #print axioms:
+
+- out_paths_prepend_iff: propext.
+- out_paths_tail: propext, Quot.sound.
+- out_paths_extend_first: propext, choice, Quot.sound.
+- models_ax_iff_strategy: propext, choice, Quot.sound.
+
+Ninguna de estas consultas contiene sorryAx ni axiomas propios del proyecto.
+Las operaciones de continuación y la equivalencia de next no dependen de
+ag_unfold, au_unfold ni sus versiones negadas. Los cuatro despliegues
+temporales siguen pendientes como axiomas; este bloque no los certifica.
