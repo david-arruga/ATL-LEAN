@@ -147,6 +147,142 @@ theorem out_paths_nonempty (C : CGS P Agt S) (A : Agt → Prop)
 #print axioms out_paths_nonempty
 
 -- =====================================================================
+-- 1b. CONTINUACIONES DE ESTRATEGIAS Y EXTENSIÓN DE UN PRIMER PASO
+-- =====================================================================
+
+/-- Relación de un paso tras una historia, con su estado actual explícito. -/
+def strategyAllows (C : CGS P Agt S) (A : Agt → Prop)
+    (F : Strategy C A) (h : List S) (hne : h ≠ []) (t : S) : Prop :=
+  moveOutcome C A (h.getLast hne) (F h hne) t
+
+/-- Transporte entre historias iguales, incluida la dependencia del movimiento. -/
+theorem strategyAllows_congr (C : CGS P Agt S) (A : Agt → Prop)
+    (F : Strategy C A) {h k : List S} (hh : h ≠ []) (hk : k ≠ [])
+    (heq : h = k) (t : S) :
+    strategyAllows C A F h hh t ↔ strategyAllows C A F k hk t := by
+  subst k
+  rfl
+
+/-- Se antepone un estado a un camino infinito. -/
+def prependPath (s : S) (lambda : Path S) : Path S
+  | 0 => s
+  | n + 1 => lambda n
+
+/-- Sufijo tras el primer paso. -/
+def tailPath (lambda : Path S) : Path S := fun n => lambda (n + 1)
+
+theorem pathHistory_prepend (s : S) (lambda : Path S) (n : Nat) :
+    pathHistory (prependPath s lambda) (n + 1) = s :: pathHistory lambda n := by
+  induction n with
+  | zero => simp [pathHistory_succ, pathHistory_zero, prependPath]
+  | succ n ih =>
+      rw [pathHistory_succ, ih, pathHistory_succ]
+      rfl
+
+/-- La continuación conserva el estado anterior como parte de la memoria.
+No es un reinicio de la estrategia ni una restricción a estrategias sin memoria. -/
+def strategyAfter (C : CGS P Agt S) (A : Agt → Prop)
+    (F : Strategy C A) (s : S) : Strategy C A :=
+  fun h hne =>
+    (List.getLast_cons hne) ▸ F (s :: h) (by simp)
+
+theorem strategyAfter_allows (C : CGS P Agt S) (A : Agt → Prop)
+    (F : Strategy C A) (s : S) (h : List S) (hne : h ≠ []) (t : S) :
+    strategyAllows C A (strategyAfter C A F s) h hne t ↔
+      strategyAllows C A F (s :: h) (by simp) t := by
+  cases h with
+  | nil => exact False.elim (hne rfl)
+  | cons a hs => rfl
+
+/-- Separar el primer paso preserva exactamente la compatibilidad de un camino. -/
+theorem out_paths_prepend_iff (C : CGS P Agt S) (A : Agt → Prop)
+    (F : Strategy C A) (s : S) (lambda : Path S) :
+    out_paths C A s F (prependPath s lambda) ↔
+      moveOutcome C A s (F [s] (by simp)) (lambda 0) ∧
+      out_paths C A (lambda 0) (strategyAfter C A F s) lambda := by
+  have hzero :
+      strategyAllows C A F (pathHistory (prependPath s lambda) 0)
+        (history_not_empty _ _) (lambda 0) ↔
+      moveOutcome C A s (F [s] (by simp)) (lambda 0) :=
+    strategyAllows_congr C A F (history_not_empty _ _) (by simp)
+      (pathHistory_zero (prependPath s lambda)) (lambda 0)
+  have hstep (n : Nat) :
+      strategyAllows C A F (pathHistory (prependPath s lambda) (n + 1))
+        (history_not_empty _ _) (lambda (n + 1)) ↔
+      strategyAllows C A (strategyAfter C A F s) (pathHistory lambda n)
+        (history_not_empty _ _) (lambda (n + 1)) :=
+    (strategyAllows_congr C A F (history_not_empty _ _) (by simp)
+      (pathHistory_prepend s lambda n) (lambda (n + 1))).trans
+      (strategyAfter_allows C A F s (pathHistory lambda n)
+        (history_not_empty _ _) (lambda (n + 1))).symm
+  constructor
+  · intro hout
+    refine ⟨hzero.mp (hout.2 0), rfl, ?_⟩
+    intro n
+    exact (hstep n).mp (hout.2 (n + 1))
+  · rintro ⟨hfirst, htail⟩
+    refine ⟨rfl, ?_⟩
+    intro n
+    cases n with
+    | zero => exact hzero.mpr hfirst
+    | succ n => exact (hstep n).mpr (htail.2 n)
+
+theorem out_paths_first (C : CGS P Agt S) (A : Agt → Prop)
+    (F : Strategy C A) (s : S) (lambda : Path S)
+    (hout : out_paths C A s F lambda) :
+    moveOutcome C A s (F [s] (by simp)) (lambda 1) := by
+  have heq : pathHistory lambda 0 = [s] := by
+    rw [pathHistory_zero, hout.1]
+  exact (strategyAllows_congr C A F (history_not_empty _ _) (by simp)
+    heq (lambda 1)).mp (hout.2 0)
+
+/-- Todo sufijo de un resultado sigue la continuación que recuerda el primer estado. -/
+theorem out_paths_tail (C : CGS P Agt S) (A : Agt → Prop)
+    (F : Strategy C A) (s : S) (lambda : Path S)
+    (hout : out_paths C A s F lambda) :
+    out_paths C A (lambda 1) (strategyAfter C A F s) (tailPath lambda) := by
+  have heq : prependPath s (tailPath lambda) = lambda := by
+    funext n
+    cases n with
+    | zero => exact hout.1.symm
+    | succ n => rfl
+  have hp : out_paths C A s F (prependPath s (tailPath lambda)) := by
+    rw [heq]
+    exact hout
+  exact ((out_paths_prepend_iff C A F s (tailPath lambda)).mp hp).2
+
+/-- Cualquier primer sucesor permitido tiene una extensión infinita bajo la misma F. -/
+theorem out_paths_extend_first (C : CGS P Agt S) (A : Agt → Prop)
+    (F : Strategy C A) (s t : S)
+    (hfirst : moveOutcome C A s (F [s] (by simp)) t) :
+    ∃ lambda : Path S, out_paths C A s F lambda ∧ lambda 1 = t := by
+  obtain ⟨lambda, hout⟩ := out_paths_nonempty C A t (strategyAfter C A F s)
+  refine ⟨prependPath s lambda, ?_, hout.1⟩
+  apply (out_paths_prepend_iff C A F s lambda).mpr
+  constructor
+  · simpa only [hout.1] using hfirst
+  · simpa only [hout.1] using hout
+
+/-- Una decisión inicial se extiende a una estrategia total sobre historias.
+En las demás historias se usa un movimiento legal por defecto. -/
+noncomputable def strategyWithInitialMove (C : CGS P Agt S) (A : Agt → Prop)
+    (s : S) (mu : CoalitionMove C A s) : Strategy C A := by
+  intro h hne
+  by_cases heq : h = [s]
+  · subst h
+    exact mu
+  · exact defaultCoalitionMove C A (h.getLast hne)
+
+theorem strategyWithInitialMove_at_start (C : CGS P Agt S) (A : Agt → Prop)
+    (s : S) (mu : CoalitionMove C A s) :
+    strategyWithInitialMove C A s mu [s] (by simp) = mu := by
+  simp [strategyWithInitialMove]
+
+#print axioms out_paths_prepend_iff
+#print axioms out_paths_tail
+#print axioms out_paths_extend_first
+
+-- =====================================================================
 -- 2. SINTAXIS DE LA LÓGICA ATL
 -- =====================================================================
 
@@ -190,6 +326,30 @@ def models (C : CGS P Agt S) (s : S) : ATLForm P Agt → Prop
         ∀ (lambda : Path S), out_paths C A s F_A lambda →
           ∃ (i : Nat), models C (lambda i) g ∧
             ∀ (j : Nat), j < i → models C (lambda j) f
+
+/-- La semántica de next con movimientos coincide con la de estrategias y caminos. -/
+theorem models_ax_iff_strategy (C : CGS P Agt S) (s : S)
+    (A : Agt → Prop) (f : ATLForm P Agt) :
+    models C s (ATLForm.ax A f) ↔
+      ∃ F : Strategy C A, ∀ lambda : Path S,
+        out_paths C A s F lambda → models C (lambda 1) f := by
+  constructor
+  · rintro ⟨mu, hmu⟩
+    refine ⟨strategyWithInitialMove C A s mu, ?_⟩
+    intro lambda hout
+    apply hmu (lambda 1)
+    have hfirst := out_paths_first C A (strategyWithInitialMove C A s mu)
+      s lambda hout
+    rw [strategyWithInitialMove_at_start] at hfirst
+    exact hfirst
+  · rintro ⟨F, hF⟩
+    refine ⟨F [s] (by simp), ?_⟩
+    intro t ht
+    obtain ⟨lambda, hout, hlast⟩ := out_paths_extend_first C A F s t ht
+    rw [← hlast]
+    exact hF lambda hout
+
+#print axioms models_ax_iff_strategy
 
 /-- Notación visual sin ambigüedad gramatical: (𝓒, s) ⊨ φ -/
 notation "(" C ", " s ")" " ⊨ " f => models C s f
