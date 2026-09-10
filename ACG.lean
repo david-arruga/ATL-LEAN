@@ -748,3 +748,251 @@ theorem accepts_diamond_iff {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
 #print axioms accepts_diamond_iff
 
 end ACGRunOps
+
+
+-- Local correspondence between run children and one acceptance-game round.
+namespace ACGRunGame
+
+/-- A round either reaches a permitted child label or the accepting sink. -/
+def Exit {P Agt S Q : Type} {C : CGS P Agt S}
+    (L : Q × S → Prop) (v : ACGGamePos C Q) : Prop :=
+  v = .topPos ∨ ∃ q s, v = .statePos q s ∧ L (q, s)
+
+@[simp] theorem exit_state {P Agt S Q : Type} {C : CGS P Agt S}
+    (L : Q × S → Prop) (q : Q) (s : S) :
+    Exit (C := C) L (.statePos q s) ↔ L (q, s) := by
+  simp [Exit]
+
+@[simp] theorem exit_bot {P Agt S Q : Type} {C : CGS P Agt S}
+    (L : Q × S → Prop) : ¬ Exit (C := C) L .botPos := by
+  simp [Exit]
+
+/-- Actual ownership and surrender edges are retained in this local game condition. -/
+def AtomRound {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (L : Q × S → Prop) (s : S) :
+    StrategicAtom Q Agt → Prop
+  | .silent q => ∀ v, acgE C M (.atomPos s (.silent q)) v → Exit L v
+  | .box q A => ∃ v, acgE C M (.atomPos s (.box q A)) v ∧
+      ∀ w, acgE C M v w → Exit L w
+  | .diamond q A => ∀ v, acgE C M (.atomPos s (.diamond q A)) v →
+      ∃ w, acgE C M v w ∧ Exit L w
+
+theorem atom_round_iff_coverage {P Agt S Q : Type}
+    (C : CGS P Agt S) (M : ACG (P → Prop) Agt Q)
+    (L : Q × S → Prop) (s : S) (a : StrategicAtom Q Agt) :
+    AtomRound C M L s a ↔ acgAtomCoverage C L s a := by
+  cases a with
+  | silent q =>
+    constructor
+    · intro h
+      exact (exit_state L q s).mp (h (.statePos q s) ⟨rfl, rfl⟩)
+    · intro h v hv
+      cases v with
+      | statePos q' s' =>
+        obtain ⟨rfl, rfl⟩ := hv
+        exact (exit_state L q s).mpr h
+      | modelPos _ _ => exact False.elim hv
+      | atomPos _ _ => exact False.elim hv
+      | boxChoice _ _ _ _ => exact False.elim hv
+      | diaChoice _ _ _ _ => exact False.elim hv
+      | topPos => exact False.elim hv
+      | botPos => exact False.elim hv
+  | box q A =>
+    constructor
+    · rintro ⟨v, hv, hall⟩
+      rcases acgE_box_inv hv with ⟨mu, rfl⟩ | rfl
+      · refine ⟨mu, ?_⟩
+        intro nu
+        exact (exit_state L q _).mp
+          (hall (.statePos q (C.tau s (combineMoves C A s mu nu))) ⟨rfl, nu, rfl⟩)
+      · exact False.elim (exit_bot L (hall .botPos trivial))
+    · rintro ⟨mu, hmu⟩
+      refine ⟨.boxChoice s q A mu, ⟨rfl, rfl, rfl⟩, ?_⟩
+      intro w hw
+      cases w with
+      | statePos q' s' =>
+        obtain ⟨rfl, nu, rfl⟩ := hw
+        exact (exit_state L q _).mpr (hmu nu)
+      | topPos => exact Or.inl rfl
+      | modelPos _ _ => exact False.elim hw
+      | atomPos _ _ => exact False.elim hw
+      | boxChoice _ _ _ _ => exact False.elim hw
+      | diaChoice _ _ _ _ => exact False.elim hw
+      | botPos => exact False.elim hw
+  | diamond q A =>
+    constructor
+    · intro h nu
+      obtain ⟨w, hw, he⟩ := h (.diaChoice s q A nu) ⟨rfl, rfl, rfl⟩
+      cases w with
+      | statePos q' s' =>
+        obtain ⟨rfl, mu, rfl⟩ := hw
+        exact ⟨mu, (exit_state L q _).mp he⟩
+      | botPos => exact False.elim (exit_bot L he)
+      | modelPos _ _ => exact False.elim hw
+      | atomPos _ _ => exact False.elim hw
+      | boxChoice _ _ _ _ => exact False.elim hw
+      | diaChoice _ _ _ _ => exact False.elim hw
+      | topPos => exact False.elim hw
+    · intro h v hv
+      cases v with
+      | diaChoice s' q' A' nu =>
+        obtain ⟨rfl, rfl, rfl⟩ := hv
+        obtain ⟨mu, hmu⟩ := h nu
+        exact ⟨.statePos q' (C.tau s' (combineMoves C A' s' mu nu)),
+          ⟨rfl, mu, rfl⟩, (exit_state L q' _).mpr hmu⟩
+      | topPos => exact ⟨.topPos, trivial, Or.inl rfl⟩
+      | statePos _ _ => exact False.elim hv
+      | modelPos _ _ => exact False.elim hv
+      | atomPos _ _ => exact False.elim hv
+      | boxChoice _ _ _ _ => exact False.elim hv
+      | botPos => exact False.elim hv
+
+/-- One model is chosen before Reject selects an atom; witnesses remain atom-specific. -/
+def StateRound {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (L : Q × S → Prop) (q : Q) (s : S) : Prop :=
+  ∃ H : StrategicAtom Q Agt → Prop,
+    acgE C M (.statePos q s) (.modelPos s H) ∧
+    ∀ v, acgE C M (.modelPos s H) v →
+      v = .topPos ∨ ∃ a, v = .atomPos s a ∧ AtomRound C M L s a
+
+theorem state_round_iff_coverage {P Agt S Q : Type}
+    (C : CGS P Agt S) (M : ACG (P → Prop) Agt Q)
+    (L : Q × S → Prop) (q : Q) (s : S) :
+    StateRound C M L q s ↔
+      evalPosBool (acgAtomCoverage C L s) (M.delta q (C.labeling s)) := by
+  constructor
+  · rintro ⟨H, hmodel, hall⟩
+    apply evalPosBool_mono (fun a ha => ?_) _ hmodel.2
+    have h := hall (.atomPos s a) ⟨rfl, ha⟩
+    rcases h with htop | ⟨b, heq, hb⟩
+    · cases htop
+    · cases heq
+      exact (atom_round_iff_coverage C M L s a).mp hb
+  · intro h
+    refine ⟨acgAtomCoverage C L s, ⟨rfl, h⟩, ?_⟩
+    intro v hv
+    cases v with
+    | atomPos s' a =>
+      obtain ⟨rfl, ha⟩ := hv
+      exact Or.inr ⟨a, rfl, (atom_round_iff_coverage C M L s' a).mpr ha⟩
+    | topPos => exact Or.inl rfl
+    | statePos _ _ => exact False.elim hv
+    | modelPos _ _ => exact False.elim hv
+    | boxChoice _ _ _ _ => exact False.elim hv
+    | diaChoice _ _ _ _ => exact False.elim hv
+    | botPos => exact False.elim hv
+
+/-- Every real run node supplies a legal local game plan returning only to its children or top. -/
+theorem valid_run_node_round {P Agt S Q : Type}
+    (C : CGS P Agt S) (M : ACG (P → Prop) Agt Q) (q : Q) (s : S)
+    (r : ACGRun Q S) (hv : validACGRunFrom C M q s r)
+    (node : List Nat) (hn : r.nodes node) :
+    StateRound C M (runChildLabels r node) (r.label node).1 (r.label node).2 := by
+  obtain ⟨H, hH, hcover⟩ := hv.2 node hn
+  exact (state_round_iff_coverage C M _ _ _).mpr (evalPosBool_mono hcover _ hH)
+
+theorem top_suffix {P Agt S Q : Type}
+    (C : CGS P Agt S) (M : ACG (P → Prop) Agt Q)
+    (rho : GamePlay (ACGGamePos C Q)) (hv : validPlay (acgArena C M) rho)
+    (n : Nat) (hn : rho n = .topPos) : ∀ k, rho (n + k) = .topPos := by
+  intro k
+  induction k with
+  | zero => simpa only [Nat.add_zero] using hn
+  | succ k ih =>
+    have he := hv (n + k)
+    change acgE C M (rho (n + k)) (rho (n + k + 1)) at he
+    rw [ih] at he
+    exact (acgE_top_iff C M _).mp he
+
+theorem bot_suffix {P Agt S Q : Type}
+    (C : CGS P Agt S) (M : ACG (P → Prop) Agt Q)
+    (rho : GamePlay (ACGGamePos C Q)) (hv : validPlay (acgArena C M) rho)
+    (n : Nat) (hn : rho n = .botPos) : ∀ k, rho (n + k) = .botPos := by
+  intro k
+  induction k with
+  | zero => simpa only [Nat.add_zero] using hn
+  | succ k ih =>
+    have he := hv (n + k)
+    change acgE C M (rho (n + k)) (rho (n + k + 1)) at he
+    rw [ih] at he
+    exact (acgE_bot_iff C M _).mp he
+
+theorem top_play_wins {P Agt S Q : Type}
+    (C : CGS P Agt S) (M : ACG (P → Prop) Agt Q)
+    (rho : GamePlay (ACGGamePos C Q)) (hv : validPlay (acgArena C M) rho)
+    (n : Nat) (hn : rho n = .topPos) : (acgAcceptanceGame C M).win rho := by
+  intro k
+  refine ⟨n + k, by omega, ?_⟩
+  change acgBuchiSet M (rho (n + k))
+  rw [top_suffix C M rho hv n hn k]
+  trivial
+
+theorem bot_play_loses {P Agt S Q : Type}
+    (C : CGS P Agt S) (M : ACG (P → Prop) Agt Q)
+    (rho : GamePlay (ACGGamePos C Q)) (hv : validPlay (acgArena C M) rho)
+    (n : Nat) (hn : rho n = .botPos) : ¬ (acgAcceptanceGame C M).win rho := by
+  intro hb
+  obtain ⟨m, hm, hgood⟩ := hb n
+  have he : rho m = .botPos := by
+    have h := bot_suffix C M rho hv n hn (m - n)
+    simpa only [Nat.add_sub_of_le hm] using h
+  change acgBuchiSet M (rho m) at hgood
+  rw [he] at hgood
+  exact hgood
+
+/-- Sampling preserves Buchi when every accepting visit occurs at a sampled time.
+Strict growth allows arbitrarily long finite gaps; no uniform bound is assumed. -/
+theorem buchi_sampling_iff {V : Type} (F : V → Prop) (rho : Nat → V)
+    (times : Nat → Nat) (ht : StrictMono times)
+    (hvisits : ∀ k, F (rho k) → ∃ j, times j = k) :
+    buchiCondition F rho ↔ buchiCondition F (fun j => rho (times j)) := by
+  have hid : ∀ j, j ≤ times j := by
+    intro j
+    induction j with
+    | zero => omega
+    | succ j ih => have h := ht (Nat.lt_succ_self j); omega
+  constructor
+  · intro hb n
+    obtain ⟨k, hk, hF⟩ := hb (times n)
+    obtain ⟨j, hj⟩ := hvisits k hF
+    refine ⟨j, ?_, ?_⟩
+    · by_contra hn
+      have h := ht (show j < n by omega)
+      omega
+    · simpa only [hj] using hF
+  · intro hb n
+    obtain ⟨j, hj, hF⟩ := hb n
+    exact ⟨times j, Nat.le_trans hj (hid j), hF⟩
+
+/-- For a nonsink play, state visits are the only possible accepting visits. -/
+theorem state_sampling_buchi_iff {P Agt S Q : Type}
+    (C : CGS P Agt S) (M : ACG (P → Prop) Agt Q)
+    (rho : GamePlay (ACGGamePos C Q)) (times : Nat → Nat)
+    (qs : Nat → Q) (ss : Nat → S) (ht : StrictMono times)
+    (hsample : ∀ j, rho (times j) = .statePos (qs j) (ss j))
+    (hstates : ∀ k q s, rho k = .statePos q s → ∃ j, times j = k)
+    (hnotop : ∀ k, rho k ≠ .topPos) :
+    (acgAcceptanceGame C M).win rho ↔ buchiCondition M.B qs := by
+  have hvisits : ∀ k, acgBuchiSet M (rho k) → ∃ j, times j = k := by
+    intro k hk
+    cases he : rho k with
+    | statePos q s => exact hstates k q s he
+    | topPos => exact False.elim (hnotop k he)
+    | modelPos _ _ => simpa only [he, acgBuchiSet] using hk
+    | atomPos _ _ => simpa only [he, acgBuchiSet] using hk
+    | boxChoice _ _ _ _ => simpa only [he, acgBuchiSet] using hk
+    | diaChoice _ _ _ _ => simpa only [he, acgBuchiSet] using hk
+    | botPos => simpa only [he, acgBuchiSet] using hk
+  have h := buchi_sampling_iff (acgBuchiSet M) rho times ht hvisits
+  change buchiCondition (acgBuchiSet M) rho ↔ _
+  simpa only [buchiCondition, hsample, acgBuchiSet] using h
+
+#print axioms atom_round_iff_coverage
+#print axioms state_round_iff_coverage
+#print axioms valid_run_node_round
+#print axioms top_play_wins
+#print axioms bot_play_loses
+#print axioms buchi_sampling_iff
+#print axioms state_sampling_buchi_iff
+
+end ACGRunGame
