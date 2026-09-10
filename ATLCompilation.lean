@@ -2823,6 +2823,7 @@ theorem root_children {X L : Type} (p : Plan X L) (x : X) (hs : ¬ p.stop x) :
 theorem zero_child_labels {X L : Type} (p : Plan X L) (x : X) (hs : ¬ p.stop x)
     (xs : List Nat) :
     runChildLabels (tree p x) (0 :: xs) = runChildLabels (p.side x) xs := by
+  funext z
   simp only [runChildLabels, List.cons_append, tree, nodes, label, if_neg hs]
 
 theorem succ_child_labels {X L : Type} (p : Plan X L) (x : X) (hs : ¬ p.stop x)
@@ -3090,6 +3091,7 @@ theorem finite_neg_until_complete {P Agt S : Type} [Finite Agt]
     refine ⟨response x received, Or.inr ⟨e x received, ?_⟩⟩
     change (next x (e x received)).val = _
     simp only [next, dif_neg hs, Equiv.symm_apply_apply]
+    rfl
   have hB : ∀ x, ¬ p.stop x → (finiteAutomaton root).B (p.label x).1 := by
     intro x _
     change buchiSpec (candidateLabel root x.val.1)
