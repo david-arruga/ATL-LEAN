@@ -1304,4 +1304,111 @@ theorem finite_local_step_correct {P Agt S : Type} (C : CGS P Agt S)
 #print axioms local_step_correct
 #print axioms finite_local_step_correct
 
+
+-- Well-founded induction on rejecting continuations of an accepting run.
+
+/-- Actual nodes only; off-domain labels have no role in this relation. -/
+abbrev ActualNode {L : Type} (r : RunTree L) := {xs : List Nat // r.nodes xs}
+
+/-- Child-to-parent orientation for accessibility and well-founded recursion.
+An edge belongs to this relation only when its child is nonaccepting. -/
+def RejectingChild {L : Type} (r : RunTree L) (F : L → Prop)
+    (child parent : ActualNode r) : Prop :=
+  (∃ k : Nat, child.val = parent.val ++ [k]) ∧ ¬ F (r.label child.val)
+
+/-- If accessibility failed, there would be a nonaccessible immediate predecessor. -/
+theorem inaccessible_has_predecessor {X : Type} (R : X → X → Prop)
+    (x : X) (hx : ¬ Acc R x) :
+    ∃ y, R y x ∧ ¬ Acc R y := by
+  classical
+  by_contra h
+  apply hx
+  constructor
+  intro y hy
+  by_contra hn
+  exact h ⟨y, hy, hn⟩
+
+/-- Buchi acceptance forbids an infinite descent through rejecting children.
+No finite branching or finite state space is assumed. -/
+theorem buchi_rejecting_root_accessible {L : Type} (r : RunTree L)
+    (F : L → Prop)
+    (hB : ∀ branch, RunBranch r branch →
+      buchiCondition F (fun n => r.label (branch n))) :
+    Acc (RejectingChild r F) (⟨[], r.root⟩ : ActualNode r) := by
+  classical
+  by_contra hroot
+  let Bad := {x : ActualNode r // ¬ Acc (RejectingChild r F) x}
+  let start : Bad := ⟨⟨[], r.root⟩, hroot⟩
+  have next_exists (x : Bad) :
+      ∃ y : Bad, RejectingChild r F y.val x.val := by
+    obtain ⟨y, hy, hn⟩ :=
+      inaccessible_has_predecessor (RejectingChild r F) x.val x.property
+    exact ⟨⟨y, hn⟩, hy⟩
+  let next : Bad → Bad := fun x => Classical.choose (next_exists x)
+  have next_spec (x : Bad) : RejectingChild r F (next x).val x.val :=
+    Classical.choose_spec (next_exists x)
+  let walk : Nat → Bad := Nat.rec start (fun _ x => next x)
+  have walk_zero : walk 0 = start := rfl
+  have walk_succ (n : Nat) : walk (n + 1) = next (walk n) := rfl
+  let branch : Nat → List Nat := fun n => (walk n).val.val
+  have hb : RunBranch r branch := by
+    refine ⟨rfl, fun n => (walk n).val.property, ?_⟩
+    intro n
+    exact (next_spec (walk n)).1
+  obtain ⟨m, hm, hgood⟩ := hB branch hb 1
+  cases m with
+  | zero => omega
+  | succ n =>
+    have hbad := (next_spec (walk n)).2
+    exact hbad hgood
+
+/-- The compiled run admits induction along all consecutive non-Buchi nodes. -/
+theorem accepting_run_rejecting_accessible {P Agt S : Type}
+    (root : Form P Agt) (r : ACGRun (CandidateIndex root) S)
+    (hr : acceptingACGRun (finiteAutomaton root) r) :
+    Acc (RejectingChild r (fun x => buchiSpec (candidateLabel root x.1)))
+      (⟨[], r.root⟩ : ActualNode r) :=
+  buchi_rejecting_root_accessible r
+    (fun x => buchiSpec (candidateLabel root x.1)) hr
+
+/-- A concrete child retaining a positive-until label is a rejecting continuation. -/
+theorem until_child_is_rejecting {P Agt S : Type}
+    (root : Form P Agt) (r : ACGRun (CandidateIndex root) S)
+    (A : Agt → Prop) (f g : Form P Agt) (child parent : ActualNode r)
+    (hedge : ∃ k, child.val = parent.val ++ [k])
+    (hl : candidateLabel root (r.label child.val).1 = .until false A f g) :
+    RejectingChild r (fun x => buchiSpec (candidateLabel root x.1)) child parent := by
+  refine ⟨hedge, ?_⟩
+  simp only [hl, buchiSpec, not_false_eq_true]
+
+theorem neg_globally_child_is_rejecting {P Agt S : Type}
+    (root : Form P Agt) (r : ACGRun (CandidateIndex root) S)
+    (A : Agt → Prop) (f : Form P Agt) (child parent : ActualNode r)
+    (hedge : ∃ k, child.val = parent.val ++ [k])
+    (hl : candidateLabel root (r.label child.val).1 = .globally true A f) :
+    RejectingChild r (fun x => buchiSpec (candidateLabel root x.1)) child parent := by
+  refine ⟨hedge, ?_⟩
+  simp only [hl, buchiSpec, not_false_eq_true]
+
+/-- Usable induction principle: every recursive call follows a rejecting child.
+The property may carry semantic obligations and strategy-construction data. -/
+theorem accepting_run_rejecting_induction {P Agt S : Type}
+    (root : Form P Agt) (r : ACGRun (CandidateIndex root) S)
+    (hr : acceptingACGRun (finiteAutomaton root) r)
+    (M : ActualNode r → Prop)
+    (step : ∀ parent, (∀ child,
+      RejectingChild r (fun x => buchiSpec (candidateLabel root x.1)) child parent →
+        M child) → M parent) :
+    M ⟨[], r.root⟩ := by
+  have hacc := accepting_run_rejecting_accessible root r hr
+  induction hacc with
+  | intro node hchildren ih => exact step node ih
+
+#print axioms inaccessible_has_predecessor
+#print axioms buchi_rejecting_root_accessible
+#print axioms accepting_run_rejecting_accessible
+#print axioms until_child_is_rejecting
+#print axioms neg_globally_child_is_rejecting
+#print axioms accepting_run_rejecting_induction
+
 end ATLCompilation
