@@ -2128,6 +2128,7 @@ theorem buchi {X L : Type} (p : Plan X L) (F : L → Prop)
           intro j
           have hj := ht.2.1 j
           change nodes p x ((k + 1) :: (branch (j + 1)).tail) at hj
+          change nodes p (p.next x ⟨k, hlt⟩) (branch (j + 1)).tail
           simpa only [nodes, dif_pos hlt] using hj
         obtain ⟨m, hm, hF⟩ := ih (p.next x idx) _ hs
         refine ⟨m + 1, by omega, ?_⟩
@@ -2178,7 +2179,7 @@ theorem valid {P Agt S Q X : Type} (C : CGS P Agt S)
         change acgAtomCoverage C (runChildLabels (tree p x) ((idx.val + 1) :: xs))
           ((tree p x).label ((idx.val + 1) :: xs)).2 a
         rw [succ_child_labels]
-        simpa only [tree, label, dif_pos hlt] using hc a ha
+        simpa only [tree, label, dif_pos idx.isLt] using hc a ha
 
 #print axioms nodes_parent
 #print axioms nodes_sibling
