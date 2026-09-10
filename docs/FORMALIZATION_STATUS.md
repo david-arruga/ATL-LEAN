@@ -1359,3 +1359,53 @@ compile_neg_globally_nextOnly_correct y finite_globally_acceptance_complement
 devuelven únicamente propext, Classical.choice y Quot.sound.
 No contienen sorryAx ni axiomas propios del proyecto.
 Persisten advertencias de estilo.
+
+
+### Soundness global de U negado
+
+finite_neg_until_acceptance_step extrae de la aceptación la condición:
+aceptación de negate g y, además, aceptación de negate f o cobertura
+diamond de la misma obligación U negada.
+
+finite_neg_until_sound supone únicamente soundness de negate f y negate g.
+Por contradicción, toma una estrategia ganadora de U positivo y utiliza
+UntilPosition, UntilContinuation y until_position_accessible, ya probados.
+La inducción se hace sobre el progreso de ESA estrategia ganadora:
+- si g vale ahora, contradice la aceptación del destino negate g;
+- si U continúa, f vale; la alternativa negate f da contradicción;
+- en la alternativa diamond, acg_diamond_coverage_iff_counterMove y la
+  doble complementación dan una respuesta al movimiento de la estrategia.
+  El sucesor conserva aceptación de U negado y es una continuación menor
+  de la estrategia positiva. La hipótesis inductiva da contradicción.
+
+No se exige que una rama U negada termine: su etiqueta es Büchi.
+El descenso corresponde a la estrategia hipotética que gana U positivo,
+no a las ramas del autómata para U negado. Se mantiene la memoria de esa
+estrategia y se respeta el orden de respuesta a cada movimiento.
+El argumento general no exige finitud de S ni axiomas de determinación.
+
+finite_neg_until_nextFragment_sound descarga las IH para operandos
+booleanos/next, usando el cierre de ese fragmento bajo negate.
+compile_neg_until_nextOnly_sound expresa aceptación => satisfacción de
+neg (au A f g) en ATL original para f,g NextOnly, en todo CGS del alcance.
+
+finite_until_polarities_disjoint demuestra que los índices U positivo y
+U negado correspondientes no pueden aceptar ambos desde el mismo estado,
+para operandos NextFragment. No afirma exhaustividad ni complementación
+del lenguaje antes de demostrar completeness de U negado.
+
+Pendiente: completeness de U negado, seguida de la inducción conjunta
+para anidamientos temporales generales. Correct global, equivalencia con
+el juego y cota temporal del compilador siguen pendientes.
+
+Validación completa a la primera:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34482783067
+Commit verificado: 420031ccecb04b53dfa6c83c205f62cd3ab7ff0a.
+lake build terminó correctamente (746 trabajos).
+
+Las cinco consultas #print axioms de finite_neg_until_acceptance_step,
+finite_neg_until_sound, finite_neg_until_nextFragment_sound,
+compile_neg_until_nextOnly_sound y finite_until_polarities_disjoint
+devuelven únicamente propext, Classical.choice y Quot.sound.
+No contienen sorryAx ni axiomas propios del proyecto.
+Persisten advertencias de estilo.
