@@ -2187,4 +2187,120 @@ theorem valid {P Agt S Q X : Type} (C : CGS P Agt S)
 
 end PersistentRun
 
+
+/-- Completeness of positive G via a persistent run, with operand completeness explicit. -/
+theorem finite_globally_complete {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f : Form P Agt)
+    (hi : candidateLabel root i = .globally false A f)
+    (ihf : ∀ j t, candidateLabel root j = f →
+      Holds C t f → AcceptsCGSByRunFrom C (finiteAutomaton root) j t)
+    (h : Holds C s (.globally false A f)) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s := by
+  classical
+  have ht := delta_targets_closed root (candidateLabel root i)
+    (candidateLabel_mem root i) (C.labeling s)
+  rw [hi] at ht
+  change (f ∈ closureCandidates root) ∧ (.globally false A f ∈ closureCandidates root) at ht
+  have hfl := stateIndex_label root f ht.1
+  have hgl := stateIndex_label root (.globally false A f) ht.2
+  let X := {z : CandidateIndex root × S //
+    candidateLabel root z.1 = .globally false A f ∧ Holds C z.2 (.globally false A f)}
+  let start : X := ⟨(i, s), hi, h⟩
+  have data (x : X) : ∃ mu : CoalitionMove C A x.val.2,
+      (∀ nu : CoalitionMove C (complement A) x.val.2,
+        Holds C (C.tau x.val.2 (combineMoves C A x.val.2 mu nu)) (.globally false A f)) ∧
+      AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root f) x.val.2 := by
+    obtain ⟨hf, mu, hmu⟩ := globally_positive_step C x.val.2 A f x.property.2
+    refine ⟨mu, ?_, ihf _ _ hfl hf⟩
+    intro nu
+    exact hmu _ ⟨combineMoves C A x.val.2 mu nu,
+      restrict_combine_left C A x.val.2 mu nu, rfl⟩
+  choose mu hmu hoperand using data
+  let side : X → ACGRun (CandidateIndex root) S :=
+    fun x => Classical.choose (hoperand x)
+  have hside (x : X) :
+      validACGRunFrom C (finiteAutomaton root) (stateIndex root f) x.val.2 (side x) ∧
+        acceptingACGRun (finiteAutomaton root) (side x) :=
+    Classical.choose_spec (hoperand x)
+  have hsideLabel (x : X) : (side x).label [] = (stateIndex root f, x.val.2) :=
+    (hside x).1.1
+  have enumeration (x : X) :
+      ∃ n, Nonempty (CoalitionMove C (complement A) x.val.2 ≃ Fin n) := by
+    letI : Finite (CoalitionMove C (complement A) x.val.2) :=
+      finite_coalition_moves C _ x.val.2
+    exact Finite.exists_equiv_fin _
+  choose arity he using enumeration
+  let e (x : X) : CoalitionMove C (complement A) x.val.2 ≃ Fin (arity x) :=
+    Classical.choice (he x)
+  let next (x : X) (k : Fin (arity x)) : X :=
+    ⟨(stateIndex root (.globally false A f),
+      C.tau x.val.2 (combineMoves C A x.val.2 (mu x) ((e x).symm k))),
+      hgl, hmu x ((e x).symm k)⟩
+  let p : PersistentRun.Plan X (CandidateIndex root × S) :=
+    ⟨fun x => x.val, side, arity, next⟩
+  have hvside : ∀ x, validACGRunFrom C (finiteAutomaton root)
+      ((p.side x).label []).1 ((p.side x).label []).2 (p.side x) := by
+    intro x
+    change validACGRunFrom C (finiteAutomaton root)
+      ((side x).label []).1 ((side x).label []).2 (side x)
+    rw [hsideLabel]
+    exact (hside x).1
+  have hvroot : ∀ x, evalPosBool
+      (acgAtomCoverage C
+        (fun z => (p.side x).label [] = z ∨
+          ∃ k : Fin (p.arity x), p.label (p.next x k) = z) (p.label x).2)
+      ((finiteAutomaton root).delta (p.label x).1 (C.labeling (p.label x).2)) := by
+    intro x
+    have hd : (finiteAutomaton root).delta x.val.1 (C.labeling x.val.2) =
+        .and (.var (.silent (stateIndex root f)))
+          (.var (.box (stateIndex root (.globally false A f)) A)) := by
+      simp [finiteAutomaton, x.property.1, deltaSpec, mapPosBool, mapAtom]
+    change evalPosBool _ ((finiteAutomaton root).delta x.val.1 (C.labeling x.val.2))
+    rw [hd]
+    refine ⟨Or.inl (hsideLabel x), mu x, ?_⟩
+    intro nu
+    refine Or.inr ⟨e x nu, ?_⟩
+    change (stateIndex root (.globally false A f),
+      C.tau x.val.2 (combineMoves C A x.val.2 (mu x) ((e x).symm (e x nu)))) =
+        (stateIndex root (.globally false A f),
+          C.tau x.val.2 (combineMoves C A x.val.2 (mu x) nu))
+    rw [Equiv.symm_apply_apply]
+  have hB : ∀ x, (finiteAutomaton root).B (p.label x).1 := by
+    intro x
+    change buchiSpec (candidateLabel root x.val.1)
+    rw [x.property.1]
+    trivial
+  refine ⟨PersistentRun.tree p start,
+    PersistentRun.valid C (finiteAutomaton root) p hvside hvroot start, ?_⟩
+  exact PersistentRun.buchi p (fun z => (finiteAutomaton root).B z.1)
+    hB (fun x => (hside x).2) start
+
+theorem finite_globally_nextFragment_correct {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f : Form P Agt)
+    (hi : candidateLabel root i = .globally false A f) (hf : NextFragment f) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔ Holds C s (.globally false A f) := by
+  constructor
+  · exact finite_globally_nextFragment_sound C root i s A f hi hf
+  · intro h
+    apply finite_globally_complete C root i s A f hi ?_ h
+    intro j t hj ht
+    apply (finite_nextFragment_correct C root j t (by rw [hj]; exact hf)).mpr
+    simpa only [hj] using ht
+
+theorem compile_globally_nextOnly_correct {P Agt : Type}
+    (A : Agt → Prop) (f : ATLForm P Agt) (hf : NextOnly f) :
+    Correct (.ag A f) (compile (.ag A f)) := by
+  intro S C hscope s
+  letI : Finite Agt := hscope.2.1
+  have h := finite_globally_nextFragment_correct C (normalize (.ag A f) false)
+    (finiteAutomaton (normalize (.ag A f) false)).q0 s A (normalize f false)
+    (finite_initial_label _) (normalize_nextOnly f false hf)
+  exact h.trans (normalize_correct C (.ag A f) false s)
+
+#print axioms finite_globally_complete
+#print axioms finite_globally_nextFragment_correct
+#print axioms compile_globally_nextOnly_correct
+
 end ATLCompilation
