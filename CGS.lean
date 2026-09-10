@@ -1,5 +1,5 @@
 import Mathlib.Data.Finite.Defs
-import Mathlib.Data.Fintype.Pi
+import Mathlib.Data.Finite.Prod
 
 open Classical
 variable (P Agt S : Type)
