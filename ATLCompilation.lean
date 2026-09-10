@@ -1710,7 +1710,10 @@ theorem residual_strategies_out {P Agt S : Type} (C : CGS P Agt S)
     induction n with
     | zero =>
       intro k
-      simpa only [pathHistory_zero, Nat.add_zero, strategyAllows] using hmove k
+      have hh : pathHistory (fun j => states (k + j)) 0 = [states k] := by
+        rw [pathHistory_zero, Nat.add_zero]
+      exact (strategyAllows_congr C A (strategies k)
+        (history_not_empty _ _) (by simp) hh (states (k + 1))).mpr (hmove k)
     | succ n ih =>
       intro k
       have heq : (fun j => states (k + j)) =
@@ -1731,7 +1734,16 @@ theorem residual_strategies_out {P Agt S : Type} (C : CGS P Agt S)
       simpa only [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using ih (k + 1)
   refine ⟨rfl, ?_⟩
   intro n
-  simpa only [Nat.zero_add, strategyAllows] using allowed n 0
+  have heq : (fun j => states (0 + j)) = states := by
+    funext j
+    rw [Nat.zero_add]
+  have hh := congrArg (fun path : Path S => pathHistory path n) heq
+  have ht : states (0 + n + 1) = states (n + 1) := by rw [Nat.zero_add]
+  have h : strategyAllows C A (strategies 0)
+      (pathHistory (fun j => states (0 + j)) n) (history_not_empty _ _)
+      (states (n + 1)) := ht ▸ allowed n 0
+  exact (strategyAllows_congr C A (strategies 0)
+    (history_not_empty _ _) (history_not_empty _ _) hh (states (n + 1))).mp h
 
 /-- A position retains its entire residual strategy, not just a CGS state. -/
 structure UntilPosition {P Agt S : Type} (C : CGS P Agt S)
