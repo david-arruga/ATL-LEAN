@@ -2406,4 +2406,142 @@ theorem finite_globally_polarities_disjoint {P Agt S : Type} [Finite Agt]
 #print axioms compile_neg_globally_nextOnly_sound
 #print axioms finite_globally_polarities_disjoint
 
+
+-- Completeness of negative G from an invariant of nonacceptance.
+
+/-- Acceptance at negative G unfolds using finite response-dependent grafting. -/
+theorem finite_neg_globally_root_iff {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f : Form P Agt)
+    (hi : candidateLabel root i = .globally true A f) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔
+      AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root (negate f)) s ∨
+      acgAtomCoverage C
+        (fun x => AcceptsCGSByRunFrom C (finiteAutomaton root) x.1 x.2) s
+        (.diamond (stateIndex root (.globally true A f)) (complement A)) := by
+  classical
+  have hd : (finiteAutomaton root).delta i (C.labeling s) =
+      .or (.var (.silent (stateIndex root (negate f))))
+        (.var (.diamond (stateIndex root (.globally true A f)) (complement A))) := by
+    simp [finiteAutomaton, hi, deltaSpec, mapPosBool, mapAtom]
+  constructor
+  · intro h
+    have hr := ACGRunOps.acceptance_root_condition C (finiteAutomaton root) i s h
+    simpa only [hd, evalPosBool, acgAtomCoverage] using hr
+  · rintro (hf | hnext)
+    · apply ACGRunOps.accepts_finite_family C (finiteAutomaton root) i s 1
+        (fun _ => (stateIndex root (negate f), s)) (fun _ => hf)
+      rw [hd]
+      exact Or.inl ⟨0, rfl⟩
+    · let response (received : CoalitionMove C (complement (complement A)) s) :
+          CoalitionMove C (complement A) s := Classical.choose (hnext received)
+      have hr (received : CoalitionMove C (complement (complement A)) s) :
+          AcceptsCGSByRunFrom C (finiteAutomaton root)
+            (stateIndex root (.globally true A f))
+            (C.tau s (combineMoves C (complement A) s (response received) received)) :=
+        Classical.choose_spec (hnext received)
+      letI : Finite (CoalitionMove C (complement (complement A)) s) :=
+        finite_coalition_moves C _ s
+      obtain ⟨n, ⟨e⟩⟩ := Finite.exists_equiv_fin
+        (CoalitionMove C (complement (complement A)) s)
+      apply ACGRunOps.accepts_finite_family C (finiteAutomaton root) i s n
+        (fun k => (stateIndex root (.globally true A f),
+          C.tau s (combineMoves C (complement A) s (response (e.symm k)) (e.symm k))))
+        (fun k => hr (e.symm k))
+      rw [hd]
+      apply Or.inr
+      intro received
+      exact ⟨response received, e received, by simp only [Equiv.symm_apply_apply]⟩
+
+/-- If negative G were not accepted, its nonacceptance region would enforce positive G.
+Only completeness of the normalized negated operand is an induction hypothesis. -/
+theorem finite_neg_globally_complete {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f : Form P Agt)
+    (hi : candidateLabel root i = .globally true A f)
+    (ihf : ∀ j t, candidateLabel root j = negate f →
+      Holds C t (negate f) → AcceptsCGSByRunFrom C (finiteAutomaton root) j t)
+    (h : Holds C s (.globally true A f)) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s := by
+  classical
+  by_contra hn
+  have ht := delta_targets_closed root (candidateLabel root i)
+    (candidateLabel_mem root i) (C.labeling s)
+  rw [hi] at ht
+  change (negate f ∈ closureCandidates root) ∧ (.globally true A f ∈ closureCandidates root) at ht
+  have hfl := stateIndex_label root (negate f) ht.1
+  have hgl := stateIndex_label root (.globally true A f) ht.2
+  let W : S → Prop := fun t =>
+    ¬ AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root (.globally true A f)) t
+  have hgood : ∀ t, W t → Holds C t f := by
+    intro t ht
+    by_contra hf
+    have hneg : Holds C t (negate f) := (negate_correct C f t).mpr hf
+    apply ht
+    apply (finite_neg_globally_root_iff C root
+      (stateIndex root (.globally true A f)) t A f hgl).mpr
+    exact Or.inl (ihf _ _ hfl hneg)
+  have hstep : ∀ t, W t → ∃ mu : CoalitionMove C A t,
+      ∀ u, moveOutcome C A t mu u → W u := by
+    intro t ht
+    apply (goranko_van_drimmelen C A t W).mpr
+    intro hcounter
+    apply ht
+    apply (finite_neg_globally_root_iff C root
+      (stateIndex root (.globally true A f)) t A f hgl).mpr
+    apply Or.inr
+    rw [acg_diamond_coverage_iff_counterMove, complement_twice]
+    simpa only [W, not_not] using hcounter
+  have hs : W s := by
+    intro hcanonical
+    apply hn
+    apply (finite_neg_globally_root_iff C root i s A f hi).mpr
+    exact (finite_neg_globally_root_iff C root
+      (stateIndex root (.globally true A f)) s A f hgl).mp hcanonical
+  have hpos := globally_of_invariant C A f W hgood hstep s hs
+  exact h hpos
+
+theorem finite_neg_globally_nextFragment_correct {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f : Form P Agt)
+    (hi : candidateLabel root i = .globally true A f) (hf : NextFragment f) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔ Holds C s (.globally true A f) := by
+  constructor
+  · exact finite_neg_globally_nextFragment_sound C root i s A f hi hf
+  · intro h
+    apply finite_neg_globally_complete C root i s A f hi ?_ h
+    intro j t hj ht
+    have hnf := (nextFragment_negate f).mpr hf
+    apply (finite_nextFragment_correct C root j t (by rw [hj]; exact hnf)).mpr
+    simpa only [hj] using ht
+
+theorem compile_neg_globally_nextOnly_correct {P Agt : Type}
+    (A : Agt → Prop) (f : ATLForm P Agt) (hf : NextOnly f) :
+    Correct (.neg (.ag A f)) (compile (.neg (.ag A f))) := by
+  intro S C hscope s
+  letI : Finite Agt := hscope.2.1
+  have h := finite_neg_globally_nextFragment_correct C (normalize (.neg (.ag A f)) false)
+    (finiteAutomaton (normalize (.neg (.ag A f)) false)).q0 s A (normalize f false)
+    (finite_initial_label _) (normalize_nextOnly f false hf)
+  exact h.trans (normalize_correct C (.neg (.ag A f)) false s)
+
+/-- Actual acceptance complementation for G with verified Boolean/next operands.
+This statement is derived from both correctness results, never assumed. -/
+theorem finite_globally_acceptance_complement {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (positive negative : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f : Form P Agt)
+    (hp : candidateLabel root positive = .globally false A f)
+    (hn : candidateLabel root negative = .globally true A f) (hf : NextFragment f) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) negative s ↔
+      ¬ AcceptsCGSByRunFrom C (finiteAutomaton root) positive s := by
+  rw [finite_neg_globally_nextFragment_correct C root negative s A f hn hf,
+    finite_globally_nextFragment_correct C root positive s A f hp hf]
+  rfl
+
+#print axioms finite_neg_globally_root_iff
+#print axioms finite_neg_globally_complete
+#print axioms finite_neg_globally_nextFragment_correct
+#print axioms compile_neg_globally_nextOnly_correct
+#print axioms finite_globally_acceptance_complement
+
 end ATLCompilation
