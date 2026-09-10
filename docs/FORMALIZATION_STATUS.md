@@ -1,5 +1,21 @@
 # Estado de la formalización
 
+## Situación actual: equivalencia semántica general por ejecuciones
+
+compile_correct demuestra Correct f (compile f) para toda fórmula ATL,
+sin restricción de anidamiento temporal, en los CGS del alcance acordado.
+finite_correct establece la equivalencia en cualquier índice del autómata.
+La cota lineal de estados también está probada.
+
+Pendientes del teorema completo de la tesis: correspondencia con la
+aceptación por juegos y las condiciones de memoria pertinentes, cotejo
+final con el LaTeX revisado y demostración del tiempo de construcción.
+La cota de estados no es una prueba de tiempo O(|f|).
+
+Las secciones siguientes conservan el historial de etapas: las menciones
+a pendientes locales deben leerse junto con las etapas posteriores que
+los resuelven. La última sección documenta la integración general.
+
 ## Referencia y alcance
 
 La referencia matemática acordada es MAIN_REVISADO.tex, revisión v0.19,
@@ -1478,3 +1494,72 @@ Siguiente bloque: generalizar los pasos booleanos/next para operandos
 temporales arbitrarios, y usar inducción fuerte sobre nodeCount para
 descargar las IH de todos los constructores. negate_nodeCount garantiza
 el descenso también para los operandos con negación normalizada.
+
+
+### Integración general de soundness y completeness para toda ATL
+
+NonTemporalRoot restringe SOLO el constructor exterior a constantes,
+literales, conjunción, disyunción o next. Sus operandos pueden contener
+cualquier anidamiento temporal. nonTemporalRoot_targets_decrease prueba
+que todos los destinos de esas transiciones tienen tamaño menor.
+finite_nonTemporalRoot_iff generaliza la ecuación de aceptación de esos
+constructores sin imponer NextFragment sobre sus operandos.
+finite_nonTemporal_correct_of_smaller transporta la corrección de todos
+los destinos menores a la raíz, usando finite_local_step_correct.
+
+finite_correct demuestra, para todo root, todo índice i y todo estado s:
+AcceptsCGSByRunFrom C (finiteAutomaton root) i s
+  iff Holds C s (candidateLabel root i).
+Solo requiere Finite Agt además de los datos y propiedades de CGS.
+No exige finitud de S ni una restricción de fragmento sobre la fórmula.
+
+La inducción fuerte sobre nodeCount descarga conjuntamente soundness y
+completeness. En los casos no temporales aplica el paso anterior. En G/U
+positivos aplica sus lemas generales con las IH de los operandos; en
+G/U negados usa las IH de negate de los operandos. negate_nodeCount
+justifica que esos destinos negados siguen siendo estrictamente menores.
+Los ciclos de la propia obligación temporal no se justifican por tamaño:
+sus pruebas de progreso/invariantes/Büchi ya están contenidas en los
+lemas temporales utilizados. No hay una hipótesis inductiva circular.
+
+compile_correct conecta finite_correct con finite_initial_label y
+normalize_correct y obtiene, PARA TODA fórmula ATL f:
+Correct f (compile f).
+Esto cuantifica sobre todo CGS en C.InThesisScope y todo estado inicial,
+y usa la semántica models de ATL y AcceptsCGSByRunFrom del ACG construido.
+Ya no quedan hipótesis sobre soundness/completeness de operandos ni
+restricciones NextOnly. Los corolarios de fragmentos anteriores siguen
+siendo válidos, pero ya no delimitan el alcance del resultado general.
+
+Alcance del hito: queda demostrada la equivalencia semántica general
+para el compilador y la aceptación por ejecuciones formalizados.
+NO se afirma aún el teorema completo de la tesis con tiempo O(|f|).
+Siguen pendientes:
+- correspondencia con el juego de aceptación y, donde se requiera,
+  justificación del uso de estrategias posicionales;
+- cotejo final entre estos enunciados/definiciones y MAIN_REVISADO.tex;
+- representación ejecutable, algoritmo y modelo de coste para O(|f|).
+compile_linear_states sigue siendo una cota de número de estados,
+no una cota temporal. La construcción usa elecciones clásicas.
+Los axiomas y sketches antiguos no usados por esta demostración siguen
+necesitando limpieza o revisión, sin formar parte de su fundamento.
+
+Validación completa:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34486949451
+Commit verificado: b2181ee6e3b731fe99803fdb5ef32f952c0a2ad7.
+Integración introducida en 88fc2b18d3b0388fef1a337a41807b6e55aaf139.
+Se retiraron dos reescrituras redundantes: cases ya había sustituido la
+etiqueta en el objetivo. No se cambiaron enunciados ni hipótesis.
+lake build terminó correctamente (746 trabajos).
+
+Las cinco consultas #print axioms de nonTemporalRoot_targets_decrease,
+finite_nonTemporalRoot_iff, finite_nonTemporal_correct_of_smaller,
+finite_correct y compile_correct devuelven únicamente
+propext, Classical.choice y Quot.sound.
+No contienen sorryAx ni axiomas propios del proyecto.
+Persisten advertencias de estilo.
+
+Siguiente bloque recomendado: precisar y demostrar la correspondencia
+entre AcceptsCGSByRunFrom y AcceptsCGSByHistoryFrom, antes de trasladar
+el resultado a la presentación del juego de aceptación y a las
+condiciones posicionales que requiera el enunciado final de la tesis.
