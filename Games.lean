@@ -2,14 +2,7 @@ import Automata
 
 open Classical
 
--- =====================================================================
--- 1. ARENA Y SUB-ARENA (Definiciones 3.1 y 3.2 de la Tesis)
--- =====================================================================
-
-/--
-  Arena de un juego de 2 jugadores: J = (V, V_acc, V_rej, E)
-  V_acc y V_rej forman una partición disjunta de los vértices del juego V.
--/
+/-- Arena total, posiblemente infinita o vacía. Un vértice inicial implica no vacuidad. -/
 structure Arena (V : Type) where
   V_acc : V → Prop
   V_rej : V → Prop
@@ -17,74 +10,260 @@ structure Arena (V : Type) where
   E : V → V → Prop
   total : ∀ v, ∃ v', E v v'
 
-/-- Sub-arena inducida por un subconjunto de vértices V' -/
-def SubArena {V : Type} (A : Arena V) (V' : V → Prop) : Prop :=
-  ∀ v, V' v → ∃ v', V' v' ∧ A.E v v'
+def Arena.IsFinite {V : Type} (_A : Arena V) : Prop := Finite V
 
--- =====================================================================
--- 2. PLAYS Y ESTRATEGIAS DE JUEGO (Definiciones 3.3 a 3.5)
--- =====================================================================
+theorem arena_owner_cases {V : Type} (A : Arena V) (v : V) :
+    A.V_acc v ∨ A.V_rej v := by
+  by_cases ha : A.V_acc v
+  · exact Or.inl ha
+  · apply Or.inr
+    apply Classical.byContradiction
+    intro hr
+    exact ha ((A.partition v).mpr hr)
 
-/-- Un Play (partida) es una secuencia infinita de vértices en la arena ρ ∈ V^ω -/
-def GamePlay (V : Type) := Nat → V
+theorem arena_owners_disjoint {V : Type} (A : Arena V) (v : V) :
+    ¬ (A.V_acc v ∧ A.V_rej v) :=
+  fun h => (A.partition v).mp h.1 h.2
 
-/-- Un play es válido si respeta la relación de transición E de la arena -/
+theorem arena_rej_of_not_acc {V : Type} (A : Arena V) (v : V)
+    (h : ¬ A.V_acc v) : A.V_rej v :=
+  (arena_owner_cases A v).resolve_left h
+
+/-- Totalidad dentro del subconjunto; no afirma que sea una trampa en la arena original. -/
+def SubArena {V : Type} (A : Arena V) (W : V → Prop) : Prop :=
+  ∀ v, W v → ∃ v', W v' ∧ A.E v v'
+
+def inducedArena {V : Type} (A : Arena V) (W : V → Prop)
+    (hW : SubArena A W) : Arena {v : V // W v} where
+  V_acc := fun v => A.V_acc v.val
+  V_rej := fun v => A.V_rej v.val
+  partition := fun v => A.partition v.val
+  E := fun v w => A.E v.val w.val
+  total := by
+    intro v
+    obtain ⟨w, hw, he⟩ := hW v.val v.property
+    exact ⟨⟨w, hw⟩, he⟩
+
+abbrev GamePlay (V : Type) := Nat → V
+abbrev HistoryStrategy (V : Type) := List V → V → V
+abbrev MemorylessStrategy (V : Type) := V → V
+
 def validPlay {V : Type} (A : Arena V) (rho : GamePlay V) : Prop :=
   ∀ n, A.E (rho n) (rho (n + 1))
 
-/-- Estrategia general basada en el historial completo: σ : V* V_i → V -/
-def HistoryStrategy (V : Type) := List V → V → V
+def validMemorylessStrategy {V : Type} (A : Arena V)
+    (owner : V → Prop) (sigma : MemorylessStrategy V) : Prop :=
+  ∀ v, owner v → A.E v (sigma v)
 
-/-- Estrategia sin memoria (Memoryless Strategy): σ : V_i → V -/
-def MemorylessStrategy (V : Type) := V → V
-
-/-- Una estrategia sin memoria es válida si sus decisiones siguen aristas válidas -/
-def validMemorylessStrategy {V : Type} (A : Arena V) (V_player : V → Prop) (sigma : MemorylessStrategy V) : Prop :=
-  ∀ v, V_player v → A.E v (sigma v)
-
-/-- Un play es consistente con la estrategia del jugador Accept -/
-def playConsistentAcc {V : Type} (A : Arena V) (sigma : MemorylessStrategy V) (rho : GamePlay V) : Prop :=
+def playConsistentAcc {V : Type} (A : Arena V)
+    (sigma : MemorylessStrategy V) (rho : GamePlay V) : Prop :=
   validPlay A rho ∧ ∀ n, A.V_acc (rho n) → rho (n + 1) = sigma (rho n)
 
--- =====================================================================
--- 3. JUEGOS DE BÜCHI Y REGIONES GANADORAS (Definiciones 3.6 a 3.8)
--- =====================================================================
+def playConsistentRej {V : Type} (A : Arena V)
+    (tau : MemorylessStrategy V) (rho : GamePlay V) : Prop :=
+  validPlay A rho ∧ ∀ n, A.V_rej (rho n) → rho (n + 1) = tau (rho n)
 
-/-- Estructura de un Juego: Arena + Condición de Victoria (Win ⊆ V^ω) -/
+/-- En una estrategia histórica, h contiene los vértices anteriores a v.
+La historia completa consultada es h ++ [v]. -/
+def validHistoryStrategy {V : Type} (A : Arena V) (owner : V → Prop)
+    (sigma : HistoryStrategy V) : Prop :=
+  ∀ h v, owner v → A.E v (sigma h v)
+
+def historyPlayConsistent {V : Type} (A : Arena V) (owner : V → Prop)
+    (sigma : HistoryStrategy V) (rho : GamePlay V) : Prop :=
+  validPlay A rho ∧
+  ∀ n, owner (rho n) → rho (n + 1) = sigma ((List.range n).map rho) (rho n)
+
+def historyOfMemoryless {V : Type} (sigma : MemorylessStrategy V) : HistoryStrategy V :=
+  fun _ v => sigma v
+
+theorem historyOfMemoryless_valid {V : Type} (A : Arena V) (owner : V → Prop)
+    (sigma : MemorylessStrategy V) (h : validMemorylessStrategy A owner sigma) :
+    validHistoryStrategy A owner (historyOfMemoryless sigma) :=
+  fun _ v hv => h v hv
+
 structure Game (V : Type) where
   arena : Arena V
   win : GamePlay V → Prop
 
-/-- Juego de Büchi con conjunto de recurrencia F -/
 def buchiGame {V : Type} (A : Arena V) (F : V → Prop) : Game V where
   arena := A
   win := fun rho => buchiCondition F rho
 
-/-- Estrategia ganadora para Accept desde un vértice inicial v0 -/
-def WinningStrategyAcc {V : Type} (G : Game V) (sigma : MemorylessStrategy V) (v0 : V) : Prop :=
+/-- Victoria posicional de Accept; se conserva el nombre usado por ACG. -/
+def WinningStrategyAcc {V : Type} (G : Game V) (sigma : MemorylessStrategy V)
+    (v : V) : Prop :=
   validMemorylessStrategy G.arena G.arena.V_acc sigma ∧
-  ∀ (rho : GamePlay V), rho 0 = v0 ∧ playConsistentAcc G.arena sigma rho → G.win rho
+  ∀ rho, rho 0 = v ∧ playConsistentAcc G.arena sigma rho → G.win rho
 
-/-- Región ganadora W_acc(G) para el jugador Accept -/
+def WinningStrategyRej {V : Type} (G : Game V) (tau : MemorylessStrategy V)
+    (v : V) : Prop :=
+  validMemorylessStrategy G.arena G.arena.V_rej tau ∧
+  ∀ rho, rho 0 = v ∧ playConsistentRej G.arena tau rho → ¬ G.win rho
+
+/-- Región de victoria POSICIONAL, no una identificación automática con victoria histórica. -/
 def WinningRegionAcc {V : Type} (G : Game V) : V → Prop :=
-  fun v => ∃ (sigma : MemorylessStrategy V), WinningStrategyAcc G sigma v
+  fun v => ∃ sigma, WinningStrategyAcc G sigma v
 
--- =====================================================================
--- 4. DETERMINACIÓN SIN MEMORIA DE BÜCHI (Proposición 3.1)
--- =====================================================================
+def WinningRegionRej {V : Type} (G : Game V) : V → Prop :=
+  fun v => ∃ tau, WinningStrategyRej G tau v
 
-/--
-  Teorema de Emerson & Jutla (1991):
-  Los juegos de Büchi están determinados sin memoria. Desde cualquier vértice,
-  o bien Accept tiene una estrategia ganadora sin memoria, o bien Reject la tiene.
--/
-axiom emerson_jutla_memoryless_determinacy {V : Type} (A : Arena V) (F : V → Prop) (v : V) :
-  (WinningRegionAcc (buchiGame A F) v) ∨
-  (∃ (tau : MemorylessStrategy V), validMemorylessStrategy A A.V_rej tau ∧
-    ∀ (rho : GamePlay V), rho 0 = v → ¬ buchiCondition F rho)
+def HistoryWinningStrategyAcc {V : Type} (G : Game V) (sigma : HistoryStrategy V)
+    (v : V) : Prop :=
+  validHistoryStrategy G.arena G.arena.V_acc sigma ∧
+  ∀ rho, rho 0 = v ∧ historyPlayConsistent G.arena G.arena.V_acc sigma rho → G.win rho
 
-#check Arena
-#check GamePlay
-#check buchiGame
-#check WinningRegionAcc
-#check emerson_jutla_memoryless_determinacy
+def HistoryWinningStrategyRej {V : Type} (G : Game V) (tau : HistoryStrategy V)
+    (v : V) : Prop :=
+  validHistoryStrategy G.arena G.arena.V_rej tau ∧
+  ∀ rho, rho 0 = v ∧ historyPlayConsistent G.arena G.arena.V_rej tau rho → ¬ G.win rho
+
+theorem positional_win_is_history_win_acc {V : Type} (G : Game V)
+    (sigma : MemorylessStrategy V) (v : V) (h : WinningStrategyAcc G sigma v) :
+    HistoryWinningStrategyAcc G (historyOfMemoryless sigma) v :=
+  ⟨historyOfMemoryless_valid G.arena G.arena.V_acc sigma h.1, h.2⟩
+
+theorem positional_win_is_history_win_rej {V : Type} (G : Game V)
+    (tau : MemorylessStrategy V) (v : V) (h : WinningStrategyRej G tau v) :
+    HistoryWinningStrategyRej G (historyOfMemoryless tau) v :=
+  ⟨historyOfMemoryless_valid G.arena G.arena.V_rej tau h.1, h.2⟩
+
+noncomputable def defaultGameMove {V : Type} (A : Arena V) : V → V :=
+  fun v => Classical.choose (A.total v)
+
+theorem defaultGameMove_valid {V : Type} (A : Arena V) (owner : V → Prop) :
+    validMemorylessStrategy A owner (defaultGameMove A) :=
+  fun v _ => Classical.choose_spec (A.total v)
+
+noncomputable def pairedMove {V : Type} (A : Arena V)
+    (sigma tau : MemorylessStrategy V) (v : V) : V :=
+  if A.V_acc v then sigma v else tau v
+
+noncomputable def pairedPlay {V : Type} (A : Arena V)
+    (sigma tau : MemorylessStrategy V) (v : V) : GamePlay V
+  | 0 => v
+  | n + 1 => pairedMove A sigma tau (pairedPlay A sigma tau v n)
+
+/-- Dos estrategias legales determinan una partida compatible con ambas. -/
+theorem pairedPlay_consistent {V : Type} (A : Arena V)
+    (sigma tau : MemorylessStrategy V) (v : V)
+    (hs : validMemorylessStrategy A A.V_acc sigma)
+    (ht : validMemorylessStrategy A A.V_rej tau) :
+    playConsistentAcc A sigma (pairedPlay A sigma tau v) ∧
+    playConsistentRej A tau (pairedPlay A sigma tau v) := by
+  have hv : validPlay A (pairedPlay A sigma tau v) := by
+    intro n
+    change A.E _ (pairedMove A sigma tau (pairedPlay A sigma tau v n))
+    by_cases ha : A.V_acc (pairedPlay A sigma tau v n)
+    · rw [pairedMove, if_pos ha]
+      exact hs _ ha
+    · rw [pairedMove, if_neg ha]
+      exact ht _ (arena_rej_of_not_acc A _ ha)
+  refine ⟨⟨hv, ?_⟩, ⟨hv, ?_⟩⟩
+  · intro n ha
+    change pairedMove A sigma tau _ = _
+    rw [pairedMove, if_pos ha]
+  · intro n hr
+    have ha : ¬ A.V_acc (pairedPlay A sigma tau v n) :=
+      fun h => arena_owners_disjoint A _ ⟨h, hr⟩
+    change pairedMove A sigma tau _ = _
+    rw [pairedMove, if_neg ha]
+
+theorem consistent_play_exists_acc {V : Type} (A : Arena V)
+    (sigma : MemorylessStrategy V) (v : V)
+    (hs : validMemorylessStrategy A A.V_acc sigma) :
+    ∃ rho, rho 0 = v ∧ playConsistentAcc A sigma rho :=
+  ⟨pairedPlay A sigma (defaultGameMove A) v, rfl,
+    (pairedPlay_consistent A sigma (defaultGameMove A) v hs
+      (defaultGameMove_valid A A.V_rej)).1⟩
+
+theorem consistent_play_exists_rej {V : Type} (A : Arena V)
+    (tau : MemorylessStrategy V) (v : V)
+    (ht : validMemorylessStrategy A A.V_rej tau) :
+    ∃ rho, rho 0 = v ∧ playConsistentRej A tau rho :=
+  ⟨pairedPlay A (defaultGameMove A) tau v, rfl,
+    (pairedPlay_consistent A (defaultGameMove A) tau v
+      (defaultGameMove_valid A A.V_acc) ht).2⟩
+
+/-- Exclusión de victorias simultáneas; no usa determinación ni finitud. -/
+theorem winningRegions_disjoint {V : Type} (G : Game V) (v : V) :
+    ¬ (WinningRegionAcc G v ∧ WinningRegionRej G v) := by
+  rintro ⟨⟨sigma, hs⟩, ⟨tau, ht⟩⟩
+  have hc := pairedPlay_consistent G.arena sigma tau v hs.1 ht.1
+  exact ht.2 (pairedPlay G.arena sigma tau v) ⟨rfl, hc.2⟩
+    (hs.2 (pairedPlay G.arena sigma tau v) ⟨rfl, hc.1⟩)
+
+/-- Obligación de determinación uniforme, NO un axioma ni un teorema demostrado.
+Para las arenas finitas de la tesis deberá probarse a partir de los algoritmos.
+Su uso en una arena infinita requiere una justificación correspondiente. -/
+def BuchiPositionalDeterminacy {V : Type} (A : Arena V) (F : V → Prop) : Prop :=
+  ∃ sigma tau : MemorylessStrategy V, ∀ v,
+    WinningStrategyAcc (buchiGame A F) sigma v ∨
+    WinningStrategyRej (buchiGame A F) tau v
+
+theorem positional_coverage_of_determinacy {V : Type} (A : Arena V) (F : V → Prop)
+    (h : BuchiPositionalDeterminacy A F) (v : V) :
+    WinningRegionAcc (buchiGame A F) v ∨ WinningRegionRej (buchiGame A F) v := by
+  obtain ⟨sigma, tau, hwin⟩ := h
+  exact (hwin v).elim (fun hs => Or.inl ⟨sigma, hs⟩) (fun ht => Or.inr ⟨tau, ht⟩)
+
+-- Contraejemplo al antiguo axioma: dos vértices con solo bucles propios.
+namespace GamesRegression
+
+def loopArena : Arena Bool where
+  V_acc := fun _ => False
+  V_rej := fun _ => True
+  partition := by intro v; simp
+  E := fun v w => v = w
+  total := fun v => ⟨v, rfl⟩
+
+def target (v : Bool) : Prop := v = true
+
+theorem reject_wins_false :
+    WinningStrategyRej (buchiGame loopArena target) (fun v => v) false := by
+  constructor
+  · intro v hv
+    rfl
+  · rintro rho ⟨hinit, hcons⟩
+    have hc : ∀ n, rho n = false := by
+      intro n
+      induction n with
+      | zero => exact hinit
+      | succ n ih =>
+          have he := hcons.1 n
+          change rho n = rho (n + 1) at he
+          exact he.symm.trans ih
+    intro hb
+    obtain ⟨m, _, hm⟩ := hb 0
+    change rho m = true at hm
+    rw [hc m] at hm
+    cases hm
+
+def illegalJump : GamePlay Bool
+  | 0 => false
+  | _ + 1 => true
+
+theorem illegalJump_buchi : buchiCondition target illegalJump :=
+  fun n => ⟨n + 1, Nat.le_succ n, rfl⟩
+
+/-- El enunciado antiguo completo falla incluso en una arena finita de dos vértices. -/
+theorem old_determinacy_statement_false :
+    ¬ (WinningRegionAcc (buchiGame loopArena target) false ∨
+      ∃ tau : MemorylessStrategy Bool,
+        validMemorylessStrategy loopArena loopArena.V_rej tau ∧
+        ∀ rho : GamePlay Bool, rho 0 = false → ¬ buchiCondition target rho) := by
+  intro h
+  rcases h with ha | ⟨tau, _, hall⟩
+  · exact winningRegions_disjoint (buchiGame loopArena target) false
+      ⟨ha, ⟨(fun v => v), reject_wins_false⟩⟩
+  · exact hall illegalJump rfl illegalJump_buchi
+
+end GamesRegression
+
+#print axioms pairedPlay_consistent
+#print axioms consistent_play_exists_acc
+#print axioms consistent_play_exists_rej
+#print axioms winningRegions_disjoint
+#print axioms positional_win_is_history_win_acc
+#print axioms positional_win_is_history_win_rej
+#print axioms GamesRegression.old_determinacy_statement_false
