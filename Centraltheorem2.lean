@@ -220,7 +220,9 @@ theorem top_strategy_wins {P Agt S : Type} (C : CGS P Agt S) (_s0 : S) :
           have h_st := h_strat (2 + k) h_acc
           rw [ih] at h_st
           exact h_st
-    dsimp [acgAcceptanceGame, buchiGame, buchiCondition]
+    dsimp [acgAcceptanceGame, buchiGame]
+    apply buchi_of_recurrent_state
+    dsimp [recurrentStateBuchi]
     refine ⟨ACGGamePos.topPos, ?_, ?_⟩
     · dsimp [Inf]
       intro n
@@ -357,7 +359,9 @@ theorem prop_strategy_wins {P Agt S : Type} (C : CGS P Agt S) (p : P)
           have h_st := h_strat (2 + k) h_acc
           rw [ih] at h_st
           exact h_st
-    dsimp [acgAcceptanceGame, buchiGame, buchiCondition]
+    dsimp [acgAcceptanceGame, buchiGame]
+    apply buchi_of_recurrent_state
+    dsimp [recurrentStateBuchi]
     refine ⟨ACGGamePos.topPos, ?_, ?_⟩
     · dsimp [Inf]
       intro n
@@ -680,7 +684,9 @@ theorem or_soundness_step {P Agt S : Type} (C : CGS P Agt S) (f g : ATLForm P Ag
                   have h_idx : 2 + (k + 1) = 2 + k + 1 := by omega
                   rw [h_idx]
                   exact h_st
-            dsimp [acgAcceptanceGame, buchiGame, buchiCondition]
+            dsimp [acgAcceptanceGame, buchiGame]
+            apply buchi_of_recurrent_state
+            dsimp [recurrentStateBuchi]
             refine ⟨ACGGamePos.topPos, ?_, True.intro⟩
             dsimp [Inf]
             intro n
@@ -722,13 +728,9 @@ theorem or_soundness_step {P Agt S : Type} (C : CGS P Agt S) (f g : ATLForm P Ag
                 | botPos => rfl
             have h_buchi_f := h_win_f.2 rho_shift h_play_f
             dsimp [acgAcceptanceGame, buchiGame, buchiCondition] at h_buchi_f ⊢
-            obtain ⟨v_acc, h_inf_acc, h_acc_v⟩ := h_buchi_f
-            refine ⟨v_acc, ?_, h_acc_v⟩
-            dsimp [Inf] at h_inf_acc ⊢
             intro n
-            obtain ⟨m, h_ge, h_eq_m⟩ := h_inf_acc n
-            refine ⟨m + 3, by omega, ?_⟩
-            exact h_eq_m
+            obtain ⟨m, h_ge, h_acc_m⟩ := h_buchi_f n
+            exact ⟨m + 3, by omega, h_acc_m⟩
   | inr hg =>
       obtain ⟨sigma_g, h_win_g⟩ := ih_g hg
       have h_sig_top : sigma_g ACGGamePos.topPos = ACGGamePos.topPos :=
@@ -790,7 +792,9 @@ theorem or_soundness_step {P Agt S : Type} (C : CGS P Agt S) (f g : ATLForm P Ag
                   have h_idx : 2 + (k + 1) = 2 + k + 1 := by omega
                   rw [h_idx]
                   exact h_st
-            dsimp [acgAcceptanceGame, buchiGame, buchiCondition]
+            dsimp [acgAcceptanceGame, buchiGame]
+            apply buchi_of_recurrent_state
+            dsimp [recurrentStateBuchi]
             refine ⟨ACGGamePos.topPos, ?_, True.intro⟩
             dsimp [Inf]
             intro n
@@ -832,10 +836,6 @@ theorem or_soundness_step {P Agt S : Type} (C : CGS P Agt S) (f g : ATLForm P Ag
                 | botPos => rfl
             have h_buchi_g := h_win_g.2 rho_shift h_play_g
             dsimp [acgAcceptanceGame, buchiGame, buchiCondition] at h_buchi_g ⊢
-            obtain ⟨v_acc, h_inf_acc, h_acc_v⟩ := h_buchi_g
-            refine ⟨v_acc, ?_, h_acc_v⟩
-            dsimp [Inf] at h_inf_acc ⊢
             intro n
-            obtain ⟨m, h_ge, h_eq_m⟩ := h_inf_acc n
-            refine ⟨m + 3, by omega, ?_⟩
-            exact h_eq_m
+            obtain ⟨m, h_ge, h_acc_m⟩ := h_buchi_g n
+            exact ⟨m + 3, by omega, h_acc_m⟩
