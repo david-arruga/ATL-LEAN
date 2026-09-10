@@ -269,7 +269,7 @@ end GamesRegression
 #print axioms GamesRegression.old_determinacy_statement_false
 
 
-/-- A strategy with explicit memory, reconstructed from the observed game history. -/
+/- A strategy with explicit memory, reconstructed from the observed game history. -/
 namespace GameMemory
 
 def scan {V X : Type} (step : X → V → V → X) (initial : X)
