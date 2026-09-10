@@ -2723,7 +2723,13 @@ theorem nodes_singleton {X L : Type} (p : Plan X L) (x : X) (hs : ¬ p.stop x) (
   | succ k =>
     simp only [nodes, if_neg hs]
     by_cases hk : k < p.arity x
-    · simp only [dif_pos hk, nodes_root, true_iff]; omega
+    · simp only [dif_pos hk]
+      constructor
+      · intro _; omega
+      · intro _
+        split
+        · exact (p.terminal _).root
+        · trivial
     · simp only [dif_neg hk, false_iff]; omega
 
 theorem nodes_parent {X L : Type} (p : Plan X L) (x : X)
@@ -2806,13 +2812,18 @@ theorem root_children {X L : Type} (p : Plan X L) (x : X) (hs : ¬ p.stop x) :
         have hle := (nodes_singleton p x hs (k + 1)).mp hk
         omega
       refine Or.inr ⟨⟨k, hlt⟩, ?_⟩
-      simpa only [List.nil_append, tree, label, if_neg hs, dif_pos hlt, label_root] using hl
+      simpa only [List.nil_append, tree, label, if_neg hs, dif_pos hlt, p.terminal_root, ite_self] using hl
   · rintro (hl | ⟨k, hl⟩)
     · refine ⟨0, ?_, ?_⟩
       · simpa only [List.nil_append, tree, nodes, if_neg hs] using (p.side x).root
       · simpa only [List.nil_append, tree, label, if_neg hs] using hl
     · refine ⟨k.val + 1, (nodes_singleton p x hs _).mpr (by have := k.isLt; omega), ?_⟩
-      simpa only [List.nil_append, tree, label, if_neg hs, dif_pos k.isLt, label_root] using hl
+      simpa only [List.nil_append, tree, label, if_neg hs, dif_pos k.isLt, p.terminal_root, ite_self] using hl
+
+theorem zero_child_labels {X L : Type} (p : Plan X L) (x : X) (hs : ¬ p.stop x)
+    (xs : List Nat) :
+    runChildLabels (tree p x) (0 :: xs) = runChildLabels (p.side x) xs := by
+  simp only [runChildLabels, List.cons_append, tree, nodes, label, if_neg hs]
 
 theorem succ_child_labels {X L : Type} (p : Plan X L) (x : X) (hs : ¬ p.stop x)
     (k : Fin (p.arity x)) (xs : List Nat) :
@@ -2836,7 +2847,7 @@ theorem buchi {X L : Type} (p : Plan X L) (F : L → Prop)
       by_cases hs : p.stop x
       · rw [tree_stop p x hs] at hb ⊢
         exact hterminal x hs branch hb 0
-      · exact ⟨0, Nat.zero_le _, by rw [hb.1]; exact (label_root p x) ▸ hlabel x hs⟩
+      · exact ⟨0, Nat.zero_le _, by rw [hb.1]; change F (label p x []); rw [label_root]; exact hlabel x hs⟩
     | succ n ih =>
       intro x branch hb
       by_cases hs : p.stop x
@@ -2914,7 +2925,8 @@ theorem valid {P Agt S Q X : Type} (C : CGS P Agt S)
         refine ⟨H, ?_, ?_⟩
         · simpa only [tree, label, if_neg hs] using hH
         · intro a ha
-          simpa only [runChildLabels, List.cons_append, tree, nodes, label, if_neg hs] using hc a ha
+          rw [zero_child_labels p x hs]
+          simpa only [tree, label, if_neg hs] using hc a ha
       | succ k =>
         have hlt : k < p.arity x := by
           by_contra hn
@@ -3055,6 +3067,7 @@ theorem finite_neg_until_complete {P Agt S : Type} [Finite Agt]
   have hvterminal : ∀ x, p.stop x →
       validACGRunFrom C (finiteAutomaton root) (p.label x).1 (p.label x).2 (p.terminal x) := by
     intro x hs
+    change stop x at hs
     change validACGRunFrom C (finiteAutomaton root) x.val.1 x.val.2 (terminal x)
     simp only [terminal, dif_pos hs]
     exact (Classical.choose_spec (halt x hs)).1
@@ -3064,6 +3077,7 @@ theorem finite_neg_until_complete {P Agt S : Type} [Finite Agt]
           ∃ k : Fin (p.arity x), p.label (p.next x k) = z) (p.label x).2)
       ((finiteAutomaton root).delta (p.label x).1 (C.labeling (p.label x).2)) := by
     intro x hs
+    change ¬ stop x at hs
     have hd : (finiteAutomaton root).delta x.val.1 (C.labeling x.val.2) =
         .and (.var (.silent (stateIndex root (negate g))))
           (.or (.var (.silent (stateIndex root (negate f))))
@@ -3083,6 +3097,7 @@ theorem finite_neg_until_complete {P Agt S : Type} [Finite Agt]
     trivial
   have haTerminal : ∀ x, p.stop x → acceptingACGRun (finiteAutomaton root) (p.terminal x) := by
     intro x hs
+    change stop x at hs
     change acceptingACGRun (finiteAutomaton root) (terminal x)
     simp only [terminal, dif_pos hs]
     exact (Classical.choose_spec (halt x hs)).2
