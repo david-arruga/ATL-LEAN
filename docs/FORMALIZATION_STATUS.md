@@ -225,6 +225,60 @@ Pendientes de este bloque:
   aceptación posicional; su correspondencia con runs e historia no se
   obtiene simplemente por compilar.
 
+## ACG.lean: ejecuciones y semántica estratégica local
+
+Se contrasta este bloque con MAIN_REVISADO.tex v0.19: cobertura por átomos,
+ejecuciones y juego de aceptación. Se conservan StrategicAtom, ACG y el
+grafo acgE anterior; no se modifica todavía la traducción de ATL.
+
+ACG.InThesisScope expresa finitud del alfabeto, agentes y Q, y no vacuidad
+de agentes. No exige finitud de los estados del CGS. Es una condición
+explícita, todavía pendiente de verificar para la traducción concreta.
+
+acgAtomCoverage formaliza las etiquetas de hijos requeridas:
+- silent conserva el estado del CGS.
+- box exige existe movimiento de A, para toda respuesta del complemento.
+- diamond exige para todo movimiento del complemento, existe respuesta de A.
+
+Cada átomo tiene sus propios testigos. acg_box_coverage_iff conecta box con
+moveOutcome. acg_diamond_coverage_iff_counterMove conecta diamond con un
+contramovimiento CONTRA el complemento; no es una estrategia ordinaria
+independiente de ese complemento. acg_diamond_quantifier_duality demuestra
+la negación del orden de cuantificadores correspondiente.
+
+ACGRun reutiliza RunTree, con dominio explícito y etiquetas Q × S.
+validACGRunFrom comprueba raíz, modelo positivo H y cobertura de cada átomo
+seleccionado en cada nodo real. Se admiten hijos adicionales y repetidos.
+acceptingACGRun exige Büchi sobre todas las ramas infinitas reales,
+incluidos los estados alcanzados mediante pasos silenciosos.
+AcceptsCGSByRunFrom y AcceptsCGSByRun expresan esta aceptación.
+Se demuestra aceptación de una transición top mediante una ejecución de
+solo raíz y rechazo de una transición bot.
+
+AcceptsCGS conserva su significado anterior: victoria POSICIONAL en el
+juego. AcceptsCGSByHistoryFrom introduce la versión con historia completa.
+acg_positional_implies_history demuestra solamente la inclusión inmediata.
+NO se identifica ninguna de estas nociones con aceptación por ejecuciones
+sin demostrar la equivalencia correspondiente.
+
+acg_box_response_iff y acg_diamond_response_iff identifican exactamente
+las respuestas legales del juego con resultados de movimientos.
+acg_silent_step_iff comprueba el paso silencioso.
+acgE_top_iff y acgE_bot_iff comprueban que los sumideros son absorbentes.
+
+Discrepancias y obligaciones globales:
+- acgE contiene opciones adicionales de rendición hacia el sumidero perdedor
+  de quien elige. Esto totaliza la arena; queda justificar formalmente su
+  correspondencia con el juego de la tesis y la semántica por ejecuciones.
+- El juego reutiliza posiciones intermedias que omiten información de
+  procedencia (por ejemplo q en modelPos). Su correspondencia debe tratarse
+  en la prueba global, sin presumir que es un error o una equivalencia.
+- Falta demostrar ejecuciones aceptantes <-> victoria con historia,
+  incluyendo la construcción del árbol y la correspondencia Büchi.
+- La reducción de victoria histórica a posicional no está demostrada aquí.
+- Faltan la clausura finita específica de la fórmula y las hipótesis
+  necesarias para las construcciones y los algoritmos finitos.
+
 ## Próximas obligaciones
 
 La continuación tras un primer estado, la extensión de sucesores y el
@@ -355,3 +409,26 @@ Las siete consultas no contienen sorryAx ni axiomas propios del proyecto.
 Games.lean no declara axiomas ni contiene pruebas sorry.
 BuchiPositionalDeterminacy es solamente el enunciado de una obligación:
 esta compilación NO demuestra determinación uniforme de Büchi.
+
+### Validación de ACG.lean
+
+Comprobación completa satisfactoria:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34454657924
+
+Commit comprobado: eea9d5da6027b6def599a45f2943588cdde7ca83.
+Las adiciones se introdujeron en 2d67b01256eb74a5774e286850efd994b52f5e68.
+Se corrigió un paso de transporte dependiente del complemento sin cambiar
+el enunciado. lake build terminó correctamente (678 trabajos), incluidos
+ACG y los módulos dependientes. Persisten advertencias de estilo.
+
+Las ocho consultas #print axioms de este bloque:
+acg_box_coverage_iff, acg_diamond_coverage_iff_counterMove,
+acg_diamond_quantifier_duality, acg_accepts_top_by_run,
+acg_rejects_bot_by_run, acg_positional_implies_history,
+acg_box_response_iff y acg_diamond_response_iff
+dependen únicamente de propext, choice y Quot.sound.
+No contienen sorryAx ni axiomas propios del proyecto.
+
+ACG.lean no introduce axiomas ni pruebas sorry. La compilación verifica
+los resultados locales indicados; no demuestra todavía la equivalencia
+entre ejecuciones y juego ni el teorema principal ATL -> ACG.
