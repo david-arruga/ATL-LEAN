@@ -1415,4 +1415,144 @@ theorem accepting_run_rejecting_induction {P Agt S : Type}
 #print axioms neg_globally_child_is_rejecting
 #print axioms accepting_run_rejecting_induction
 
+
+-- Soundness of positive until, using Buchi-founded continuation induction.
+
+theorem run_nodes_prefix {L : Type} (r : RunTree L) (xs ys : List Nat)
+    (h : r.nodes (xs ++ ys)) : r.nodes xs := by
+  induction ys generalizing xs with
+  | nil => simpa only [List.append_nil] using h
+  | cons i ys ih =>
+    have hp : r.nodes ((xs ++ [i]) ++ ys) := by
+      simpa only [List.append_assoc, List.cons_append, List.nil_append] using h
+    exact r.parent_closed xs i (ih (xs ++ [i]) hp)
+
+/-- Any actual node of a valid accepting run starts an accepting sub-run. -/
+theorem run_node_accepts {P Agt S Q : Type} (C : CGS P Agt S)
+    (A : ACG (P → Prop) Agt Q) (node : List Nat)
+    (r : ACGRun Q S) (q : Q) (s : S)
+    (hv : validACGRunFrom C A q s r) (ha : acceptingACGRun A r)
+    (hn : r.nodes node) :
+    AcceptsCGSByRunFrom C A (r.label node).1 (r.label node).2 := by
+  induction node generalizing r q s with
+  | nil =>
+    have hv' : validACGRunFrom C A (r.label []).1 (r.label []).2 r :=
+      ⟨Prod.mk.eta _, hv.2⟩
+    exact ⟨r, hv', ha⟩
+  | cons i xs ih =>
+    have hi : r.nodes [i] := run_nodes_prefix r [i] xs hn
+    exact ih (ACGRunOps.child r i hi) (r.label [i]).1 (r.label [i]).2
+      (ACGRunOps.valid_child C A q s r hv i hi)
+      (ACGRunOps.accepting_child A r i hi ha) hn
+
+theorem run_child_accepts_at {P Agt S Q : Type} (C : CGS P Agt S)
+    (A : ACG (P → Prop) Agt Q) (r : ACGRun Q S) (q : Q) (s : S)
+    (hv : validACGRunFrom C A q s r) (ha : acceptingACGRun A r)
+    (node : List Nat) (x : Q × S) (hx : runChildLabels r node x) :
+    AcceptsCGSByRunFrom C A x.1 x.2 := by
+  obtain ⟨k, hk, hl⟩ := hx
+  have h := run_node_accepts C A (node ++ [k]) r q s hv ha hk
+  simpa only [hl] using h
+
+/-- The temporal soundness step needs only soundness, not completeness, of operands.
+The self-reference is discharged by accessibility, not assumed as an IH. -/
+theorem finite_until_sound {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (hi : candidateLabel root i = .until false A f g)
+    (ihf : ∀ j t, candidateLabel root j = f →
+      AcceptsCGSByRunFrom C (finiteAutomaton root) j t → Holds C t f)
+    (ihg : ∀ j t, candidateLabel root j = g →
+      AcceptsCGSByRunFrom C (finiteAutomaton root) j t → Holds C t g)
+    (hacc : AcceptsCGSByRunFrom C (finiteAutomaton root) i s) :
+    Holds C s (.until false A f g) := by
+  obtain ⟨r, hv, ha⟩ := hacc
+  have hroot := accepting_run_rejecting_induction root r ha
+    (fun node => candidateLabel root (r.label node.val).1 = .until false A f g →
+      Holds C (r.label node.val).2 (.until false A f g)) (by
+      intro node ih hn
+      have htargets := delta_targets_closed root (candidateLabel root (r.label node.val).1)
+        (candidateLabel_mem root (r.label node.val).1) (C.labeling (r.label node.val).2)
+      rw [hn] at htargets
+      change (g ∈ closureCandidates root) ∧
+        ((f ∈ closureCandidates root) ∧ (.until false A f g ∈ closureCandidates root))
+        at htargets
+      have hgl := stateIndex_label root g htargets.1
+      have hfl := stateIndex_label root f htargets.2.1
+      have hul := stateIndex_label root (.until false A f g) htargets.2.2
+      obtain ⟨H, hH, hc⟩ := hv.2 node.val node.property
+      have hlocal := evalPosBool_mono hc _ hH
+      have hd : (finiteAutomaton root).delta (r.label node.val).1
+          (C.labeling (r.label node.val).2) =
+          .or (.var (.silent (stateIndex root g)))
+            (.and (.var (.silent (stateIndex root f)))
+              (.var (.box (stateIndex root (.until false A f g)) A))) := by
+        simp [finiteAutomaton, hn, deltaSpec, mapPosBool, mapAtom]
+      rw [hd] at hlocal
+      change runChildLabels r node.val (stateIndex root g, (r.label node.val).2) ∨
+        (runChildLabels r node.val (stateIndex root f, (r.label node.val).2) ∧
+          acgAtomCoverage C (runChildLabels r node.val) (r.label node.val).2
+            (.box (stateIndex root (.until false A f g)) A)) at hlocal
+      apply until_positive_of_step C (r.label node.val).2 A f g
+      rcases hlocal with hg | ⟨hf, hnext⟩
+      · exact Or.inl (ihg _ _ hgl
+          (run_child_accepts_at C (finiteAutomaton root) r i s hv ha node.val _ hg))
+      · refine Or.inr ⟨ihf _ _ hfl
+          (run_child_accepts_at C (finiteAutomaton root) r i s hv ha node.val _ hf), ?_⟩
+        obtain ⟨mu, hmu⟩ := (acg_box_coverage_iff C (runChildLabels r node.val)
+          (r.label node.val).2 (stateIndex root (.until false A f g)) A).mp hnext
+        refine ⟨mu, ?_⟩
+        intro t ht
+        obtain ⟨k, hk, hl⟩ := hmu t ht
+        let child : ActualNode r := ⟨node.val ++ [k], hk⟩
+        have hcl : candidateLabel root (r.label child.val).1 = .until false A f g := by
+          change candidateLabel root (r.label (node.val ++ [k])).1 = _
+          rw [hl]
+          exact hul
+        have hcRel := until_child_is_rejecting root r A f g child node ⟨k, rfl⟩ hcl
+        have h := ih child hcRel hcl
+        change Holds C (r.label (node.val ++ [k])).2 (.until false A f g) at h
+        simpa only [hl] using h)
+  have hl : candidateLabel root (r.label []).1 = .until false A f g := by
+    rw [hv.1]
+    exact hi
+  have h := hroot hl
+  simpa only [hv.1] using h
+
+/-- Unconditional soundness for until whose operands are in the verified next fragment. -/
+theorem finite_until_nextFragment_sound {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (hi : candidateLabel root i = .until false A f g)
+    (hf : NextFragment f) (hg : NextFragment g)
+    (ha : AcceptsCGSByRunFrom C (finiteAutomaton root) i s) :
+    Holds C s (.until false A f g) := by
+  apply finite_until_sound C root i s A f g hi ?_ ?_ ha
+  · intro j t hj hacc
+    have h := (finite_nextFragment_correct C root j t (by rw [hj]; exact hf)).mp hacc
+    simpa only [hj] using h
+  · intro j t hj hacc
+    have h := (finite_nextFragment_correct C root j t (by rw [hj]; exact hg)).mp hacc
+    simpa only [hj] using h
+
+/-- Source-level compiler soundness for until over arbitrary Boolean/next operands. -/
+theorem compile_until_nextOnly_sound {P Agt S : Type} (C : CGS P Agt S)
+    (hscope : C.InThesisScope) (s : S) (A : Agt → Prop) (f g : ATLForm P Agt)
+    (hf : NextOnly f) (hg : NextOnly g)
+    (ha : AcceptsCGSByRunFrom C (compile (.au A f g)).automaton
+      (compile (.au A f g)).automaton.q0 s) :
+    models C s (.au A f g) := by
+  letI : Finite Agt := hscope.2.1
+  have h := finite_until_nextFragment_sound C (normalize (.au A f g) false)
+    (finiteAutomaton (normalize (.au A f g) false)).q0 s A
+    (normalize f false) (normalize g false)
+    (finite_initial_label _) (normalize_nextOnly f false hf) (normalize_nextOnly g false hg) ha
+  exact (normalize_correct C (.au A f g) false s).mp h
+
+#print axioms run_nodes_prefix
+#print axioms run_node_accepts
+#print axioms finite_until_sound
+#print axioms finite_until_nextFragment_sound
+#print axioms compile_until_nextOnly_sound
+
 end ATLCompilation
