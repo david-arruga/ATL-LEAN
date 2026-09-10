@@ -7,6 +7,11 @@ sin restricción de anidamiento temporal, en los CGS del alcance acordado.
 finite_correct establece la equivalencia en cualquier índice del autómata.
 La cota lineal de estados también está probada.
 
+run_implies_history demuestra la dirección global de ejecuciones a
+estrategias históricas ganadoras. compile_history_complete obtiene
+satisfacción ATL => aceptación en el juego con historia. Falta la
+dirección inversa del enlace ejecución/juego.
+
 Pendientes del teorema completo de la tesis: correspondencia con la
 aceptación por juegos y las condiciones de memoria pertinentes, cotejo
 final con el LaTeX revisado y demostración del tiempo de construcción.
@@ -14,7 +19,8 @@ La cota de estados no es una prueba de tiempo O(|f|).
 
 Las secciones siguientes conservan el historial de etapas: las menciones
 a pendientes locales deben leerse junto con las etapas posteriores que
-los resuelven. La última sección documenta la integración general.
+los resuelven. Las últimas secciones documentan la integración general y el enlace
+entre ejecuciones y juegos.
 
 ## Referencia y alcance
 
@@ -1634,3 +1640,89 @@ Consultas #print axioms:
 Las siete consultas no contienen sorryAx ni axiomas propios.
 compile_correct sigue auditado con propext, Classical.choice, Quot.sound.
 Persisten advertencias de estilo.
+
+
+### Estrategia histórica global extraída de una ejecución aceptante
+
+GameMemory.scan reconstruye una memoria explícita recorriendo los
+vértices observados. strategy usa h ++ [v], de acuerdo con la convención
+de HistoryStrategy. scan_play_prefix y strategy_on_play prueban que la
+memoria reconstruida coincide con trace sobre toda partida.
+strategy_valid exige legalidad en todas las historias, e invariant
+transporta una propiedad a TODOS los prefijos de cada partida compatible,
+distinguiendo correctamente al dueño de cada vértice.
+
+La instancia ACGRunGame conserva como memoria un Node r, es decir, una
+dirección concreta de un nodo real del árbol. Safe expresa la obligación
+correspondiente a cada fase: etiqueta actual en statePos, cobertura del
+modelo/átomo y testigos de movimientos en los vértices de elección.
+NextSafe exige que una llegada a statePos esté cubierta por un HIJO del
+nodo anterior. advance elige ese hijo y conserva la memoria en los pasos
+intermedios; la elección depende de la dirección anterior, no únicamente
+de su etiqueta.
+
+safe_acc_move y safe_rej_move prueban la preservación para las decisiones
+de ambos jugadores. chooseMove usa estos testigos cuando se cumple el
+invariante, y un movimiento legal por defecto en las demás historias.
+runStrategy_valid demuestra legalidad global.
+runStrategy_invariant y runStrategy_nextSafe se aplican a todas las
+partidas compatibles desde la raíz. runStrategy_state_arrival prueba
+que cada nueva visita a statePos extiende la dirección con un índice de
+hijo; runStrategy_avoids_bot excluye el sumidero perdedor.
+
+Para cerrar Büchi, phase asigna rangos 4/3/2/1 a las fases de cada ronda.
+phase_drop impide permanencia infinita entre visitas a statePos en una
+partida que evita los sumideros. nonsink_future_state obtiene una visita
+futura desde cualquier instante. Se elige el primer instante siguiente
+mediante Nat.find, y trace_stays_between_states conserva el mismo nodo
+entre esas visitas. Las direcciones muestreadas forman una RunBranch
+REAL del árbol, empezando en su raíz y avanzando exactamente por hijos.
+Su aceptación implica visitas Büchi arbitrariamente tardías en el juego.
+Si la partida alcanza top, top_play_wins resuelve el otro caso.
+
+runStrategy_wins demuestra que la estrategia construida es ganadora con
+historia a partir de una ejecución válida Y aceptante. run_implies_history
+concluye, para cualquier ACG y estado inicial:
+AcceptsCGSByRunFrom C M q s → AcceptsCGSByHistoryFrom C M q s.
+No se exige finitud de agentes, de estados ni del autómata para esta
+dirección. No se presupone determinación posicional ni se identifica
+memoria del árbol con una estrategia dependiente solo del estado del CGS.
+
+ALCANCE: queda cerrada la dirección ejecución → estrategia histórica.
+La inversa estrategia histórica → ejecución sigue pendiente, junto con
+el enlace posicional que requiera la tesis, el cotejo final con LaTeX y
+el tiempo de construcción. compile_correct sigue siendo la equivalencia
+general de ATL con aceptación por ejecuciones.
+
+compile_history_complete conecta el resultado con compile_correct:
+para toda fórmula ATL f y todo CGS del alcance, models C s f implica
+AcceptsCGSByHistoryFrom del autómata compile f desde su raíz y s.
+Es completeness para el juego con historia; no afirma todavía el
+sentido juego → satisfacción.
+
+Validación completa:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34523214539
+Commit verificado: e13c412567c607b28df7fd301e95abae90b58467.
+Memoria genérica introducida en 250aeb6f83f10bf0b33c677022c69d152ad6cd76;
+instancia ACG en fb99f71b7b187ad88952023a09502a7f4ee97699;
+cierre global en d2218f2f7bfcf55563449deb7f18c7e647a25881;
+corolario ATL en a1ca3b60a68348667a498fa097bbb9f5e280710e.
+Se corrigió el formato de un comentario de namespace y se explicitaron
+tipos y minimalidad de la siguiente visita a statePos. No se cambiaron
+enunciados ni se añadieron hipótesis matemáticas para resolver errores.
+lake build terminó correctamente (746 trabajos).
+
+Las 18 consultas nuevas #print axioms:
+- GameMemory.scan_play_prefix y strategy_on_play: propext, Quot.sound.
+- GameMemory.strategy_valid: ninguna.
+- GameMemory.invariant, las 13 consultas del bloque nuevo ACGRunGame y
+  ATLCompilation.compile_history_complete: propext, Classical.choice,
+  Quot.sound.
+Ninguna contiene sorryAx ni axiomas propios del proyecto.
+compile_correct también sigue auditado con los tres axiomas estándar.
+Persisten advertencias de estilo.
+
+Siguiente bloque: demostrar estrategia histórica ganadora => ejecución
+aceptante, conservando el historial consultado por la estrategia y
+justificando el dominio y la ramificación del árbol construido. No basta
+con volver a utilizar las equivalencias locales sin esa construcción.
