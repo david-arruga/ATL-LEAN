@@ -945,4 +945,154 @@ theorem compile_nextOnly_correct {P Agt : Type} (f : ATLForm P Agt)
 #print axioms normalize_nextOnly
 #print axioms compile_nextOnly_correct
 
+
+-- Temporal foundations: strategy continuations and necessary progress.
+
+/-- Strong until on one path; the witness may depend on that path. -/
+def PathUntil {S : Type} (p q : S → Prop) (path : Path S) : Prop :=
+  ∃ n, q (path n) ∧ ∀ j, j < n → p (path j)
+
+theorem pathUntil_prepend_iff {S : Type} (p q : S → Prop)
+    (s : S) (path : Path S) :
+    PathUntil p q (prependPath s path) ↔
+      q s ∨ (p s ∧ PathUntil p q path) := by
+  constructor
+  · rintro ⟨n, hq, hp⟩
+    cases n with
+    | zero => exact Or.inl hq
+    | succ n =>
+      exact Or.inr ⟨hp 0 (Nat.zero_lt_succ n), n, hq,
+        fun j hj => hp (j + 1) (Nat.succ_lt_succ hj)⟩
+  · rintro (hq | ⟨hp, n, hq, hbefore⟩)
+    · exact ⟨0, hq, fun j hj => False.elim (Nat.not_lt_zero j hj)⟩
+    · refine ⟨n + 1, hq, ?_⟩
+      intro j hj
+      cases j with
+      | zero => exact hp
+      | succ j => exact hbefore j (Nat.lt_of_succ_lt_succ hj)
+
+/-- The SAME strategy, with its initial state retained in memory, wins the suffix. -/
+theorem globally_strategy_after {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (F : Strategy C A) (s t : S) (p : S → Prop)
+    (hF : ∀ path, out_paths C A s F path → ∀ n, p (path n))
+    (ht : moveOutcome C A s (F [s] (by simp)) t) :
+    ∀ path, out_paths C A t (strategyAfter C A F s) path → ∀ n, p (path n) := by
+  intro path hout n
+  have hp : out_paths C A s F (prependPath s path) :=
+    (out_paths_prepend_iff C A F s path).mpr
+      ⟨by simpa only [hout.1] using ht, by simpa only [hout.1] using hout⟩
+  exact hF (prependPath s path) hp (n + 1)
+
+/-- Until persists in the suffix whenever its goal is not already true initially. -/
+theorem until_strategy_after {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (F : Strategy C A) (s t : S) (p q : S → Prop)
+    (hF : ∀ path, out_paths C A s F path → PathUntil p q path)
+    (hnot : ¬ q s) (ht : moveOutcome C A s (F [s] (by simp)) t) :
+    ∀ path, out_paths C A t (strategyAfter C A F s) path → PathUntil p q path := by
+  intro path hout
+  have hp : out_paths C A s F (prependPath s path) :=
+    (out_paths_prepend_iff C A F s path).mpr
+      ⟨by simpa only [hout.1] using ht, by simpa only [hout.1] using hout⟩
+  rcases (pathUntil_prepend_iff p q s path).mp (hF _ hp) with hq | htail
+  · exact False.elim (hnot hq)
+  · exact htail.2
+
+/-- Necessary semantic unfolding, derived without ag_unfold. -/
+theorem globally_positive_step {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (A : Agt → Prop) (f : Form P Agt)
+    (h : Holds C s (.globally false A f)) :
+    Holds C s f ∧ Holds C s (.next false A (.globally false A f)) := by
+  change ∃ F : Strategy C A, ∀ path, out_paths C A s F path →
+    ∀ n, Holds C (path n) f at h
+  obtain ⟨F, hF⟩ := h
+  obtain ⟨path, hout⟩ := out_paths_nonempty C A s F
+  refine ⟨?_, F [s] (by simp), ?_⟩
+  · simpa only [hout.1] using hF path hout 0
+  · intro t ht
+    exact ⟨strategyAfter C A F s,
+      globally_strategy_after C A F s t (fun u => Holds C u f) hF ht⟩
+
+/-- Necessary strong-until unfolding, derived without au_unfold. -/
+theorem until_positive_step {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (A : Agt → Prop) (f g : Form P Agt)
+    (h : Holds C s (.until false A f g)) :
+    Holds C s g ∨
+      (Holds C s f ∧ Holds C s (.next false A (.until false A f g))) := by
+  classical
+  by_cases hg : Holds C s g
+  · exact Or.inl hg
+  change ∃ F : Strategy C A, ∀ path, out_paths C A s F path →
+    PathUntil (fun u => Holds C u f) (fun u => Holds C u g) path at h
+  obtain ⟨F, hF⟩ := h
+  obtain ⟨path, hout⟩ := out_paths_nonempty C A s F
+  have hf : Holds C s f := by
+    obtain ⟨n, hn, hbefore⟩ := hF path hout
+    cases n with
+    | zero => exact False.elim (hg (by simpa only [hout.1] using hn))
+    | succ n => simpa only [hout.1] using hbefore 0 (Nat.zero_lt_succ n)
+  refine Or.inr ⟨hf, F [s] (by simp), ?_⟩
+  intro t ht
+  exact ⟨strategyAfter C A F s,
+    until_strategy_after C A F s t
+      (fun u => Holds C u f) (fun u => Holds C u g) hF hg ht⟩
+
+/-- These two implications justify necessary local transition obligations only. -/
+theorem globally_positive_to_local {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (A : Agt → Prop) (f : Form P Agt)
+    (h : Holds C s (.globally false A f)) :
+    LocalStep C s (.globally false A f) := by
+  obtain ⟨hf, hn⟩ := globally_positive_step C s A f h
+  exact ⟨hf, (local_next_positive C s A (.globally false A f)).mpr hn⟩
+
+theorem until_positive_to_local {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (A : Agt → Prop) (f g : Form P Agt)
+    (h : Holds C s (.until false A f g)) :
+    LocalStep C s (.until false A f g) := by
+  rcases until_positive_step C s A f g h with hg | ⟨hf, hn⟩
+  · exact Or.inl hg
+  · exact Or.inr ⟨hf, (local_next_positive C s A (.until false A f g)).mpr hn⟩
+
+/-- A branch must leave any nonaccepting FORMULA, not merely its occurrence index.
+Thus duplicate indices cannot hide indefinite postponement of an obligation. -/
+theorem accepting_branch_leaves_rejecting_formula {P Agt S : Type}
+    (root f : Form P Agt) (hf : ¬ buchiSpec f)
+    (r : ACGRun (CandidateIndex root) S)
+    (hr : acceptingACGRun (finiteAutomaton root) r)
+    (branch : Nat → List Nat) (hb : RunBranch r branch) (n : Nat) :
+    ∃ m, n ≤ m ∧ candidateLabel root (r.label (branch m)).1 ≠ f := by
+  obtain ⟨m, hm, hB⟩ := hr branch hb n
+  refine ⟨m, hm, ?_⟩
+  intro heq
+  change buchiSpec (candidateLabel root (r.label (branch m)).1) at hB
+  rw [heq] at hB
+  exact hf hB
+
+theorem accepting_branch_until_progress {P Agt S : Type}
+    (root : Form P Agt) (A : Agt → Prop) (f g : Form P Agt)
+    (r : ACGRun (CandidateIndex root) S)
+    (hr : acceptingACGRun (finiteAutomaton root) r)
+    (branch : Nat → List Nat) (hb : RunBranch r branch) (n : Nat) :
+    ∃ m, n ≤ m ∧ candidateLabel root (r.label (branch m)).1 ≠ .until false A f g :=
+  accepting_branch_leaves_rejecting_formula root (.until false A f g)
+    (by simp [buchiSpec]) r hr branch hb n
+
+theorem accepting_branch_neg_globally_progress {P Agt S : Type}
+    (root : Form P Agt) (A : Agt → Prop) (f : Form P Agt)
+    (r : ACGRun (CandidateIndex root) S)
+    (hr : acceptingACGRun (finiteAutomaton root) r)
+    (branch : Nat → List Nat) (hb : RunBranch r branch) (n : Nat) :
+    ∃ m, n ≤ m ∧ candidateLabel root (r.label (branch m)).1 ≠ .globally true A f :=
+  accepting_branch_leaves_rejecting_formula root (.globally true A f)
+    (by simp [buchiSpec]) r hr branch hb n
+
+#print axioms pathUntil_prepend_iff
+#print axioms globally_strategy_after
+#print axioms until_strategy_after
+#print axioms globally_positive_step
+#print axioms until_positive_step
+#print axioms globally_positive_to_local
+#print axioms until_positive_to_local
+#print axioms accepting_branch_until_progress
+#print axioms accepting_branch_neg_globally_progress
+
 end ATLCompilation
