@@ -1409,3 +1409,72 @@ compile_neg_until_nextOnly_sound y finite_until_polarities_disjoint
 devuelven únicamente propext, Classical.choice y Quot.sound.
 No contienen sorryAx ni axiomas propios del proyecto.
 Persisten advertencias de estilo.
+
+
+### Completeness de U negado con continuación persistente y salidas aceptantes
+
+PersistentExit.Plan amplía la construcción de ejecuciones persistentes
+con una condición de parada y una ejecución terminal cuya raíz conserva
+la etiqueta principal. La ejecución terminal puede ser infinita: la
+parada cierra la obligación principal, no impone finitud de sus operandos.
+nodes y label se definen recursivamente sobre listas finitas de índices,
+aunque el árbol resultante puede contener ramas infinitas.
+
+En una posición sin parada, el hijo 0 entra en una ejecución lateral
+aceptante y los hijos k+1 continúan la obligación principal. En una
+posición de parada se utiliza exactamente la ejecución terminal.
+nodes_parent/nodes_sibling justifican el dominio; tree_stop identifica
+el árbol terminal; valid prueba la cobertura en todos los nodos reales.
+buchi prueba que cada rama visita etiquetas aceptantes arbitrariamente
+tarde: entra en una ejecución aceptante lateral/terminal o continúa por
+raíces principales aceptantes. No se exige una cota de profundidad.
+
+finite_neg_until_halt ensambla las ejecuciones de negate g y negate f
+cuando ambas están disponibles. finite_neg_until_complete parte de
+Holds de U negado y del despliegue semántico ya demostrado:
+- siempre dispone de negate g, cuya IH proporciona la ejecución lateral;
+- si vale negate f, usa la salida aceptante anterior;
+- en caso contrario, POR CADA movimiento recibido elige una respuesta
+  cuyo sucesor satisface de nuevo U negado, y continúa allí.
+
+La enumeración finita de movimientos recibidos aporta los hijos.
+No se intercambia forall movimiento/exists respuesta ni se presupone
+aceptación de la propia obligación. Las únicas hipótesis inductivas
+son completeness de negate f y negate g. Todas las raíces que continúan
+tienen etiqueta U negada y pertenecen a Büchi. Se admite S infinito.
+La construcción usa elección clásica; no acredita un algoritmo ejecutable.
+
+finite_neg_until_nextFragment_correct reúne soundness y completeness
+para operandos booleanos/next. compile_neg_until_nextOnly_correct
+demuestra el contrato Correct para neg (au A f g), con f,g NextOnly,
+en todo CGS del alcance y cualquier estado inicial.
+
+Con esto están disponibles los pasos de soundness/completeness de los
+cuatro casos temporales G, U, G negado y U negado, con sus respectivas
+hipótesis sobre operandos. Falta organizar y verificar la inducción
+conjunta para anidamientos temporales arbitrarios: Correct para toda ATL
+todavía no se afirma. La correspondencia con juegos de aceptación y
+la cota de tiempo del compilador siguen siendo obligaciones separadas.
+
+Validación completa:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34485164241
+Commit verificado: fd5379a68fae2f0af632e63915505b1fa8364a79.
+Constructor introducido en 77d0f6f637dcaaa8b35dec407c9e22a30345ec14;
+aplicación a U negado en 22b137aacae5d31c8c98dc9742d56a772c2bfa7a.
+Se corrigieron simplificaciones de raíces, igualdad extensional de
+etiquetas de hijos y reducciones de la condición de parada. No se
+modificaron los enunciados ni sus hipótesis para resolver los errores.
+lake build terminó correctamente (746 trabajos).
+
+Las nueve consultas #print axioms de PersistentExit.nodes_parent,
+PersistentExit.nodes_sibling, PersistentExit.tree_stop, PersistentExit.buchi,
+PersistentExit.valid, finite_neg_until_halt, finite_neg_until_complete,
+finite_neg_until_nextFragment_correct y compile_neg_until_nextOnly_correct
+devuelven únicamente propext, Classical.choice y Quot.sound.
+No contienen sorryAx ni axiomas propios del proyecto.
+Persisten advertencias de estilo.
+
+Siguiente bloque: generalizar los pasos booleanos/next para operandos
+temporales arbitrarios, y usar inducción fuerte sobre nodeCount para
+descargar las IH de todos los constructores. negate_nodeCount garantiza
+el descenso también para los operandos con negación normalizada.
