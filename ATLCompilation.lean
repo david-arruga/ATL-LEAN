@@ -788,4 +788,161 @@ theorem compile_neg_ax_prop_correct {P Agt : Type} (A : Agt → Prop) (p : P) :
 #print axioms compile_ax_prop_correct
 #print axioms compile_neg_ax_prop_correct
 
+-- Complete correctness for the Boolean/next fragment.
+
+/-- Normalized formulas without globally or until, with arbitrary nesting. -/
+def NextFragment {P Agt : Type} : Form P Agt → Prop
+  | .truth _ | .lit _ _ => True
+  | .conj f g | .disj f g => NextFragment f ∧ NextFragment g
+  | .next _ _ f => NextFragment f
+  | .globally _ _ _ | .until _ _ _ _ => False
+
+theorem negate_nodeCount {P Agt : Type} (f : Form P Agt) :
+    nodeCount (negate f) = nodeCount f := by
+  induction f <;> simp_all [negate, nodeCount]
+
+theorem nextFragment_negate {P Agt : Type} (f : Form P Agt) :
+    NextFragment (negate f) ↔ NextFragment f := by
+  induction f <;> simp_all [negate, NextFragment]
+
+/-- Strict decrease includes targets created by normalized negation. -/
+theorem nextFragment_targets_decrease {P Agt : Type} (f : Form P Agt)
+    (sigma : P → Prop) (hf : NextFragment f) :
+    AllTargets (fun g => NextFragment g ∧ nodeCount g < nodeCount f)
+      (deltaSpec f sigma) := by
+  classical
+  cases f with
+  | truth b => cases b <;> trivial
+  | lit b p => simp only [deltaSpec]; split <;> trivial
+  | conj f g =>
+      change NextFragment f ∧ NextFragment g at hf
+      change (NextFragment f ∧ nodeCount f < 1 + nodeCount f + nodeCount g) ∧
+        (NextFragment g ∧ nodeCount g < 1 + nodeCount f + nodeCount g)
+      exact ⟨⟨hf.1, by omega⟩, ⟨hf.2, by omega⟩⟩
+  | disj f g =>
+      change NextFragment f ∧ NextFragment g at hf
+      change (NextFragment f ∧ nodeCount f < 1 + nodeCount f + nodeCount g) ∧
+        (NextFragment g ∧ nodeCount g < 1 + nodeCount f + nodeCount g)
+      exact ⟨⟨hf.1, by omega⟩, ⟨hf.2, by omega⟩⟩
+  | next b A f =>
+      cases b
+      · exact ⟨hf, by simp [nodeCount]; omega⟩
+      · exact ⟨(nextFragment_negate f).mpr hf, by rw [negate_nodeCount]; simp [nodeCount]; omega⟩
+  | globally b A f => exact False.elim hf
+  | «until» b A f g => exact False.elim hf
+
+theorem finite_nextFragment_root_iff {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (hf : NextFragment (candidateLabel root i)) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔
+      evalPosBool
+        (acgAtomCoverage C (fun x => AcceptsCGSByRunFrom C (finiteAutomaton root) x.1 x.2) s)
+        ((finiteAutomaton root).delta i (C.labeling s)) := by
+  classical
+  cases hi : candidateLabel root i with
+  | truth b =>
+      have h := finite_truth_acceptance C root i s b hi
+      cases b <;> simpa [finiteAutomaton, hi, deltaSpec, mapPosBool, evalPosBool] using h
+  | lit b p =>
+      have h := finite_lit_acceptance C root i s b p hi
+      by_cases hp : signedTruth b (C.labeling s p) <;>
+        simpa [finiteAutomaton, hi, deltaSpec, hp, mapPosBool, evalPosBool] using h
+  | conj f g =>
+      simpa [finiteAutomaton, hi, deltaSpec, mapPosBool, mapAtom,
+        evalPosBool, acgAtomCoverage] using finite_conj_acceptance C root i s f g hi
+  | disj f g =>
+      simpa [finiteAutomaton, hi, deltaSpec, mapPosBool, mapAtom,
+        evalPosBool, acgAtomCoverage] using finite_disj_acceptance C root i s f g hi
+  | next b A f => exact finite_next_root_iff C root i s b A f hi
+  | globally b A f => simp [hi, NextFragment] at hf
+  | «until» b A f g => simp [hi, NextFragment] at hf
+
+theorem nextFragment_local_iff {P Agt S : Type}
+    (C : CGS P Agt S) (s : S) (f : Form P Agt) (hf : NextFragment f) :
+    LocalStep C s f ↔ Holds C s f := by
+  cases f with
+  | truth b => exact local_truth C s b
+  | lit b p => exact local_lit C s b p
+  | conj f g => exact local_conj C s f g
+  | disj f g => exact local_disj C s f g
+  | next b A f => exact local_next C s b A f
+  | globally b A f => exact False.elim hf
+  | «until» b A f g => exact False.elim hf
+
+/-- Correctness at any indexed fragment state, even inside a larger automaton.
+No target-correctness hypotheses remain: strong induction discharges them. -/
+theorem finite_nextFragment_correct {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (hf : NextFragment (candidateLabel root i)) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔
+      Holds C s (candidateLabel root i) := by
+  have aux : ∀ n : Nat, ∀ (j : CandidateIndex root) (t : S),
+      nodeCount (candidateLabel root j) = n →
+      NextFragment (candidateLabel root j) →
+      (AcceptsCGSByRunFrom C (finiteAutomaton root) j t ↔
+        Holds C t (candidateLabel root j)) := by
+    intro n
+    induction n using Nat.strong_induction_on with
+    | h n ih =>
+      intro j t hn hj
+      have hd := nextFragment_targets_decrease (candidateLabel root j) (C.labeling t) hj
+      have hm := allTargets_map
+        (fun g => NextFragment g ∧ nodeCount g < nodeCount (candidateLabel root j))
+        (candidateLabel root) ((finiteAutomaton root).delta j (C.labeling t))
+      rw [finite_delta_labels] at hm
+      have ht := hm.mp hd
+      have htargets : AllTargets (fun k => ∀ u,
+          AcceptsCGSByRunFrom C (finiteAutomaton root) k u ↔
+            Holds C u (candidateLabel root k))
+          ((finiteAutomaton root).delta j (C.labeling t)) :=
+        allTargets_mono (fun k hk u =>
+          ih (nodeCount (candidateLabel root k)) (by simpa only [hn] using hk.2)
+            k u rfl hk.1) _ ht
+      have hlocal := finite_local_step C root j t
+      rw [covered_model_iff] at hlocal
+      exact (finite_nextFragment_root_iff C root j t hj).trans
+        ((eval_coverage_congr_targets C _ _ t _ htargets).trans
+          (hlocal.trans (nextFragment_local_iff C t (candidateLabel root j) hj)))
+  exact aux (nodeCount (candidateLabel root i)) i s rfl hf
+
+/-- Source syntax supported by the complete theorem below. Negation is unrestricted. -/
+def NextOnly {P Agt : Type} : ATLForm P Agt → Prop
+  | .top | .bot | .prop _ => True
+  | .neg f | .ax _ f => NextOnly f
+  | .or f g => NextOnly f ∧ NextOnly g
+  | .ag _ _ | .au _ _ _ => False
+
+theorem normalize_nextOnly {P Agt : Type} (f : ATLForm P Agt) (b : Bool)
+    (hf : NextOnly f) : NextFragment (normalize f b) := by
+  induction f generalizing b with
+  | top => cases b <;> trivial
+  | bot => cases b <;> trivial
+  | prop p => trivial
+  | neg f ih => exact ih (!b) hf
+  | or f g ihf ihg =>
+      cases b <;> exact ⟨ihf _ hf.1, ihg _ hf.2⟩
+  | ax A f ih => exact ih false hf
+  | ag A f ih => exact False.elim hf
+  | au A f g ihf ihg => exact False.elim hf
+
+/-- Soundness AND completeness for arbitrary Boolean/next nesting. -/
+theorem compile_nextOnly_correct {P Agt : Type} (f : ATLForm P Agt)
+    (hf : NextOnly f) : Correct f (compile f) := by
+  intro S C hscope s
+  letI : Finite Agt := hscope.2.1
+  change AcceptsCGSByRunFrom C (finiteAutomaton (normalize f false))
+    (finiteAutomaton (normalize f false)).q0 s ↔ models C s f
+  have h := finite_nextFragment_correct C (normalize f false)
+    (finiteAutomaton (normalize f false)).q0 s
+    (by rw [finite_initial_label]; exact normalize_nextOnly f false hf)
+  rw [finite_initial_label] at h
+  exact h.trans (by simpa only [signedTruth, Bool.false_eq_true, ↓reduceIte] using
+    normalize_correct C f false s)
+
+#print axioms negate_nodeCount
+#print axioms nextFragment_targets_decrease
+#print axioms finite_nextFragment_correct
+#print axioms normalize_nextOnly
+#print axioms compile_nextOnly_correct
+
 end ATLCompilation
