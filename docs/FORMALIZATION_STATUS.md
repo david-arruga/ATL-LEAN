@@ -864,3 +864,59 @@ Las cinco consultas no contienen sorryAx ni axiomas propios del proyecto.
 Siguiente etapa: G/U, cuyos destinos autorreferentes impiden utilizar
 únicamente la disminución estricta del tamaño; requieren los argumentos
 temporales y de aceptación de Büchi correspondientes.
+
+
+### Fundamentos temporales: continuación de estrategias y progreso Büchi
+
+Se añaden pruebas directas en ATLCompilation, sin usar los axiomas
+ag_unfold, au_unfold, neg_ag_unfold o neg_au_unfold del módulo histórico ATL.
+
+PathUntil expresa strong until sobre un camino. pathUntil_prepend_iff
+descompone su testigo temporal: objetivo en el estado inicial, o condición
+izquierda inicial y un testigo en el sufijo. El testigo puede depender del
+camino; no se presupone un horizonte común para todos los resultados.
+
+globally_strategy_after y until_strategy_after prueban que la continuación
+strategyAfter de LA MISMA estrategia gana en cada primer sucesor permitido.
+La continuación recuerda el estado inicial; no presupone estrategias
+posicionales. Para until se exige que el objetivo aún sea falso al inicio.
+
+globally_positive_step y until_positive_step deducen las obligaciones
+semánticas del primer paso desde Holds. La no vacuidad de out_paths permite
+recuperar la condición del estado inicial. globally_positive_to_local y
+until_positive_to_local transportan estas obligaciones a deltaSpec.
+Son implicaciones necesarias, no equivalencias de despliegue completas
+ni pruebas globales de aceptación.
+
+accepting_branch_leaves_rejecting_formula prueba que, después de cualquier
+posición de una rama infinita aceptante, aparece una etiqueta de fórmula
+distinta de una fórmula no Büchi dada. Se compara la etiqueta decodificada,
+no el índice: alternar entre ocurrencias duplicadas no elude el resultado.
+accepting_branch_until_progress y accepting_branch_neg_globally_progress
+lo especializan a U positivo y G negado. No se exige finitud de S.
+
+Límite esencial: salir de la etiqueta no demuestra por sí solo alcanzar
+el objetivo temporal. Falta construir/seleccionar la rama de continuación
+pertinente y usar validez y cobertura para relacionar su salida con la
+obligación semántica. Tampoco se afirma una cota uniforme de tiempo.
+
+Pendiente: composición de estrategias para los conversos de despliegue;
+construcción/extracción de ejecuciones y estrategias temporales; progreso
+completo de U/negG y persistencia de G/negU; integración en Correct general.
+Los cuatro axiomas históricos permanecen identificados, pero ninguna
+prueba nueva de este bloque debe depender de ellos.
+
+Validación satisfactoria a la primera:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34466921854
+Commit verificado: 9edba6d7396f18d4651b26ce275e6332ab2a230f.
+lake build terminó correctamente (746 trabajos).
+
+Consultas #print axioms:
+- pathUntil_prepend_iff: ninguna.
+- globally_strategy_after, until_strategy_after: propext.
+- globally_positive_step, until_positive_step, globally_positive_to_local,
+  until_positive_to_local, accepting_branch_until_progress y
+  accepting_branch_neg_globally_progress:
+  propext, Classical.choice, Quot.sound.
+Las nueve consultas no contienen sorryAx ni axiomas propios del proyecto.
+Persisten advertencias de estilo.
