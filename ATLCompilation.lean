@@ -3249,7 +3249,6 @@ theorem finite_correct {P Agt S : Type} [Finite Agt]
         | next b A f => exact False.elim (hr (by simp [hj, NonTemporalRoot]))
         | globally b A f =>
           have hnf : nodeCount f < n := by rw [hj] at hn; simp only [nodeCount] at hn; omega
-          rw [hj]
           cases b with
           | false =>
             have hf := smaller f hnf
@@ -3266,7 +3265,6 @@ theorem finite_correct {P Agt S : Type} [Finite Agt]
         | «until» b A f g =>
           have hnf : nodeCount f < n := by rw [hj] at hn; simp only [nodeCount] at hn; omega
           have hng : nodeCount g < n := by rw [hj] at hn; simp only [nodeCount] at hn; omega
-          rw [hj]
           cases b with
           | false =>
             have hf := smaller f hnf
