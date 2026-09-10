@@ -1247,3 +1247,166 @@ theorem runStrategy_avoids_bot {P Agt S Q : Type} (C : CGS P Agt S)
 #print axioms runStrategy_avoids_bot
 
 end ACGRunGame
+
+
+namespace ACGRunGame
+
+def StateVertex {P Agt S Q : Type} {C : CGS P Agt S} : ACGGamePos C Q → Prop
+  | .statePos _ _ => True
+  | _ => False
+
+def phase {P Agt S Q : Type} {C : CGS P Agt S} : ACGGamePos C Q → Nat
+  | .statePos _ _ => 4
+  | .modelPos _ _ => 3
+  | .atomPos _ _ => 2
+  | .boxChoice _ _ _ _ | .diaChoice _ _ _ _ => 1
+  | .topPos | .botPos => 0
+
+/-- Between state visits, a nonsink legal play strictly decreases the round phase. -/
+theorem phase_drop {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (v w : ACGGamePos C Q)
+    (he : acgE C M v w) (hs : ¬ StateVertex w)
+    (ht : w ≠ .topPos) (hb : w ≠ .botPos) : phase w < phase v := by
+  cases v with
+  | atomPos s a => cases a <;> cases w <;> simp_all [acgE, phase, StateVertex]
+  | statePos q s => cases w <;> simp_all [acgE, phase, StateVertex]
+  | modelPos s H => cases w <;> simp_all [acgE, phase, StateVertex]
+  | boxChoice s q A mu => cases w <;> simp_all [acgE, phase, StateVertex]
+  | diaChoice s q A nu => cases w <;> simp_all [acgE, phase, StateVertex]
+  | topPos => cases w <;> simp_all [acgE, phase, StateVertex]
+  | botPos => cases w <;> simp_all [acgE, phase, StateVertex]
+
+theorem nonsink_future_state {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (rho : GamePlay (ACGGamePos C Q))
+    (hv : validPlay (acgArena C M) rho)
+    (ht : ∀ n, rho n ≠ .topPos) (hb : ∀ n, rho n ≠ .botPos) :
+    ∀ n, ∃ j, n < j ∧ StateVertex (rho j) := by
+  have aux : ∀ k n, phase (rho n) = k → ∃ j, n ≤ j ∧ StateVertex (rho j) := by
+    intro k
+    induction k using Nat.strong_induction_on with
+    | h k ih =>
+      intro n hn
+      by_cases hs : StateVertex (rho n)
+      · exact ⟨n, Nat.le_refl _, hs⟩
+      · by_cases hs' : StateVertex (rho (n + 1))
+        · exact ⟨n + 1, Nat.le_succ _, hs'⟩
+        · have hd := phase_drop C M _ _ (hv n) hs' (ht (n + 1)) (hb (n + 1))
+          rw [hn] at hd
+          obtain ⟨j, hj, hstate⟩ := ih _ hd (n + 1) rfl
+          exact ⟨j, by omega, hstate⟩
+  intro n
+  obtain ⟨j, hj, hs⟩ := aux (phase (rho (n + 1))) (n + 1) rfl
+  exact ⟨j, by omega, hs⟩
+
+theorem advance_nonstate {P Agt S Q : Type} (C : CGS P Agt S)
+    (r : ACGRun Q S) (x : Node r) (v w : ACGGamePos C Q)
+    (h : ¬ StateVertex w) : advance C r x v w = x := by
+  cases w <;> simp_all [StateVertex, advance]
+
+theorem trace_stays_between_states {P Agt S Q : Type} (C : CGS P Agt S)
+    (r : ACGRun Q S) (rho : GamePlay (ACGGamePos C Q)) (n d : Nat)
+    (h : ∀ k, n < k → k ≤ n + d → ¬ StateVertex (rho k)) :
+    GameMemory.trace (advance C r) ⟨[], r.root⟩ rho (n + d) =
+      GameMemory.trace (advance C r) ⟨[], r.root⟩ rho n := by
+  induction d with
+  | zero => rfl
+  | succ d ih =>
+    change GameMemory.trace (advance C r) ⟨[], r.root⟩ rho ((n + d) + 1) = _
+    rw [GameMemory.trace]
+    rw [advance_nonstate C r _ _ _ (h (n + d + 1) (by omega) (by omega))]
+    exact ih (fun k hk hk' => h k hk (by omega))
+
+theorem safe_state_buchi {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (r : ACGRun Q S) (x : Node r)
+    (v : ACGGamePos C Q) (hs : StateVertex v) (hi : Safe C r x v)
+    (hB : M.B (r.label x.val).1) : acgBuchiSet M v := by
+  cases v with
+  | statePos q s =>
+    change r.label x.val = (q, s) at hi
+    rw [hi] at hB
+    exact hB
+  | modelPos _ _ => exact False.elim hs
+  | atomPos _ _ => exact False.elim hs
+  | boxChoice _ _ _ _ => exact False.elim hs
+  | diaChoice _ _ _ _ => exact False.elim hs
+  | topPos => exact False.elim hs
+  | botPos => exact False.elim hs
+
+/-- Every compatible nonsink play determines a genuine infinite branch of the original run. -/
+theorem runStrategy_wins {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q0 : Q) (s0 : S) (r : ACGRun Q S)
+    (hv : validACGRunFrom C M q0 s0 r) (ha : acceptingACGRun M r) :
+    HistoryWinningStrategyAcc (acgAcceptanceGame C M)
+      (runStrategy C M q0 s0 r hv) (.statePos q0 s0) := by
+  classical
+  refine ⟨runStrategy_valid C M q0 s0 r hv, ?_⟩
+  rintro rho ⟨hzero, hcons⟩
+  by_cases htop : ∃ n, rho n = .topPos
+  · obtain ⟨n, hn⟩ := htop
+    exact top_play_wins C M rho hcons.1 n hn
+  · have hnotop : ∀ n, rho n ≠ .topPos := fun n hn => htop ⟨n, hn⟩
+    have hnotbot := runStrategy_avoids_bot C M q0 s0 r hv rho hzero hcons
+    have future := nonsink_future_state C M rho hcons.1 hnotop hnotbot
+    let next (n : Nat) : Nat := Nat.find (future n)
+    have hnext (n : Nat) : n < next n ∧ StateVertex (rho (next n)) := Nat.find_spec (future n)
+    let times : Nat → Nat := Nat.rec 0 (fun _ t => next t)
+    have hstep (n : Nat) : times n < times (n + 1) := (hnext (times n)).1
+    have hstates : ∀ n, StateVertex (rho (times n)) := by
+      intro n
+      cases n with
+      | zero => change StateVertex (rho 0); rw [hzero]; trivial
+      | succ n => exact (hnext (times n)).2
+    have hid : ∀ n, n ≤ times n := by
+      intro n
+      induction n with
+      | zero => exact Nat.zero_le _
+      | succ n ih => exact Nat.le_trans (Nat.succ_le_succ ih) (hstep n)
+    let mem := GameMemory.trace (advance C r) ⟨[], r.root⟩ rho
+    let branch : Nat → List Nat := fun n => (mem (times n)).val
+    have hbranch : RunBranch r branch := by
+      refine ⟨rfl, fun n => (mem (times n)).property, ?_⟩
+      intro n
+      let a := times n
+      let b := times (n + 1)
+      have hab : a < b := hstep n
+      have hb : 0 < b := by omega
+      have hgap : ∀ k, a < k → k ≤ a + (b - 1 - a) → ¬ StateVertex (rho k) := by
+        intro k hak hkb hk
+        have hlt : k < Nat.find (future a) := by
+          change k < b
+          omega
+        exact Nat.find_min (future a) hlt ⟨hak, hk⟩
+      have hm : mem (b - 1) = mem a := by
+        have h := trace_stays_between_states C r rho a (b - 1 - a) hgap
+        have he : a + (b - 1 - a) = b - 1 := by omega
+        rw [he] at h
+        exact h
+      have hstate : StateVertex (rho b) := hstates (n + 1)
+      obtain ⟨q, s, hqs⟩ : ∃ q s, rho b = ACGGamePos.statePos q s := by
+        cases he : rho b <;> simp_all [StateVertex]
+      have he : b - 1 + 1 = b := by omega
+      have hchild := runStrategy_state_arrival C M q0 s0 r hv rho hzero hcons
+        (b - 1) q s (by rw [he]; exact hqs)
+      change ∃ k, (mem (b - 1 + 1)).val = (mem (b - 1)).val ++ [k] at hchild
+      rw [he, hm] at hchild
+      exact hchild
+    intro n
+    obtain ⟨j, hj, hB⟩ := ha branch hbranch n
+    refine ⟨times j, Nat.le_trans hj (hid j), ?_⟩
+    exact safe_state_buchi C M r (mem (times j)) (rho (times j)) (hstates j)
+      (runStrategy_invariant C M q0 s0 r hv rho hzero hcons (times j)) hB
+
+/-- Global forward correspondence; no positional determinacy or finiteness is assumed. -/
+theorem run_implies_history {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q : Q) (s : S)
+    (h : AcceptsCGSByRunFrom C M q s) : AcceptsCGSByHistoryFrom C M q s := by
+  obtain ⟨r, hv, ha⟩ := h
+  exact ⟨runStrategy C M q s r hv, runStrategy_wins C M q s r hv ha⟩
+
+#print axioms phase_drop
+#print axioms nonsink_future_state
+#print axioms trace_stays_between_states
+#print axioms runStrategy_wins
+#print axioms run_implies_history
+
+end ACGRunGame
