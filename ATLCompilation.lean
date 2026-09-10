@@ -1710,7 +1710,7 @@ theorem residual_strategies_out {P Agt S : Type} (C : CGS P Agt S)
     induction n with
     | zero =>
       intro k
-      simpa only [pathHistory_zero, Nat.add_zero] using hmove k
+      simpa only [pathHistory_zero, Nat.add_zero, strategyAllows] using hmove k
     | succ n ih =>
       intro k
       have heq : (fun j => states (k + j)) =
@@ -1731,7 +1731,7 @@ theorem residual_strategies_out {P Agt S : Type} (C : CGS P Agt S)
       simpa only [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using ih (k + 1)
   refine ⟨rfl, ?_⟩
   intro n
-  simpa only [Nat.zero_add] using allowed n 0
+  simpa only [Nat.zero_add, strategyAllows] using allowed n 0
 
 /-- A position retains its entire residual strategy, not just a CGS state. -/
 structure UntilPosition {P Agt S : Type} (C : CGS P Agt S)
