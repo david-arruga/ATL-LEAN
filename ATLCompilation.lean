@@ -3143,4 +3143,165 @@ theorem compile_neg_until_nextOnly_correct {P Agt : Type}
 #print axioms finite_neg_until_nextFragment_correct
 #print axioms compile_neg_until_nextOnly_correct
 
+
+/-- Only the outer constructor is restricted; operands may contain arbitrary temporal nesting. -/
+def NonTemporalRoot {P Agt : Type} : Form P Agt → Prop
+  | .globally _ _ _ | .until _ _ _ _ => False
+  | _ => True
+
+theorem nonTemporalRoot_targets_decrease {P Agt : Type}
+    (f : Form P Agt) (sigma : P → Prop) (hf : NonTemporalRoot f) :
+    AllTargets (fun g => nodeCount g < nodeCount f) (deltaSpec f sigma) := by
+  classical
+  cases f with
+  | truth b => cases b <;> trivial
+  | lit b p => simp only [deltaSpec]; split <;> trivial
+  | conj f g =>
+    change nodeCount f < 1 + nodeCount f + nodeCount g ∧
+      nodeCount g < 1 + nodeCount f + nodeCount g
+    constructor <;> omega
+  | disj f g =>
+    change nodeCount f < 1 + nodeCount f + nodeCount g ∧
+      nodeCount g < 1 + nodeCount f + nodeCount g
+    constructor <;> omega
+  | next b A f =>
+    cases b <;> simp [deltaSpec, AllTargets, atomTarget, nodeCount, negate_nodeCount]
+  | globally b A f => exact False.elim hf
+  | «until» b A f g => exact False.elim hf
+
+theorem finite_nonTemporalRoot_iff {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (hf : NonTemporalRoot (candidateLabel root i)) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔
+      evalPosBool
+        (acgAtomCoverage C (fun x => AcceptsCGSByRunFrom C (finiteAutomaton root) x.1 x.2) s)
+        ((finiteAutomaton root).delta i (C.labeling s)) := by
+  classical
+  cases hi : candidateLabel root i with
+  | truth b =>
+      have h := finite_truth_acceptance C root i s b hi
+      cases b <;> simpa [finiteAutomaton, hi, deltaSpec, mapPosBool, evalPosBool] using h
+  | lit b p =>
+      have h := finite_lit_acceptance C root i s b p hi
+      by_cases hp : signedTruth b (C.labeling s p) <;>
+        simpa [finiteAutomaton, hi, deltaSpec, hp, mapPosBool, evalPosBool] using h
+  | conj f g =>
+      simpa [finiteAutomaton, hi, deltaSpec, mapPosBool, mapAtom,
+        evalPosBool, acgAtomCoverage] using finite_conj_acceptance C root i s f g hi
+  | disj f g =>
+      simpa [finiteAutomaton, hi, deltaSpec, mapPosBool, mapAtom,
+        evalPosBool, acgAtomCoverage] using finite_disj_acceptance C root i s f g hi
+  | next b A f => exact finite_next_root_iff C root i s b A f hi
+  | globally b A f => simp [hi, NonTemporalRoot] at hf
+  | «until» b A f g => simp [hi, NonTemporalRoot] at hf
+
+
+theorem finite_nonTemporal_correct_of_smaller {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (hf : NonTemporalRoot (candidateLabel root i))
+    (ih : ∀ j t, nodeCount (candidateLabel root j) < nodeCount (candidateLabel root i) →
+      (AcceptsCGSByRunFrom C (finiteAutomaton root) j t ↔
+        Holds C t (candidateLabel root j))) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔
+      Holds C s (candidateLabel root i) := by
+  have hd := nonTemporalRoot_targets_decrease (candidateLabel root i) (C.labeling s) hf
+  have hm := allTargets_map
+    (fun g => nodeCount g < nodeCount (candidateLabel root i))
+    (candidateLabel root) ((finiteAutomaton root).delta i (C.labeling s))
+  rw [finite_delta_labels] at hm
+  have ht := hm.mp hd
+  have htargets : AllTargets (fun k => ∀ u,
+      AcceptsCGSByRunFrom C (finiteAutomaton root) k u ↔
+        Holds C u (candidateLabel root k))
+      ((finiteAutomaton root).delta i (C.labeling s)) :=
+    allTargets_mono (fun k hk u => ih k u hk) _ ht
+  exact (finite_nonTemporalRoot_iff C root i s hf).trans
+    ((eval_coverage_congr_targets C _ _ s _ htargets).trans
+      (finite_local_step_correct C root i s))
+
+/-- Soundness and completeness at every candidate index, with arbitrary temporal nesting. -/
+theorem finite_correct {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔
+      Holds C s (candidateLabel root i) := by
+  have aux : ∀ n : Nat, ∀ (j : CandidateIndex root) (t : S),
+      nodeCount (candidateLabel root j) = n →
+      (AcceptsCGSByRunFrom C (finiteAutomaton root) j t ↔
+        Holds C t (candidateLabel root j)) := by
+    intro n
+    induction n using Nat.strong_induction_on with
+    | h n ih =>
+      intro j t hn
+      have smaller (f : Form P Agt) (hlt : nodeCount f < n)
+          (k : CandidateIndex root) (u : S) (hk : candidateLabel root k = f) :
+          AcceptsCGSByRunFrom C (finiteAutomaton root) k u ↔ Holds C u f := by
+        have h := ih (nodeCount (candidateLabel root k)) (by rw [hk]; exact hlt) k u rfl
+        simpa only [hk] using h
+      by_cases hr : NonTemporalRoot (candidateLabel root j)
+      · apply finite_nonTemporal_correct_of_smaller C root j t hr
+        intro k u hk
+        exact ih (nodeCount (candidateLabel root k)) (by simpa only [hn] using hk) k u rfl
+      · cases hj : candidateLabel root j with
+        | truth b => exact False.elim (hr (by simp [hj, NonTemporalRoot]))
+        | lit b p => exact False.elim (hr (by simp [hj, NonTemporalRoot]))
+        | conj f g => exact False.elim (hr (by simp [hj, NonTemporalRoot]))
+        | disj f g => exact False.elim (hr (by simp [hj, NonTemporalRoot]))
+        | next b A f => exact False.elim (hr (by simp [hj, NonTemporalRoot]))
+        | globally b A f =>
+          have hnf : nodeCount f < n := by rw [hj] at hn; simp only [nodeCount] at hn; omega
+          rw [hj]
+          cases b with
+          | false =>
+            have hf := smaller f hnf
+            exact ⟨finite_globally_sound C root j t A f hj
+              (fun k u hk => (hf k u hk).mp),
+              finite_globally_complete C root j t A f hj
+              (fun k u hk => (hf k u hk).mpr)⟩
+          | true =>
+            have hf := smaller (negate f) (by simpa only [negate_nodeCount] using hnf)
+            exact ⟨finite_neg_globally_sound C root j t A f hj
+              (fun k u hk => (hf k u hk).mp),
+              finite_neg_globally_complete C root j t A f hj
+              (fun k u hk => (hf k u hk).mpr)⟩
+        | «until» b A f g =>
+          have hnf : nodeCount f < n := by rw [hj] at hn; simp only [nodeCount] at hn; omega
+          have hng : nodeCount g < n := by rw [hj] at hn; simp only [nodeCount] at hn; omega
+          rw [hj]
+          cases b with
+          | false =>
+            have hf := smaller f hnf
+            have hg := smaller g hng
+            exact ⟨finite_until_sound C root j t A f g hj
+              (fun k u hk => (hf k u hk).mp) (fun k u hk => (hg k u hk).mp),
+              finite_until_complete C root j t A f g hj
+              (fun k u hk => (hf k u hk).mpr) (fun k u hk => (hg k u hk).mpr)⟩
+          | true =>
+            have hf := smaller (negate f) (by simpa only [negate_nodeCount] using hnf)
+            have hg := smaller (negate g) (by simpa only [negate_nodeCount] using hng)
+            exact ⟨finite_neg_until_sound C root j t A f g hj
+              (fun k u hk => (hf k u hk).mp) (fun k u hk => (hg k u hk).mp),
+              finite_neg_until_complete C root j t A f g hj
+              (fun k u hk => (hf k u hk).mpr) (fun k u hk => (hg k u hk).mpr)⟩
+  exact aux (nodeCount (candidateLabel root i)) i s rfl
+
+/-- The semantic compilation contract for every ATL formula in the stated CGS scope.
+Acceptance is by valid accepting runs; no runtime bound or game-equivalence is asserted here. -/
+theorem compile_correct {P Agt : Type} (f : ATLForm P Agt) :
+    Correct f (compile f) := by
+  intro S C hscope s
+  letI : Finite Agt := hscope.2.1
+  change AcceptsCGSByRunFrom C (finiteAutomaton (normalize f false))
+    (finiteAutomaton (normalize f false)).q0 s ↔ models C s f
+  have h := finite_correct C (normalize f false)
+    (finiteAutomaton (normalize f false)).q0 s
+  rw [finite_initial_label] at h
+  exact h.trans (by simpa only [signedTruth, Bool.false_eq_true, ↓reduceIte] using
+    normalize_correct C f false s)
+
+#print axioms nonTemporalRoot_targets_decrease
+#print axioms finite_nonTemporalRoot_iff
+#print axioms finite_nonTemporal_correct_of_smaller
+#print axioms finite_correct
+#print axioms compile_correct
+
 end ATLCompilation
