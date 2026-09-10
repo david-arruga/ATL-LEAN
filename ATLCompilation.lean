@@ -1400,9 +1400,13 @@ theorem accepting_run_rejecting_induction {P Agt S : Type}
       RejectingChild r (fun x => buchiSpec (candidateLabel root x.1)) child parent →
         M child) → M parent) :
     M ⟨[], r.root⟩ := by
-  have hacc := accepting_run_rejecting_accessible root r hr
-  induction hacc with
-  | intro node hchildren ih => exact step node ih
+  have aux : ∀ node : ActualNode r,
+      Acc (RejectingChild r (fun x => buchiSpec (candidateLabel root x.1))) node →
+        M node := by
+    intro node hacc
+    induction hacc with
+    | intro node hchildren ih => exact step node ih
+  exact aux _ (accepting_run_rejecting_accessible root r hr)
 
 #print axioms inaccessible_has_predecessor
 #print axioms buchi_rejecting_root_accessible
