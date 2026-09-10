@@ -1437,7 +1437,7 @@ theorem run_node_accepts {P Agt S Q : Type} (C : CGS P Agt S)
   induction node generalizing r q s with
   | nil =>
     have hv' : validACGRunFrom C A (r.label []).1 (r.label []).2 r :=
-      ⟨Prod.mk.eta _, hv.2⟩
+      ⟨rfl, hv.2⟩
     exact ⟨r, hv', ha⟩
   | cons i xs ih =>
     have hi : r.nodes [i] := run_nodes_prefix r [i] xs hn
