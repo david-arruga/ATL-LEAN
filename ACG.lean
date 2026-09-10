@@ -414,8 +414,9 @@ theorem branch_tail {L : Type} (r : RunTree L) (b : Nat → List Nat)
   · intro n
     obtain ⟨j, hj⟩ := hb.2.2 (n + 1)
     refine ⟨j, ?_⟩
-    have ht := congrArg List.tail hj
-    simpa only [heq n, List.cons_append, List.tail_cons] using ht
+    have hj' := hj.trans (congrArg (fun xs => xs ++ [j]) (heq n))
+    have ht := congrArg List.tail hj'
+    simpa only [List.cons_append, List.tail_cons] using ht
 
 def Buchi {L : Type} (F : L → Prop) (r : RunTree L) : Prop :=
   ∀ b, RunBranch r b → buchiCondition F (fun n => r.label (b n))
@@ -480,6 +481,7 @@ theorem buchi_graft {L : Type} (F : L → Prop) (q : L) (n : Nat)
     exact (graft_nodes_cons q n rs idx _).mp hn
   obtain ⟨m, hm, hF⟩ := h idx _ hr k
   refine ⟨m + 1, by omega, ?_⟩
+  change F ((graft q n rs).label (b (m + 1)))
   rw [heq m]
   change F ((graft q n rs).label (idx.val :: (b (m + 1)).tail))
   rw [graft_label_cons]
@@ -581,7 +583,11 @@ theorem valid_graft {P Agt S Q : Type} (C : CGS P Agt S)
   cases xs with
   | nil =>
       refine ⟨acgAtomCoverage C (runChildLabels (graft (q, s) n rs) []) s, ?_, ?_⟩
-      · simpa only [graft_root_labels] using hroot
+      · change evalPosBool
+          (acgAtomCoverage C (runChildLabels (graft (q, s) n rs) []) s)
+          (A.delta q (C.labeling s))
+        rw [graft_root_labels]
+        exact hroot
       · exact fun _ ha => ha
   | cons i xs =>
       obtain ⟨hin, hxs⟩ := hx
@@ -615,5 +621,79 @@ theorem accepts_graft {P Agt S Q : Type} (C : CGS P Agt S)
 #print axioms child_accepts
 #print axioms acceptance_root_condition
 #print axioms accepts_graft
+
+/-- Assemble finitely many accepted configurations without exposing their witness trees. -/
+theorem accepts_finite_family {P Agt S Q : Type} (C : CGS P Agt S)
+    (A : ACG (P → Prop) Agt Q) (q : Q) (s : S)
+    (n : Nat) (targets : Fin n → Q × S)
+    (h : ∀ i, AcceptsCGSByRunFrom C A (targets i).1 (targets i).2)
+    (hroot : evalPosBool
+      (acgAtomCoverage C (fun x => ∃ i : Fin n, targets i = x) s)
+      (A.delta q (C.labeling s))) :
+    AcceptsCGSByRunFrom C A q s := by
+  classical
+  let rs : Fin n → ACGRun Q S := fun i => Classical.choose (h i)
+  have hl (i : Fin n) : (rs i).label [] = targets i :=
+    (Classical.choose_spec (h i)).1.1
+  apply accepts_graft C A q s n rs
+  · intro i
+    rw [hl i]
+    exact (Classical.choose_spec (h i)).1
+  · intro i
+    exact (Classical.choose_spec (h i)).2
+  · simpa only [hl] using hroot
+
+theorem accepts_silent_iff {P Agt S Q : Type} (C : CGS P Agt S)
+    (A : ACG (P → Prop) Agt Q) (q p : Q) (s : S)
+    (hd : A.delta q (C.labeling s) = .var (.silent p)) :
+    AcceptsCGSByRunFrom C A q s ↔ AcceptsCGSByRunFrom C A p s := by
+  constructor
+  · intro h
+    have hr := acceptance_root_condition C A q s h
+    simpa only [hd, evalPosBool, acgAtomCoverage] using hr
+  · intro hp
+    apply accepts_finite_family C A q s 1 (fun _ => (p, s)) (fun _ => hp)
+    rw [hd]
+    exact ⟨0, rfl⟩
+
+theorem accepts_and_iff {P Agt S Q : Type} (C : CGS P Agt S)
+    (A : ACG (P → Prop) Agt Q) (q p r : Q) (s : S)
+    (hd : A.delta q (C.labeling s) = .and (.var (.silent p)) (.var (.silent r))) :
+    AcceptsCGSByRunFrom C A q s ↔
+      AcceptsCGSByRunFrom C A p s ∧ AcceptsCGSByRunFrom C A r s := by
+  constructor
+  · intro h
+    have hr := acceptance_root_condition C A q s h
+    simpa only [hd, evalPosBool, acgAtomCoverage] using hr
+  · rintro ⟨hp, hr⟩
+    apply accepts_finite_family C A q s 2
+      (fun i => if i.val = 0 then (p, s) else (r, s))
+    · intro i
+      by_cases hi : i.val = 0
+      · simpa only [if_pos hi] using hp
+      · simpa only [if_neg hi] using hr
+    · rw [hd]
+      exact ⟨⟨0, rfl⟩, ⟨1, rfl⟩⟩
+
+theorem accepts_or_iff {P Agt S Q : Type} (C : CGS P Agt S)
+    (A : ACG (P → Prop) Agt Q) (q p r : Q) (s : S)
+    (hd : A.delta q (C.labeling s) = .or (.var (.silent p)) (.var (.silent r))) :
+    AcceptsCGSByRunFrom C A q s ↔
+      AcceptsCGSByRunFrom C A p s ∨ AcceptsCGSByRunFrom C A r s := by
+  constructor
+  · intro h
+    have hr := acceptance_root_condition C A q s h
+    simpa only [hd, evalPosBool, acgAtomCoverage] using hr
+  · rintro (hp | hr)
+    · apply accepts_finite_family C A q s 1 (fun _ => (p, s)) (fun _ => hp)
+      rw [hd]
+      exact Or.inl ⟨0, rfl⟩
+    · apply accepts_finite_family C A q s 1 (fun _ => (r, s)) (fun _ => hr)
+      rw [hd]
+      exact Or.inr ⟨0, rfl⟩
+
+#print axioms accepts_silent_iff
+#print axioms accepts_and_iff
+#print axioms accepts_or_iff
 
 end ACGRunOps
