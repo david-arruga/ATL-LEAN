@@ -2304,4 +2304,106 @@ theorem compile_globally_nextOnly_correct {P Agt : Type}
 #print axioms finite_globally_nextFragment_correct
 #print axioms compile_globally_nextOnly_correct
 
+
+-- Soundness of negated globally: every received move has a suitable response.
+
+/-- The induction hypothesis concerns the normalized negation of the operand.
+The recurring negative-G obligation is handled by rejecting-child accessibility. -/
+theorem finite_neg_globally_sound {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f : Form P Agt)
+    (hi : candidateLabel root i = .globally true A f)
+    (ihf : ∀ j t, candidateLabel root j = negate f →
+      AcceptsCGSByRunFrom C (finiteAutomaton root) j t → Holds C t (negate f))
+    (hacc : AcceptsCGSByRunFrom C (finiteAutomaton root) i s) :
+    Holds C s (.globally true A f) := by
+  obtain ⟨r, hv, ha⟩ := hacc
+  have hroot := accepting_run_rejecting_induction root r ha
+    (fun node => candidateLabel root (r.label node.val).1 = .globally true A f →
+      Holds C (r.label node.val).2 (.globally true A f)) (by
+      intro node ih hn
+      have ht := delta_targets_closed root (candidateLabel root (r.label node.val).1)
+        (candidateLabel_mem root (r.label node.val).1) (C.labeling (r.label node.val).2)
+      rw [hn] at ht
+      change (negate f ∈ closureCandidates root) ∧
+        (.globally true A f ∈ closureCandidates root) at ht
+      have hfl := stateIndex_label root (negate f) ht.1
+      have hgl := stateIndex_label root (.globally true A f) ht.2
+      obtain ⟨H, hH, hc⟩ := hv.2 node.val node.property
+      have hlocal := evalPosBool_mono hc _ hH
+      have hd : (finiteAutomaton root).delta (r.label node.val).1
+          (C.labeling (r.label node.val).2) =
+          .or (.var (.silent (stateIndex root (negate f))))
+            (.var (.diamond (stateIndex root (.globally true A f)) (complement A))) := by
+        simp [finiteAutomaton, hn, deltaSpec, mapPosBool, mapAtom]
+      rw [hd] at hlocal
+      change runChildLabels r node.val (stateIndex root (negate f), (r.label node.val).2) ∨
+        acgAtomCoverage C (runChildLabels r node.val) (r.label node.val).2
+          (.diamond (stateIndex root (.globally true A f)) (complement A)) at hlocal
+      apply (local_globally_negative C (r.label node.val).2 A f).mp
+      rcases hlocal with hf | hnext
+      · exact Or.inl (ihf _ _ hfl
+          (run_child_accepts_at C (finiteAutomaton root) r i s hv ha node.val _ hf))
+      · apply Or.inr
+        intro received
+        obtain ⟨response, k, hk, hl⟩ := hnext received
+        let child : ActualNode r := ⟨node.val ++ [k], hk⟩
+        have hcl : candidateLabel root (r.label child.val).1 = .globally true A f := by
+          change candidateLabel root (r.label (node.val ++ [k])).1 = _
+          rw [hl]
+          exact hgl
+        have hrel := neg_globally_child_is_rejecting root r A f child node ⟨k, rfl⟩ hcl
+        have h := ih child hrel hcl
+        refine ⟨response, ?_⟩
+        change Holds C (r.label (node.val ++ [k])).2 (.globally true A f) at h
+        simpa only [hl] using h)
+  have hl : candidateLabel root (r.label []).1 = .globally true A f := by
+    rw [hv.1]
+    exact hi
+  have h := hroot hl
+  simpa only [hv.1] using h
+
+theorem finite_neg_globally_nextFragment_sound {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f : Form P Agt)
+    (hi : candidateLabel root i = .globally true A f) (hf : NextFragment f)
+    (ha : AcceptsCGSByRunFrom C (finiteAutomaton root) i s) :
+    Holds C s (.globally true A f) := by
+  apply finite_neg_globally_sound C root i s A f hi ?_ ha
+  intro j t hj hacc
+  have hneg : NextFragment (negate f) := (nextFragment_negate f).mpr hf
+  have h := (finite_nextFragment_correct C root j t (by rw [hj]; exact hneg)).mp hacc
+  simpa only [hj] using h
+
+theorem compile_neg_globally_nextOnly_sound {P Agt S : Type} (C : CGS P Agt S)
+    (hscope : C.InThesisScope) (s : S) (A : Agt → Prop) (f : ATLForm P Agt)
+    (hf : NextOnly f)
+    (ha : AcceptsCGSByRunFrom C (compile (.neg (.ag A f))).automaton
+      (compile (.neg (.ag A f))).automaton.q0 s) :
+    models C s (.neg (.ag A f)) := by
+  letI : Finite Agt := hscope.2.1
+  have h := finite_neg_globally_nextFragment_sound C (normalize (.neg (.ag A f)) false)
+    (finiteAutomaton (normalize (.neg (.ag A f)) false)).q0 s A (normalize f false)
+    (finite_initial_label _) (normalize_nextOnly f false hf) ha
+  exact (normalize_correct C (.neg (.ag A f)) false s).mp h
+
+/-- Positive and negative G cannot both be accepted, using the two soundness results.
+No general automaton complementation or game determinacy is presumed. -/
+theorem finite_globally_polarities_disjoint {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i j : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f : Form P Agt)
+    (hi : candidateLabel root i = .globally false A f)
+    (hj : candidateLabel root j = .globally true A f) (hf : NextFragment f) :
+    ¬ (AcceptsCGSByRunFrom C (finiteAutomaton root) i s ∧
+      AcceptsCGSByRunFrom C (finiteAutomaton root) j s) := by
+  rintro ⟨hp, hn⟩
+  have hpos := finite_globally_nextFragment_sound C root i s A f hi hf hp
+  have hneg := finite_neg_globally_nextFragment_sound C root j s A f hj hf hn
+  exact hneg hpos
+
+#print axioms finite_neg_globally_sound
+#print axioms finite_neg_globally_nextFragment_sound
+#print axioms compile_neg_globally_nextOnly_sound
+#print axioms finite_globally_polarities_disjoint
+
 end ATLCompilation
