@@ -1150,3 +1150,52 @@ Consultas #print axioms:
   propext, Classical.choice, Quot.sound.
 Las diez consultas no contienen sorryAx ni axiomas propios del proyecto.
 Persisten advertencias de estilo.
+
+
+### Soundness global de G positivo mediante un invariante preservado
+
+preservingStrategy elige, en cada estado de un conjunto W, un movimiento
+que mantiene todos sus resultados dentro de W. Fuera de W usa movimientos
+legales por defecto. Se define dentro del tipo habitual de estrategias
+sobre historias; la elección estatal es una construcción particular para
+este objetivo de seguridad, no una restricción de la semántica general.
+
+preservingStrategy_step y preservingStrategy_invariant demuestran que
+cada resultado de esa estrategia permanece en W en todo instante.
+globally_of_invariant obtiene Holds de G cuando todos los estados de W
+satisfacen el operando. Se parte de la semántica directa de estrategias,
+sin usar ag_unfold ni determinación posicional como axiomas.
+No se exige finitud de S para este argumento.
+
+finite_globally_acceptance_step extrae de la aceptación el operando
+aceptado y un movimiento cuyos resultados mantienen aceptación de G.
+finite_globally_sound toma como W los estados que admiten algún índice
+etiquetado por la misma fórmula G con aceptación desde ese estado.
+El cierre de candidatos justifica la decodificación de los destinos.
+La única hipótesis semántica de inducción es soundness del operando:
+no se presupone soundness de G ni una hipótesis circular sobre su ciclo.
+
+finite_globally_nextFragment_sound descarga esa hipótesis para operandos
+booleanos/next. compile_globally_nextOnly_sound expresa aceptación =>
+satisfacción en la sintaxis original para ag A f con NextOnly f, sobre
+todo CGS del alcance de la tesis y cualquier estado inicial.
+
+Esto cierra soundness de esa familia, no completeness. El siguiente bloque
+debe construir una ejecución posiblemente infinita desde una estrategia
+ganadora de G y justificar que sus ramas satisfacen Büchi, incluidas las
+ramas que continúan indefinidamente con G y las que entran en un operando.
+Las polaridades negadas y la integración de anidamientos generales siguen
+pendientes, al igual que la equivalencia con juegos y el coste temporal.
+
+Validación completa a la primera:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34477051672
+Commit verificado: d7d3665d95e4ced2283ded24d36349604b9ac684.
+lake build terminó correctamente (746 trabajos).
+
+Las siete consultas #print axioms de preservingStrategy_step,
+preservingStrategy_invariant, globally_of_invariant,
+finite_globally_acceptance_step, finite_globally_sound,
+finite_globally_nextFragment_sound y compile_globally_nextOnly_sound
+devuelven únicamente propext, Classical.choice y Quot.sound.
+No contienen sorryAx ni axiomas propios del proyecto.
+Persisten advertencias de estilo.
