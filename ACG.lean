@@ -790,7 +790,7 @@ theorem atom_round_iff_coverage {P Agt S Q : Type}
       cases v with
       | statePos q' s' =>
         obtain ⟨rfl, rfl⟩ := hv
-        exact (exit_state L q s).mpr h
+        exact (exit_state L _ _).mpr h
       | modelPos _ _ => exact False.elim hv
       | atomPos _ _ => exact False.elim hv
       | boxChoice _ _ _ _ => exact False.elim hv
@@ -812,7 +812,7 @@ theorem atom_round_iff_coverage {P Agt S Q : Type}
       cases w with
       | statePos q' s' =>
         obtain ⟨rfl, nu, rfl⟩ := hw
-        exact (exit_state L q _).mpr (hmu nu)
+        exact (exit_state L _ _).mpr (hmu nu)
       | topPos => exact Or.inl rfl
       | modelPos _ _ => exact False.elim hw
       | atomPos _ _ => exact False.elim hw
@@ -826,7 +826,7 @@ theorem atom_round_iff_coverage {P Agt S Q : Type}
       cases w with
       | statePos q' s' =>
         obtain ⟨rfl, mu, rfl⟩ := hw
-        exact ⟨mu, (exit_state L q _).mp he⟩
+        exact ⟨mu, (exit_state L _ _).mp he⟩
       | botPos => exact False.elim (exit_bot L he)
       | modelPos _ _ => exact False.elim hw
       | atomPos _ _ => exact False.elim hw
@@ -838,8 +838,8 @@ theorem atom_round_iff_coverage {P Agt S Q : Type}
       | diaChoice s' q' A' nu =>
         obtain ⟨rfl, rfl, rfl⟩ := hv
         obtain ⟨mu, hmu⟩ := h nu
-        exact ⟨.statePos q' (C.tau s' (combineMoves C A' s' mu nu)),
-          ⟨rfl, mu, rfl⟩, (exit_state L q' _).mpr hmu⟩
+        exact ⟨.statePos q (C.tau s (combineMoves C A s mu nu)),
+          ⟨rfl, mu, rfl⟩, (exit_state L q _).mpr hmu⟩
       | topPos => exact ⟨.topPos, trivial, Or.inl rfl⟩
       | statePos _ _ => exact False.elim hv
       | modelPos _ _ => exact False.elim hv
@@ -874,7 +874,7 @@ theorem state_round_iff_coverage {P Agt S Q : Type}
     cases v with
     | atomPos s' a =>
       obtain ⟨rfl, ha⟩ := hv
-      exact Or.inr ⟨a, rfl, (atom_round_iff_coverage C M L s' a).mpr ha⟩
+      exact Or.inr ⟨a, rfl, (atom_round_iff_coverage C M L s a).mpr ha⟩
     | topPos => exact Or.inl rfl
     | statePos _ _ => exact False.elim hv
     | modelPos _ _ => exact False.elim hv
@@ -950,7 +950,9 @@ theorem buchi_sampling_iff {V : Type} (F : V → Prop) (rho : Nat → V)
     intro j
     induction j with
     | zero => omega
-    | succ j ih => have h := ht (Nat.lt_succ_self j); omega
+    | succ j ih =>
+      have h : times j < times (Nat.succ j) := ht (Nat.lt_succ_self j)
+      exact Nat.le_trans (Nat.succ_le_succ ih) h
   constructor
   · intro hb n
     obtain ⟨k, hk, hF⟩ := hb (times n)
