@@ -1199,3 +1199,60 @@ finite_globally_nextFragment_sound y compile_globally_nextOnly_sound
 devuelven únicamente propext, Classical.choice y Quot.sound.
 No contienen sorryAx ni axiomas propios del proyecto.
 Persisten advertencias de estilo.
+
+
+### Completeness de G positivo mediante ejecuciones persistentes
+
+PersistentRun.Plan especifica una etiqueta principal, una subejecución
+lateral, una aridad finita y las continuaciones para cada posición.
+nodes/label recorren listas FINITAS de índices y definen un árbol que
+puede tener ramas infinitas. El hijo 0 entra en la subejecución lateral;
+los hijos k+1 siguen las continuaciones. No se introduce una definición
+circular ni un límite de profundidad.
+
+nodes_parent y nodes_sibling prueban los requisitos del dominio RunTree.
+root_children identifica exactamente las etiquetas de sus hijos.
+PersistentRun.valid deriva la validez global de la validez de las
+subejecuciones laterales y la cobertura de cada raíz principal.
+PersistentRun.buchi prueba aceptación mediante inducción en el umbral
+temporal solicitado: cada paso entra en una subejecución aceptante o
+sigue por una raíz principal aceptante. Esto incluye las ramas que
+continúan indefinidamente por G.
+
+finite_globally_complete aplica el constructor a pares índice/estado
+etiquetados G positivo que satisfacen G. El despliegue semántico probado
+aporta satisfacción del operando y un movimiento que mantiene G.
+La IH de completeness del operando proporciona su subejecución aceptante.
+Se enumeran los movimientos complementarios finitos para las continuaciones.
+Cada raíz principal está en Buchi por su etiqueta G positiva.
+
+No se presupone aceptación de G en la construcción ni se usa una hipótesis
+circular de completeness. No se exige finitud del conjunto de estados ni
+profundidad finita del árbol. El único requisito semántico de inducción
+es completeness del operando.
+
+finite_globally_nextFragment_correct reúne ambas direcciones cuando el
+operando pertenece al fragmento booleano/next. compile_globally_nextOnly_correct
+demuestra el contrato Correct completo para ag A f con NextOnly f,
+sobre todo CGS del alcance y cualquier estado inicial.
+
+Pendiente: polaridades temporales negadas y organización de la inducción
+para anidamientos temporales arbitrarios. Correct para toda ATL aún no
+se afirma. Equivalencia con el juego y cota de tiempo siguen separadas.
+
+Validación completa:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34479110988
+Commit verificado: 58e3f030a282ced3ded04587edf45ed3c4fba5d0.
+Constructor introducido en f783d0d102e03538f266ddc60f78f8d368fb530a;
+aplicación a G y corolarios en eca7060edf4c4a8e599154da01f665a9774a2295.
+Se corrigieron dos reducciones explícitas del dominio del subárbol y
+del índice válido de un hijo, sin modificar enunciados o hipótesis.
+lake build terminó correctamente (746 trabajos).
+
+Consultas #print axioms:
+- PersistentRun.nodes_parent: ninguna.
+- PersistentRun.nodes_sibling, PersistentRun.buchi, PersistentRun.valid,
+  finite_globally_complete, finite_globally_nextFragment_correct y
+  compile_globally_nextOnly_correct: propext, Classical.choice, Quot.sound.
+Las siete consultas no contienen sorryAx ni axiomas propios del proyecto.
+Persisten advertencias de estilo.
