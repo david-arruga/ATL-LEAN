@@ -398,6 +398,50 @@ Pendientes tras este bloque:
 - Equivalencia con el juego y obligaciones temporales auxiliares.
 - Representación compartida ejecutable, modelo de coste y prueba temporal.
 
+## ATLCompilation.lean: aceptación de casos base y corrección local de next
+
+covered_model_iff demuestra que existe un modelo positivo H cuyos átomos
+están cubiertos si y solo si la transición es verdadera bajo la valoración
+de cobertura. Usa la monotonía ya probada de evalPosBool; no supone una
+estrategia ni una ejecución aceptante.
+
+LocalStep interpreta los destinos mediante Holds. Se prueban local_truth,
+local_lit, local_conj, local_disj y local_next para ambas polaridades.
+El caso positivo de next utiliza acg_box_coverage_iff. El negativo utiliza
+acg_diamond_coverage_iff_counterMove, la involución del complemento,
+negate_correct y goranko_van_drimmelen, todos demostrados anteriormente.
+No depende de los axiomas de despliegue temporal G/U.
+
+coverage_map y eval_coverage_map demuestran que recuperar las etiquetas
+conserva la cobertura estratégica. finite_local_step enlaza LocalStep
+con la existencia del modelo cubierto en la transición del ACG indexado.
+La valoración de hijos aquí es semántica (Holds), no la existencia de
+subejecuciones aceptantes: la composición/extracción de árboles sigue
+siendo una obligación independiente.
+
+finite_truth_acceptance y finite_lit_acceptance demuestran la equivalencia
+COMPLETA entre aceptación por ejecuciones y verdad para cada estado base,
+en cualquier índice de cualquier finiteAutomaton root, no solo en la raíz.
+Las pruebas usan ejecuciones de una sola raíz cuando delta = top y
+imposibilidad de ejecución válida cuando delta = bot.
+
+finite_base_acceptance agrupa esos casos. compile_correct_of_base compone
+el resultado con normalize_correct y obtiene Correct f (compile f) siempre
+que normalize f false sea una constante o un literal.
+Se derivan compile_top_correct, compile_bot_correct, compile_prop_correct
+y compile_neg_prop_correct. Son teoremas de corrección para esas entradas,
+incluidos ambos sentidos de la equivalencia y todo CGS/estado del contrato.
+El caso bot prueba rechazo real, no una conclusión desde una hipótesis
+imposible de satisfacción.
+
+Pendientes:
+- Componer y extraer ejecuciones aceptantes para convertir las condiciones
+  locales de conjunción, disyunción y next en equivalencias globales.
+- Probar G/U y sus duales con sus argumentos de invariancia y progreso.
+- Correct compile para entradas arbitrarias, ejecución/juego y tiempo lineal.
+- Se mantienen las obligaciones de correspondencia exacta de clausura,
+  índices duplicados y vocabulario registradas en la etapa anterior.
+
 ## Próximas obligaciones
 
 La continuación tras un primer estado, la extensión de sucesores y el
@@ -600,3 +644,27 @@ del proyecto. Las cinco consultas de la etapa de normalización también
 mantienen sus dependencias verificadas.
 La salida finita y su cota de estados están construidas y demostradas.
 No se ha demostrado Correct compile ni la cota de tiempo de construcción.
+
+### Validación de casos base y condiciones locales
+
+GitHub Actions completado correctamente:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34461143370
+
+Commit comprobado: 6477271f9ca6f79b8cfa42cf06ee46c25291e11b.
+El bloque se introdujo en c94641d69262fc14ff4ff5ffa257dd6731c90b78.
+lake build finalizó correctamente (680 trabajos).
+Se corrigió un paso de inferencia de tipo en la inversión de una
+equivalencia para next negado, sin alterar el enunciado.
+
+Consultas #print axioms:
+- covered_model_iff: ninguna.
+- local_next_positive, local_next_negative, finite_local_step,
+  finite_base_acceptance, compile_correct_of_base, compile_top_correct,
+  compile_bot_correct, compile_prop_correct y compile_neg_prop_correct:
+  propext, Classical.choice, Quot.sound.
+
+Las diez consultas no contienen sorryAx ni axiomas propios del proyecto.
+Persisten advertencias de estilo.
+Los cuatro casos base del contrato Correct están demostrados. La corrección
+local de next no se presenta como aceptación global del caso next; faltan
+las operaciones sobre ejecuciones y su preservación de la aceptación.
