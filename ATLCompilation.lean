@@ -2939,4 +2939,191 @@ theorem valid {P Agt S Q X : Type} (C : CGS P Agt S)
 
 end PersistentExit
 
+
+/-- Both negated operands can discharge negative U immediately. -/
+theorem finite_neg_until_halt {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (hi : candidateLabel root i = .until true A f g)
+    (hf : AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root (negate f)) s)
+    (hg : AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root (negate g)) s) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s := by
+  classical
+  apply ACGRunOps.accepts_finite_family C (finiteAutomaton root) i s 2
+    (fun k => if k.val = 0 then (stateIndex root (negate g), s)
+      else (stateIndex root (negate f), s))
+  · intro k
+    by_cases hk : k.val = 0
+    · simpa only [if_pos hk] using hg
+    · simpa only [if_neg hk] using hf
+  · have hd : (finiteAutomaton root).delta i (C.labeling s) =
+        .and (.var (.silent (stateIndex root (negate g))))
+          (.or (.var (.silent (stateIndex root (negate f))))
+            (.var (.diamond (stateIndex root (.until true A f g)) (complement A)))) := by
+      simp [finiteAutomaton, hi, deltaSpec, mapPosBool, mapAtom]
+    rw [hd]
+    exact ⟨⟨0, rfl⟩, Or.inl ⟨1, rfl⟩⟩
+
+/-- Negative-U completeness permits both permanent continuation and accepted exits. -/
+theorem finite_neg_until_complete {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (hi : candidateLabel root i = .until true A f g)
+    (ihf : ∀ j t, candidateLabel root j = negate f →
+      Holds C t (negate f) → AcceptsCGSByRunFrom C (finiteAutomaton root) j t)
+    (ihg : ∀ j t, candidateLabel root j = negate g →
+      Holds C t (negate g) → AcceptsCGSByRunFrom C (finiteAutomaton root) j t)
+    (h : Holds C s (.until true A f g)) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s := by
+  classical
+  have ht := delta_targets_closed root (candidateLabel root i)
+    (candidateLabel_mem root i) (C.labeling s)
+  rw [hi] at ht
+  change (negate g ∈ closureCandidates root) ∧
+    ((negate f ∈ closureCandidates root) ∧ (.until true A f g ∈ closureCandidates root)) at ht
+  have hgl := stateIndex_label root (negate g) ht.1
+  have hfl := stateIndex_label root (negate f) ht.2.1
+  have hul := stateIndex_label root (.until true A f g) ht.2.2
+  let X := {z : CandidateIndex root × S //
+    candidateLabel root z.1 = .until true A f g ∧ Holds C z.2 (.until true A f g)}
+  let start : X := ⟨(i, s), hi, h⟩
+  let stop : X → Prop := fun x => Holds C x.val.2 (negate f)
+  have hlocal (x : X) : LocalStep C x.val.2 (.until true A f g) :=
+    (local_until_negative C x.val.2 A f g).mpr x.property.2
+  have hng (x : X) : Holds C x.val.2 (negate g) := (hlocal x).1
+  have hcontinue (x : X) (hs : ¬ stop x) :
+      ∀ received : CoalitionMove C (complement (complement A)) x.val.2,
+        ∃ response : CoalitionMove C (complement A) x.val.2,
+          Holds C (C.tau x.val.2 (combineMoves C (complement A) x.val.2 response received))
+            (.until true A f g) := by
+    rcases (hlocal x).2 with hf | hc
+    · exact False.elim (hs hf)
+    · exact hc
+  have operand (x : X) :
+      AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root (negate g)) x.val.2 :=
+    ihg _ _ hgl (hng x)
+  let side : X → ACGRun (CandidateIndex root) S := fun x => Classical.choose (operand x)
+  have hside (x : X) :
+      validACGRunFrom C (finiteAutomaton root) (stateIndex root (negate g)) x.val.2 (side x) ∧
+      acceptingACGRun (finiteAutomaton root) (side x) := Classical.choose_spec (operand x)
+  have hsideLabel (x : X) : (side x).label [] = (stateIndex root (negate g), x.val.2) :=
+    (hside x).1.1
+  have halt (x : X) (hs : stop x) :
+      AcceptsCGSByRunFrom C (finiteAutomaton root) x.val.1 x.val.2 :=
+    finite_neg_until_halt C root x.val.1 x.val.2 A f g x.property.1
+      (ihf _ _ hfl hs) (operand x)
+  let terminal (x : X) : ACGRun (CandidateIndex root) S :=
+    if hs : stop x then Classical.choose (halt x hs) else singletonRun x.val
+  have hterminalLabel (x : X) : (terminal x).label [] = x.val := by
+    by_cases hs : stop x
+    · simp only [terminal, dif_pos hs]
+      exact (Classical.choose_spec (halt x hs)).1.1
+    · simp only [terminal, dif_neg hs, singletonRun]
+  let response (x : X) (received : CoalitionMove C (complement (complement A)) x.val.2) :
+      CoalitionMove C (complement A) x.val.2 :=
+    if hs : stop x then defaultCoalitionMove C (complement A) x.val.2
+      else Classical.choose (hcontinue x hs received)
+  have hresponse (x : X) (hs : ¬ stop x)
+      (received : CoalitionMove C (complement (complement A)) x.val.2) :
+      Holds C (C.tau x.val.2 (combineMoves C (complement A) x.val.2 (response x received) received))
+        (.until true A f g) := by
+    simp only [response, dif_neg hs]
+    exact Classical.choose_spec (hcontinue x hs received)
+  have enumeration (x : X) :
+      ∃ n, Nonempty (CoalitionMove C (complement (complement A)) x.val.2 ≃ Fin n) := by
+    letI : Finite (CoalitionMove C (complement (complement A)) x.val.2) :=
+      finite_coalition_moves C _ x.val.2
+    exact Finite.exists_equiv_fin _
+  choose arity he using enumeration
+  let e (x : X) : CoalitionMove C (complement (complement A)) x.val.2 ≃ Fin (arity x) :=
+    Classical.choice (he x)
+  let next (x : X) (k : Fin (arity x)) : X :=
+    if hs : stop x then x else
+      ⟨(stateIndex root (.until true A f g),
+        C.tau x.val.2 (combineMoves C (complement A) x.val.2
+          (response x ((e x).symm k)) ((e x).symm k))),
+        hul, hresponse x hs ((e x).symm k)⟩
+  let p : PersistentExit.Plan X (CandidateIndex root × S) :=
+    ⟨fun x => x.val, side, arity, next, stop, terminal, hterminalLabel⟩
+  have hvside : ∀ x, validACGRunFrom C (finiteAutomaton root)
+      ((p.side x).label []).1 ((p.side x).label []).2 (p.side x) := by
+    intro x
+    change validACGRunFrom C (finiteAutomaton root)
+      ((side x).label []).1 ((side x).label []).2 (side x)
+    rw [hsideLabel]
+    exact (hside x).1
+  have hvterminal : ∀ x, p.stop x →
+      validACGRunFrom C (finiteAutomaton root) (p.label x).1 (p.label x).2 (p.terminal x) := by
+    intro x hs
+    change validACGRunFrom C (finiteAutomaton root) x.val.1 x.val.2 (terminal x)
+    simp only [terminal, dif_pos hs]
+    exact (Classical.choose_spec (halt x hs)).1
+  have hvroot : ∀ x, ¬ p.stop x → evalPosBool
+      (acgAtomCoverage C
+        (fun z => (p.side x).label [] = z ∨
+          ∃ k : Fin (p.arity x), p.label (p.next x k) = z) (p.label x).2)
+      ((finiteAutomaton root).delta (p.label x).1 (C.labeling (p.label x).2)) := by
+    intro x hs
+    have hd : (finiteAutomaton root).delta x.val.1 (C.labeling x.val.2) =
+        .and (.var (.silent (stateIndex root (negate g))))
+          (.or (.var (.silent (stateIndex root (negate f))))
+            (.var (.diamond (stateIndex root (.until true A f g)) (complement A)))) := by
+      simp [finiteAutomaton, x.property.1, deltaSpec, mapPosBool, mapAtom]
+    change evalPosBool _ ((finiteAutomaton root).delta x.val.1 (C.labeling x.val.2))
+    rw [hd]
+    refine ⟨Or.inl (hsideLabel x), Or.inr ?_⟩
+    intro received
+    refine ⟨response x received, Or.inr ⟨e x received, ?_⟩⟩
+    change (next x (e x received)).val = _
+    simp only [next, dif_neg hs, Equiv.symm_apply_apply]
+  have hB : ∀ x, ¬ p.stop x → (finiteAutomaton root).B (p.label x).1 := by
+    intro x _
+    change buchiSpec (candidateLabel root x.val.1)
+    rw [x.property.1]
+    trivial
+  have haTerminal : ∀ x, p.stop x → acceptingACGRun (finiteAutomaton root) (p.terminal x) := by
+    intro x hs
+    change acceptingACGRun (finiteAutomaton root) (terminal x)
+    simp only [terminal, dif_pos hs]
+    exact (Classical.choose_spec (halt x hs)).2
+  refine ⟨PersistentExit.tree p start,
+    PersistentExit.valid C (finiteAutomaton root) p hvside hvterminal hvroot start, ?_⟩
+  exact PersistentExit.buchi p (fun z => (finiteAutomaton root).B z.1)
+    hB (fun x => (hside x).2) haTerminal start
+
+theorem finite_neg_until_nextFragment_correct {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (hi : candidateLabel root i = .until true A f g)
+    (hf : NextFragment f) (hg : NextFragment g) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔ Holds C s (.until true A f g) := by
+  constructor
+  · exact finite_neg_until_nextFragment_sound C root i s A f g hi hf hg
+  · intro h
+    apply finite_neg_until_complete C root i s A f g hi ?_ ?_ h
+    · intro j t hj ht
+      have hnf := (nextFragment_negate f).mpr hf
+      apply (finite_nextFragment_correct C root j t (by rw [hj]; exact hnf)).mpr
+      simpa only [hj] using ht
+    · intro j t hj ht
+      have hng := (nextFragment_negate g).mpr hg
+      apply (finite_nextFragment_correct C root j t (by rw [hj]; exact hng)).mpr
+      simpa only [hj] using ht
+
+theorem compile_neg_until_nextOnly_correct {P Agt : Type}
+    (A : Agt → Prop) (f g : ATLForm P Agt) (hf : NextOnly f) (hg : NextOnly g) :
+    Correct (.neg (.au A f g)) (compile (.neg (.au A f g))) := by
+  intro S C hscope s
+  letI : Finite Agt := hscope.2.1
+  have h := finite_neg_until_nextFragment_correct C (normalize (.neg (.au A f g)) false)
+    (finiteAutomaton (normalize (.neg (.au A f g)) false)).q0 s A
+    (normalize f false) (normalize g false) (finite_initial_label _)
+    (normalize_nextOnly f false hf) (normalize_nextOnly g false hg)
+  exact h.trans (normalize_correct C (.neg (.au A f g)) false s)
+
+#print axioms finite_neg_until_halt
+#print axioms finite_neg_until_complete
+#print axioms finite_neg_until_nextFragment_correct
+#print axioms compile_neg_until_nextOnly_correct
+
 end ATLCompilation
