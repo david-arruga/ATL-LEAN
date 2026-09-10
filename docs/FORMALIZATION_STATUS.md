@@ -1563,3 +1563,74 @@ Siguiente bloque recomendado: precisar y demostrar la correspondencia
 entre AcceptsCGSByRunFrom y AcceptsCGSByHistoryFrom, antes de trasladar
 el resultado a la presentación del juego de aceptación y a las
 condiciones posicionales que requiera el enunciado final de la tesis.
+
+
+### Correspondencia local ejecución/juego y conservación de Büchi
+
+ACGRunGame.Exit exige llegar a una etiqueta de hijo permitida o a top.
+AtomRound usa las aristas reales acgE y el orden de decisiones del juego:
+- silent: su sucesor forzado debe ser una salida;
+- box: Accept elige un vértice de movimiento y todas las respuestas
+  legales de Reject deben ser salidas;
+- diamond: para cada movimiento de Reject, Accept dispone de una
+  respuesta legal que conduce a una salida.
+
+atom_round_iff_coverage demuestra la equivalencia EXACTA entre esta
+condición de juego y acgAtomCoverage. La rendición de Accept a bot no
+puede satisfacerla; la rendición de Reject a top sí es una salida.
+No se intercambian los cuantificadores ni se introduce una elección
+de movimiento común a átomos diferentes.
+
+StateRound incluye la elección de un único modelo de la transición
+antes de que Reject seleccione un átomo. state_round_iff_coverage
+equivale esta ronda a evalPosBool de la cobertura.
+valid_run_node_round aplica el resultado a CUALQUIER nodo real de una
+ejecución válida: se dispone de un plan local que regresa a etiquetas
+de sus hijos o llega a top. No exige finitud de agentes ni de estados.
+
+top_suffix/bot_suffix prueban la absorción de los sumideros en partidas
+legales. top_play_wins y bot_play_loses derivan sus resultados Büchi,
+sin presuponer que una partida que entra en un sumidero se detiene.
+
+buchi_sampling_iff prueba conservación de Büchi al muestrear instantes
+estrictamente crecientes que contienen todas las visitas aceptantes.
+No requiere una cota uniforme de separación entre muestras.
+state_sampling_buchi_iff lo especializa al juego ACG: si una enumeración
+creciente recoge todos los vértices statePos y no se alcanza top,
+Büchi en el juego equivale a Büchi de los estados de autómata muestreados.
+Las posiciones intermedias no aportan visitas aceptantes; los pasos
+silenciosos sí cuentan cada vez que llegan a statePos.
+
+LÍMITE: estos son componentes demostrados de la correspondencia, no
+todavía la equivalencia global entre AcceptsCGSByRunFrom y
+AcceptsCGSByHistoryFrom. Falta ensamblar una estrategia histórica
+coherente, mantener el nodo concreto del árbol a lo largo de cada
+historia y extraer una rama para toda partida compatible que no vaya a
+top. También falta la dirección inversa, de estrategia a ejecución.
+La hipótesis de enumeración de statePos del lema de muestreo deberá
+construirse para esas partidas; no se da por supuesta en el teorema
+global. Las equivalencias locales por sí solas no prueban victoria
+Büchi global.
+
+compile_correct permanece como resultado general por ejecuciones.
+El tiempo O(|f|), el cotejo final con LaTeX y la relación posicional
+siguen pendientes.
+
+Validación completa:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34489207183
+Commit verificado: bf9921c8530e0cd6d562f83eadbed2dfbbe5190b.
+Resultados introducidos en f7bccd11ae967358e0574acc2087f180a3e92ece.
+Se corrigieron nombres eliminados al sustituir igualdades dependientes
+y se explicitó la desigualdad de crecimiento de los instantes muestreados.
+No se modificaron los enunciados ni las definiciones del juego.
+lake build terminó correctamente (746 trabajos), incluido ATLCompilation.
+
+Consultas #print axioms:
+- buchi_sampling_iff: propext, Quot.sound.
+- atom_round_iff_coverage, state_round_iff_coverage, valid_run_node_round,
+  top_play_wins, bot_play_loses, state_sampling_buchi_iff:
+  propext, Classical.choice, Quot.sound (choice se imprime sin prefijo
+  dentro del namespace con open Classical).
+Las siete consultas no contienen sorryAx ni axiomas propios.
+compile_correct sigue auditado con propext, Classical.choice, Quot.sound.
+Persisten advertencias de estilo.
