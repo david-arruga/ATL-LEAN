@@ -978,3 +978,53 @@ local_globally_positive, local_until_positive, local_globally_negative,
 local_until_negative, local_step_correct y finite_local_step_correct
 devuelven únicamente propext, Classical.choice y Quot.sound.
 No contienen sorryAx ni axiomas propios del proyecto.
+
+
+### Inducción sobre continuaciones no aceptantes
+
+ActualNode restringe el dominio a nodos reales de una ejecución.
+RejectingChild orienta la relación de hijo a padre y exige que el hijo
+no sea Büchi. No afirma que todas las aristas de la ejecución disminuyan.
+
+buchi_rejecting_root_accessible demuestra Acc de la raíz para esa relación.
+Si Acc fallase, inaccessible_has_predecessor permitiría elegir un hijo
+inaccesible, repetir la elección y construir una rama real infinita con
+todos sus nodos posteriores a la raíz no aceptantes. Aplicar Büchi desde
+la posición 1 contradice esa rama. La prueba usa elección clásica, no
+finitud de estados ni ramificación finita. La raíz puede ser aceptante.
+
+accepting_run_rejecting_accessible especializa el resultado al autómata
+compilado. until_child_is_rejecting y neg_globally_child_is_rejecting
+identifican las continuaciones que mantienen U positivo o G negado;
+comparan la etiqueta de fórmula decodificada, no un índice particular.
+
+accepting_run_rejecting_induction ofrece el principio utilizable en
+las pruebas semánticas: para probar una propiedad de la raíz basta un
+paso que la pruebe para un nodo suponiéndola para sus hijos no aceptantes.
+Las llamadas recursivas por las autorreferencias U/negG quedan justificadas
+por Acc, sin imponer un horizonte natural uniforme.
+
+Alcance exacto: accesibilidad desde la raíz mediante esa relación
+restringida. No se declara bien fundada toda la relación de descendencia,
+ni se excluyen los ciclos aceptantes propios de G/negU.
+No se construye aún una estrategia ganadora ni se demuestra soundness
+temporal completo. El siguiente uso necesario es aplicar este principio
+a la validez/cobertura de U para derivar su satisfacción, con la corrección
+de sus operandos aportada por la inducción sobre fórmulas.
+
+Validación completa:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34468428209
+Commit verificado: 76f65d6a082e40f74866ba06e6ccbfd3d73fd530.
+Bloque introducido en 517a061f96ef2a1ee7141103c2af9b06d54aadfe.
+lake build terminó correctamente (746 trabajos). La primera pasada
+requirió generalizar el nodo antes de aplicar la inducción sobre Acc;
+se corrigió la aplicación sin cambiar el enunciado.
+
+Consultas #print axioms:
+- until_child_is_rejecting, neg_globally_child_is_rejecting:
+  propext, Quot.sound.
+- inaccessible_has_predecessor, buchi_rejecting_root_accessible,
+  accepting_run_rejecting_accessible, accepting_run_rejecting_induction:
+  propext, Classical.choice, Quot.sound.
+Las seis consultas no contienen sorryAx ni axiomas propios del proyecto.
+Persisten advertencias de estilo.
