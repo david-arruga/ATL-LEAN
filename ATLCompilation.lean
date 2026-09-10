@@ -826,8 +826,8 @@ theorem nextFragment_targets_decrease {P Agt : Type} (f : Form P Agt)
       exact ⟨⟨hf.1, by omega⟩, ⟨hf.2, by omega⟩⟩
   | next b A f =>
       cases b
-      · exact ⟨hf, by simp [atomTarget, nodeCount]; omega⟩
-      · exact ⟨(nextFragment_negate f).mpr hf, by simp [atomTarget, negate_nodeCount, nodeCount]; omega⟩
+      · exact ⟨hf, by simp [atomTarget, nodeCount]⟩
+      · exact ⟨(nextFragment_negate f).mpr hf, by simp [atomTarget, negate_nodeCount, nodeCount]⟩
   | globally b A f => exact False.elim hf
   | «until» b A f g => exact False.elim hf
 
