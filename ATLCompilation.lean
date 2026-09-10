@@ -232,12 +232,12 @@ theorem candidates_trans {P Agt : Type} (f q r : Form P Agt)
     r ∈ closureCandidates f := by
   induction f generalizing q r with
   | truth b =>
-      simp only [closureCandidates, List.mem_cons, List.mem_nil, or_false] at hq
+      simp [closureCandidates] at hq
       rcases hq with rfl | rfl
       · exact hr
       · exact (candidates_negate_iff _ _).mp hr
   | lit b p =>
-      simp only [closureCandidates, List.mem_cons, List.mem_nil, or_false] at hq
+      simp [closureCandidates] at hq
       rcases hq with rfl | rfl
       · exact hr
       · exact (candidates_negate_iff _ _).mp hr
@@ -275,12 +275,14 @@ theorem candidates_trans {P Agt : Type} (f q r : Form P Agt)
         rcases hr with rfl | rfl | hr
         · simp [closureCandidates]
         · simp [closureCandidates]
-        · exact (candidates_globally_polarity b A f r).mp hr
+        · apply (candidates_globally_polarity b A f r).mp
+          simpa [closureCandidates, negate] using hr
       · simp only [closureCandidates, List.mem_cons, negate, Bool.not_true] at hr
         rcases hr with rfl | rfl | hr
         · simp [closureCandidates]
         · simp [closureCandidates]
-        · exact (candidates_globally_polarity b A f r).mp hr
+        · apply (candidates_globally_polarity b A f r).mp
+          simpa [closureCandidates, negate] using hr
       · have h := ih q r hq hr
         simp [closureCandidates, h]
   | «until» b A f g ihf ihg =>
@@ -292,12 +294,14 @@ theorem candidates_trans {P Agt : Type} (f q r : Form P Agt)
         rcases hr with rfl | rfl | hr
         · simp [closureCandidates]
         · simp [closureCandidates]
-        · exact (candidates_until_polarity b A f g r).mp hr
+        · apply (candidates_until_polarity b A f g r).mp
+          simpa [closureCandidates, negate] using hr
       · simp only [closureCandidates, List.mem_cons, negate, Bool.not_true] at hr
         rcases hr with rfl | rfl | hr
         · simp [closureCandidates]
         · simp [closureCandidates]
-        · exact (candidates_until_polarity b A f g r).mp hr
+        · apply (candidates_until_polarity b A f g r).mp
+          simpa [closureCandidates, negate] using hr
       · have h := ihf q r hq hr
         simp [closureCandidates, h]
       · have h := ihg q r hq hr
