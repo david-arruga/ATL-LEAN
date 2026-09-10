@@ -267,3 +267,80 @@ end GamesRegression
 #print axioms positional_win_is_history_win_acc
 #print axioms positional_win_is_history_win_rej
 #print axioms GamesRegression.old_determinacy_statement_false
+
+
+/-- A strategy with explicit memory, reconstructed from the observed game history. -/
+namespace GameMemory
+
+def scan {V X : Type} (step : X → V → V → X) (initial : X)
+    (history : List V) : X × Option V :=
+  history.foldl (fun acc v =>
+    match acc.2 with
+    | none => (acc.1, some v)
+    | some u => (step acc.1 u v, some v)) (initial, none)
+
+def trace {V X : Type} (step : X → V → V → X) (initial : X)
+    (rho : GamePlay V) : Nat → X
+  | 0 => initial
+  | n + 1 => step (trace step initial rho n) (rho n) (rho (n + 1))
+
+theorem scan_play_prefix {V X : Type} (step : X → V → V → X)
+    (initial : X) (rho : GamePlay V) (n : Nat) :
+    scan step initial ((List.range (n + 1)).map rho) =
+      (trace step initial rho n, some (rho n)) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.range_succ, List.map_append]
+    simp only [scan, List.foldl_append] at ih ⊢
+    rw [ih]
+    rfl
+
+def strategy {V X : Type} (step : X → V → V → X) (initial : X)
+    (choose : X → V → V) : HistoryStrategy V :=
+  fun h v => choose (scan step initial (h ++ [v])).1 v
+
+theorem strategy_on_play {V X : Type} (step : X → V → V → X)
+    (initial : X) (choose : X → V → V) (rho : GamePlay V) (n : Nat) :
+    strategy step initial choose ((List.range n).map rho) (rho n) =
+      choose (trace step initial rho n) (rho n) := by
+  have hprefix : (List.range n).map rho ++ [rho n] =
+      (List.range (n + 1)).map rho := by
+    rw [List.range_succ, List.map_append]
+    rfl
+  simp only [strategy, hprefix, scan_play_prefix]
+
+theorem strategy_valid {V X : Type} (A : Arena V)
+    (step : X → V → V → X) (initial : X) (choose : X → V → V)
+    (hlegal : ∀ x v, A.V_acc v → A.E v (choose x v)) :
+    validHistoryStrategy A A.V_acc (strategy step initial choose) :=
+  fun _ v hv => hlegal _ v hv
+
+/-- An explicit memory invariant holds along EVERY compatible play. -/
+theorem invariant {V X : Type} (A : Arena V)
+    (step : X → V → V → X) (initial : X) (choose : X → V → V)
+    (I : X → V → Prop) (start : V) (hstart : I initial start)
+    (hacc : ∀ x v, I x v → A.V_acc v →
+      I (step x v (choose x v)) (choose x v))
+    (hrej : ∀ x v w, I x v → A.V_rej v → A.E v w → I (step x v w) w)
+    (rho : GamePlay V) (hzero : rho 0 = start)
+    (hcons : historyPlayConsistent A A.V_acc (strategy step initial choose) rho) :
+    ∀ n, I (trace step initial rho n) (rho n) := by
+  intro n
+  induction n with
+  | zero => simpa only [trace, hzero] using hstart
+  | succ n ih =>
+    change I (step (trace step initial rho n) (rho n) (rho (n + 1))) (rho (n + 1))
+    rcases arena_owner_cases A (rho n) with ha | hr
+    · have he := hcons.2 n ha
+      rw [strategy_on_play] at he
+      rw [he]
+      exact hacc _ _ ih ha
+    · exact hrej _ _ _ ih hr (hcons.1 n)
+
+#print axioms scan_play_prefix
+#print axioms strategy_on_play
+#print axioms strategy_valid
+#print axioms invariant
+
+end GameMemory
