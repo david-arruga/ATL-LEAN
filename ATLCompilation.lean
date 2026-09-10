@@ -446,4 +446,190 @@ theorem compile_linear_states {P Agt : Type} :
 #print axioms finite_delta_labels
 #print axioms compile_linear_states
 
+-- First correctness layer: complete base cases and local Boolean/next semantics.
+
+/-- Eliminating the selected positive model is justified by monotonicity. -/
+theorem covered_model_iff {Q Agt : Type}
+    (d : PosBool (StrategicAtom Q Agt)) (coverage : StrategicAtom Q Agt → Prop) :
+    (∃ H : StrategicAtom Q Agt → Prop,
+      evalPosBool H d ∧ ∀ a, H a → coverage a) ↔ evalPosBool coverage d := by
+  constructor
+  · rintro ⟨H, hH, hcover⟩
+    exact evalPosBool_mono hcover d hH
+  · intro h
+    exact ⟨coverage, h, fun _ ha => ha⟩
+
+/-- A local condition on semantic successor obligations, not run acceptance. -/
+def LocalStep {P Agt S : Type} (C : CGS P Agt S) (s : S) (f : Form P Agt) : Prop :=
+  evalPosBool (acgAtomCoverage C (fun x => Holds C x.2 x.1) s)
+    (deltaSpec f (C.labeling s))
+
+theorem local_truth {P Agt S : Type} (C : CGS P Agt S) (s : S) (b : Bool) :
+    LocalStep C s (.truth b) ↔ Holds C s (.truth b) := by
+  cases b <;> simp [LocalStep, deltaSpec, evalPosBool, Holds]
+
+theorem local_lit {P Agt S : Type} (C : CGS P Agt S) (s : S) (b : Bool) (p : P) :
+    LocalStep C s (.lit b p) ↔ Holds C s (.lit b p) := by
+  classical
+  simp only [LocalStep, deltaSpec, Holds]
+  split <;> simp_all [evalPosBool]
+
+theorem local_conj {P Agt S : Type} (C : CGS P Agt S) (s : S) (f g : Form P Agt) :
+    LocalStep C s (.conj f g) ↔ Holds C s (.conj f g) := Iff.rfl
+
+theorem local_disj {P Agt S : Type} (C : CGS P Agt S) (s : S) (f g : Form P Agt) :
+    LocalStep C s (.disj f g) ↔ Holds C s (.disj f g) := Iff.rfl
+
+theorem complement_twice {Agt : Type} (A : Agt → Prop) :
+    complement (complement A) = A := by
+  classical
+  funext a
+  exact propext not_not
+
+theorem local_next_positive {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (A : Agt → Prop) (f : Form P Agt) :
+    LocalStep C s (.next false A f) ↔ Holds C s (.next false A f) := by
+  exact acg_box_coverage_iff C (fun x => Holds C x.2 x.1) s f A
+
+theorem local_next_negative {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (A : Agt → Prop) (f : Form P Agt) :
+    LocalStep C s (.next true A f) ↔ Holds C s (.next true A f) := by
+  classical
+  change acgAtomCoverage C (fun x => Holds C x.2 x.1) s
+      (.diamond (negate f) (complement A)) ↔
+    ¬ (∃ mu : CoalitionMove C A s, ∀ t, moveOutcome C A s mu t → Holds C t f)
+  rw [acg_diamond_coverage_iff_counterMove, complement_twice]
+  simp only [negate_correct]
+  exact (by simpa only [not_not] using
+    (not_congr (goranko_van_drimmelen C A s (fun t => Holds C t f)))).symm
+
+theorem local_next {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (b : Bool) (A : Agt → Prop) (f : Form P Agt) :
+    LocalStep C s (.next b A f) ↔ Holds C s (.next b A f) := by
+  cases b
+  · exact local_next_positive C s A f
+  · exact local_next_negative C s A f
+
+/-- Relabelling commutes with coverage and preserves the order of strategic moves. -/
+theorem coverage_map {P Agt S Q R : Type} (C : CGS P Agt S)
+    (L : R × S → Prop) (s : S) (m : Q → R) (a : StrategicAtom Q Agt) :
+    acgAtomCoverage C L s (mapAtom m a) ↔
+      acgAtomCoverage C (fun x => L (m x.1, x.2)) s a := by
+  cases a <;> rfl
+
+theorem eval_coverage_map {P Agt S Q R : Type} (C : CGS P Agt S)
+    (L : R × S → Prop) (s : S) (m : Q → R)
+    (d : PosBool (StrategicAtom Q Agt)) :
+    evalPosBool (acgAtomCoverage C L s) (mapPosBool (mapAtom m) d) ↔
+      evalPosBool (acgAtomCoverage C (fun x => L (m x.1, x.2)) s) d := by
+  induction d with
+  | top => rfl
+  | bot => rfl
+  | var a => exact coverage_map C L s m a
+  | and f g ihf ihg => exact and_congr ihf ihg
+  | or f g ihf ihg => exact or_congr ihf ihg
+
+/-- The local semantic statement also holds on the actual finite-index transition. -/
+theorem finite_local_step {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S) :
+    (∃ H : StrategicAtom (CandidateIndex root) Agt → Prop,
+      evalPosBool H ((finiteAutomaton root).delta i (C.labeling s)) ∧
+      ∀ a, H a → acgAtomCoverage C
+        (fun x => Holds C x.2 (candidateLabel root x.1)) s a) ↔
+    LocalStep C s (candidateLabel root i) := by
+  rw [covered_model_iff]
+  have h := eval_coverage_map C (fun x => Holds C x.2 x.1) s
+    (candidateLabel root) ((finiteAutomaton root).delta i (C.labeling s))
+  rw [finite_delta_labels] at h
+  exact h.symm
+
+def Base {P Agt : Type} : Form P Agt → Prop
+  | .truth _ | .lit _ _ => True
+  | _ => False
+
+theorem finite_truth_acceptance {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S) (b : Bool)
+    (hi : candidateLabel root i = .truth b) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔ b = true := by
+  cases b with
+  | false =>
+      have hd : (finiteAutomaton root).delta i (C.labeling s) = .bot := by
+        simp [finiteAutomaton, hi, deltaSpec, mapPosBool]
+      constructor
+      · intro h
+        exact False.elim (acg_rejects_bot_by_run C (finiteAutomaton root) i s hd h)
+      · intro h
+        cases h
+  | true =>
+      have hd : (finiteAutomaton root).delta i (C.labeling s) = .top := by
+        simp [finiteAutomaton, hi, deltaSpec, mapPosBool]
+      exact ⟨fun _ => rfl, fun _ => acg_accepts_top_by_run C (finiteAutomaton root) i s hd⟩
+
+theorem finite_lit_acceptance {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S) (b : Bool) (p : P)
+    (hi : candidateLabel root i = .lit b p) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔ signedTruth b (C.labeling s p) := by
+  classical
+  by_cases hp : signedTruth b (C.labeling s p)
+  · have hd : (finiteAutomaton root).delta i (C.labeling s) = .top := by
+      simp [finiteAutomaton, hi, deltaSpec, hp, mapPosBool]
+    exact ⟨fun _ => hp, fun _ => acg_accepts_top_by_run C (finiteAutomaton root) i s hd⟩
+  · have hd : (finiteAutomaton root).delta i (C.labeling s) = .bot := by
+      simp [finiteAutomaton, hi, deltaSpec, hp, mapPosBool]
+    exact ⟨fun h => False.elim (acg_rejects_bot_by_run C (finiteAutomaton root) i s hd h),
+      fun h => False.elim (hp h)⟩
+
+/-- Full run acceptance for base states at ANY occurrence in the compiled automaton. -/
+theorem finite_base_acceptance {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (hb : Base (candidateLabel root i)) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔
+      Holds C s (candidateLabel root i) := by
+  cases hi : candidateLabel root i with
+  | truth b => simpa only [hi, Holds] using finite_truth_acceptance C root i s b hi
+  | lit b p => simpa only [hi, Holds] using finite_lit_acceptance C root i s b p hi
+  | conj f g => simp [Base, hi] at hb
+  | disj f g => simp [Base, hi] at hb
+  | next b A f => simp [Base, hi] at hb
+  | globally b A f => simp [Base, hi] at hb
+  | «until» b A f g => simp [Base, hi] at hb
+
+theorem compile_correct_of_base {P Agt : Type} (f : ATLForm P Agt)
+    (hb : Base (normalize f false)) : Correct f (compile f) := by
+  intro S C _ s
+  change AcceptsCGSByRunFrom C (finiteAutomaton (normalize f false))
+      (finiteAutomaton (normalize f false)).q0 s ↔ models C s f
+  have h := finite_base_acceptance C (normalize f false)
+    (finiteAutomaton (normalize f false)).q0 s (by simpa only [finite_initial_label] using hb)
+  rw [finite_initial_label] at h
+  exact h.trans (by simpa only [signedTruth, Bool.false_eq_true, ↓reduceIte] using
+    normalize_correct C f false s)
+
+theorem compile_top_correct {P Agt : Type} :
+    Correct (.top : ATLForm P Agt) (compile .top) :=
+  compile_correct_of_base .top True.intro
+
+theorem compile_bot_correct {P Agt : Type} :
+    Correct (.bot : ATLForm P Agt) (compile .bot) :=
+  compile_correct_of_base .bot True.intro
+
+theorem compile_prop_correct {P Agt : Type} (p : P) :
+    Correct (.prop p : ATLForm P Agt) (compile (.prop p)) :=
+  compile_correct_of_base (.prop p) True.intro
+
+theorem compile_neg_prop_correct {P Agt : Type} (p : P) :
+    Correct (.neg (.prop p) : ATLForm P Agt) (compile (.neg (.prop p))) :=
+  compile_correct_of_base (.neg (.prop p)) True.intro
+
+#print axioms covered_model_iff
+#print axioms local_next_positive
+#print axioms local_next_negative
+#print axioms finite_local_step
+#print axioms finite_base_acceptance
+#print axioms compile_correct_of_base
+#print axioms compile_top_correct
+#print axioms compile_bot_correct
+#print axioms compile_prop_correct
+#print axioms compile_neg_prop_correct
+
 end ATLCompilation
