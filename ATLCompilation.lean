@@ -1996,4 +1996,195 @@ theorem compile_globally_nextOnly_sound {P Agt S : Type} (C : CGS P Agt S)
 #print axioms finite_globally_nextFragment_sound
 #print axioms compile_globally_nextOnly_sound
 
+
+-- Persistent unfolding: an accepting spine with accepting side runs.
+namespace PersistentRun
+
+structure Plan (X L : Type) where
+  label : X → L
+  side : X → RunTree L
+  arity : X → Nat
+  next : (x : X) → Fin (arity x) → X
+
+def nodes {X L : Type} (p : Plan X L) : X → List Nat → Prop
+  | _, [] => True
+  | x, 0 :: xs => (p.side x).nodes xs
+  | x, (k + 1) :: xs =>
+      if hk : k < p.arity x then nodes p (p.next x ⟨k, hk⟩) xs else False
+
+def label {X L : Type} (p : Plan X L) : X → List Nat → L
+  | x, [] => p.label x
+  | x, 0 :: xs => (p.side x).label xs
+  | x, (k + 1) :: xs =>
+      if hk : k < p.arity x then label p (p.next x ⟨k, hk⟩) xs else p.label x
+
+theorem nodes_singleton {X L : Type} (p : Plan X L) (x : X) (k : Nat) :
+    nodes p x [k] ↔ k ≤ p.arity x := by
+  cases k with
+  | zero => simp [nodes, (p.side x).root]
+  | succ k => simp [nodes]; omega
+
+theorem nodes_parent {X L : Type} (p : Plan X L) (x : X)
+    (xs : List Nat) (j : Nat) (h : nodes p x (xs ++ [j])) : nodes p x xs := by
+  induction xs generalizing x with
+  | nil => trivial
+  | cons k xs ih =>
+    cases k with
+    | zero => exact (p.side x).parent_closed xs j h
+    | succ k =>
+      by_cases hk : k < p.arity x
+      · simp only [List.cons_append, nodes, dif_pos hk] at h ⊢
+        exact ih _ h
+      · simp only [List.cons_append, nodes, dif_neg hk] at h
+
+theorem nodes_sibling {X L : Type} (p : Plan X L) (x : X)
+    (xs : List Nat) (i j : Nat) (hji : j < i)
+    (h : nodes p x (xs ++ [i])) : nodes p x (xs ++ [j]) := by
+  induction xs generalizing x with
+  | nil =>
+    apply (nodes_singleton p x j).mpr
+    have hi := (nodes_singleton p x i).mp h
+    omega
+  | cons k xs ih =>
+    cases k with
+    | zero => exact (p.side x).sibling_closed xs i j hji h
+    | succ k =>
+      by_cases hk : k < p.arity x
+      · simp only [List.cons_append, nodes, dif_pos hk] at h ⊢
+        exact ih _ h
+      · simp only [List.cons_append, nodes, dif_neg hk] at h
+
+def tree {X L : Type} (p : Plan X L) (x : X) : RunTree L where
+  nodes := nodes p x
+  root := True.intro
+  parent_closed := nodes_parent p x
+  sibling_closed := nodes_sibling p x
+  label := label p x
+
+theorem root_children {X L : Type} (p : Plan X L) (x : X) :
+    runChildLabels (tree p x) [] =
+      fun z => (p.side x).label [] = z ∨
+        ∃ k : Fin (p.arity x), p.label (p.next x k) = z := by
+  funext z
+  apply propext
+  constructor
+  · rintro ⟨k, hk, hl⟩
+    cases k with
+    | zero => exact Or.inl hl
+    | succ k =>
+      have hlt : k < p.arity x := by
+        have hle := (nodes_singleton p x (k + 1)).mp hk
+        omega
+      refine Or.inr ⟨⟨k, hlt⟩, ?_⟩
+      simpa only [List.nil_append, tree, label, dif_pos hlt] using hl
+  · rintro (hl | ⟨k, hl⟩)
+    · exact ⟨0, (p.side x).root, hl⟩
+    · refine ⟨k.val + 1, ?_, ?_⟩
+      · exact (nodes_singleton p x _).mpr (by have := k.isLt; omega)
+      · simpa only [List.nil_append, tree, label, dif_pos k.isLt] using hl
+
+theorem zero_child_labels {X L : Type} (p : Plan X L) (x : X) (xs : List Nat) :
+    runChildLabels (tree p x) (0 :: xs) = runChildLabels (p.side x) xs := rfl
+
+theorem succ_child_labels {X L : Type} (p : Plan X L) (x : X)
+    (k : Fin (p.arity x)) (xs : List Nat) :
+    runChildLabels (tree p x) ((k.val + 1) :: xs) =
+      runChildLabels (tree p (p.next x k)) xs := by
+  funext z
+  simp only [runChildLabels, List.cons_append, tree, nodes, label, dif_pos k.isLt]
+
+/-- A finite-horizon induction proves Buchi for every infinite branch.
+At each spine node we either enter an accepting side run or keep a good spine label. -/
+theorem buchi {X L : Type} (p : Plan X L) (F : L → Prop)
+    (hlabel : ∀ x, F (p.label x))
+    (hside : ∀ x, ACGRunOps.Buchi F (p.side x)) (x : X) :
+    ACGRunOps.Buchi F (tree p x) := by
+  have aux : ∀ n x branch, RunBranch (tree p x) branch →
+      ∃ m, n ≤ m ∧ F ((tree p x).label (branch m)) := by
+    intro n
+    induction n with
+    | zero =>
+      intro x branch hb
+      exact ⟨0, Nat.zero_le _, by rw [hb.1]; exact hlabel x⟩
+    | succ n ih =>
+      intro x branch hb
+      obtain ⟨k, hk, ht, heq⟩ := ACGRunOps.branch_tail (tree p x) branch hb
+      cases k with
+      | zero =>
+        have hs : RunBranch (p.side x) (fun j => (branch (j + 1)).tail) :=
+          ⟨ht.1, ht.2.1, ht.2.2⟩
+        obtain ⟨m, hm, hF⟩ := hside x _ hs n
+        refine ⟨m + 1, by omega, ?_⟩
+        rw [heq m]
+        exact hF
+      | succ k =>
+        have hlt : k < p.arity x := by
+          have hle := (nodes_singleton p x (k + 1)).mp hk
+          omega
+        let idx : Fin (p.arity x) := ⟨k, hlt⟩
+        have hs : RunBranch (tree p (p.next x idx))
+            (fun j => (branch (j + 1)).tail) := by
+          refine ⟨ht.1, ?_, ht.2.2⟩
+          intro j
+          have hj := ht.2.1 j
+          change nodes p x ((k + 1) :: (branch (j + 1)).tail) at hj
+          simpa only [nodes, dif_pos hlt] using hj
+        obtain ⟨m, hm, hF⟩ := ih (p.next x idx) _ hs
+        refine ⟨m + 1, by omega, ?_⟩
+        rw [heq m]
+        simpa only [tree, label, dif_pos hlt] using hF
+  intro branch hb n
+  exact aux n x branch hb
+
+/-- The infinite unfolding is valid when every side run and every spine root is valid. -/
+theorem valid {P Agt S Q X : Type} (C : CGS P Agt S)
+    (aut : ACG (P → Prop) Agt Q) (p : Plan X (Q × S))
+    (hside : ∀ x, validACGRunFrom C aut ((p.side x).label []).1
+      ((p.side x).label []).2 (p.side x))
+    (hroot : ∀ x, evalPosBool
+      (acgAtomCoverage C
+        (fun z => (p.side x).label [] = z ∨
+          ∃ k : Fin (p.arity x), p.label (p.next x k) = z)
+        (p.label x).2)
+      (aut.delta (p.label x).1 (C.labeling (p.label x).2))) (x : X) :
+    validACGRunFrom C aut (p.label x).1 (p.label x).2 (tree p x) := by
+  refine ⟨rfl, ?_⟩
+  intro xs hx
+  induction xs generalizing x with
+  | nil =>
+    refine ⟨acgAtomCoverage C (runChildLabels (tree p x) []) (p.label x).2, ?_, ?_⟩
+    · change evalPosBool
+        (acgAtomCoverage C (runChildLabels (tree p x) []) (p.label x).2)
+        (aut.delta (p.label x).1 (C.labeling (p.label x).2))
+      rw [root_children]
+      exact hroot x
+    · exact fun _ h => h
+  | cons k xs ih =>
+    cases k with
+    | zero =>
+      obtain ⟨H, hH, hc⟩ := (hside x).2 xs hx
+      exact ⟨H, hH, hc⟩
+    | succ k =>
+      have hlt : k < p.arity x := by
+        by_contra hn
+        simp only [tree, nodes, dif_neg hn] at hx
+      let idx : Fin (p.arity x) := ⟨k, hlt⟩
+      have hxs : (tree p (p.next x idx)).nodes xs := by
+        simpa only [tree, nodes, dif_pos hlt] using hx
+      obtain ⟨H, hH, hc⟩ := ih (p.next x idx) hxs
+      refine ⟨H, ?_, ?_⟩
+      · simpa only [tree, label, dif_pos hlt] using hH
+      · intro a ha
+        change acgAtomCoverage C (runChildLabels (tree p x) ((idx.val + 1) :: xs))
+          ((tree p x).label ((idx.val + 1) :: xs)).2 a
+        rw [succ_child_labels]
+        simpa only [tree, label, dif_pos hlt] using hc a ha
+
+#print axioms nodes_parent
+#print axioms nodes_sibling
+#print axioms buchi
+#print axioms valid
+
+end PersistentRun
+
 end ATLCompilation
