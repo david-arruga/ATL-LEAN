@@ -1095,4 +1095,155 @@ theorem accepting_branch_neg_globally_progress {P Agt S : Type}
 #print axioms accepting_branch_until_progress
 #print axioms accepting_branch_neg_globally_progress
 
+
+-- Composition of a first move with history-dependent successor strategies.
+
+/-- After the first move, remember the observed successor and commit to its strategy.
+Other singleton histories receive a default legal move. -/
+noncomputable def spliceStrategy {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (s : S) (mu : CoalitionMove C A s)
+    (K : S → Strategy C A) : Strategy C A := by
+  classical
+  intro h hne
+  cases h with
+  | nil => exact False.elim (hne rfl)
+  | cons a rest =>
+    cases rest with
+    | nil =>
+      by_cases ha : a = s
+      · subst a
+        exact mu
+      · exact defaultCoalitionMove C A a
+    | cons t hs => exact K t (t :: hs) (by simp)
+
+theorem spliceStrategy_initial {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (s : S) (mu : CoalitionMove C A s)
+    (K : S → Strategy C A) :
+    spliceStrategy C A s mu K [s] (by simp) = mu := by
+  simp [spliceStrategy]
+
+theorem spliceStrategy_after_allows {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (s : S) (mu : CoalitionMove C A s)
+    (K : S → Strategy C A) (t : S) (hs : List S) (u : S) :
+    strategyAllows C A (strategyAfter C A (spliceStrategy C A s mu K) s)
+      (t :: hs) (by simp) u ↔
+    strategyAllows C A (K t) (t :: hs) (by simp) u := by
+  rfl
+
+theorem pathHistory_cons {S : Type} (path : Path S) (n : Nat) :
+    ∃ hs, pathHistory path n = path 0 :: hs := by
+  induction n with
+  | zero => exact ⟨[], pathHistory_zero path⟩
+  | succ n ih =>
+    obtain ⟨hs, hh⟩ := ih
+    exact ⟨hs ++ [path (n + 1)], by rw [pathHistory_succ, hh]; rfl⟩
+
+/-- Every outcome follows the committed successor strategy for its whole suffix. -/
+theorem out_paths_splice_tail {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (s : S) (mu : CoalitionMove C A s)
+    (K : S → Strategy C A) (path : Path S)
+    (hout : out_paths C A s (spliceStrategy C A s mu K) path) :
+    moveOutcome C A s mu (path 1) ∧
+      out_paths C A (path 1) (K (path 1)) (tailPath path) := by
+  have hfirst := out_paths_first C A (spliceStrategy C A s mu K) s path hout
+  rw [spliceStrategy_initial] at hfirst
+  have htail := out_paths_tail C A (spliceStrategy C A s mu K) s path hout
+  refine ⟨hfirst, rfl, ?_⟩
+  intro n
+  obtain ⟨hs, hh⟩ := pathHistory_cons (tailPath path) n
+  have h := (strategyAllows_congr C A
+    (strategyAfter C A (spliceStrategy C A s mu K) s)
+    (history_not_empty _ _) (by simp) hh ((tailPath path) (n + 1))).mp (htail.2 n)
+  have h' := (spliceStrategy_after_allows C A s mu K (path 1) hs
+    ((tailPath path) (n + 1))).mp h
+  exact (strategyAllows_congr C A (K (path 1))
+    (history_not_empty _ _) (by simp) hh ((tailPath path) (n + 1))).mpr h'
+
+theorem globally_positive_of_step {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (A : Agt → Prop) (f : Form P Agt)
+    (h : Holds C s f ∧ Holds C s (.next false A (.globally false A f))) :
+    Holds C s (.globally false A f) := by
+  classical
+  obtain ⟨hf, mu, hmu⟩ := h
+  have witnesses : ∀ t, ∃ F : Strategy C A,
+      moveOutcome C A s mu t →
+      ∀ path, out_paths C A t F path → ∀ n, Holds C (path n) f := by
+    intro t
+    by_cases ht : moveOutcome C A s mu t
+    · obtain ⟨F, hF⟩ := hmu t ht
+      exact ⟨F, fun _ => hF⟩
+    · exact ⟨defaultStrategy C A, fun h => False.elim (ht h)⟩
+  choose K hK using witnesses
+  refine ⟨spliceStrategy C A s mu K, ?_⟩
+  intro path hout n
+  obtain ⟨ht, htail⟩ := out_paths_splice_tail C A s mu K path hout
+  cases n with
+  | zero => simpa only [hout.1] using hf
+  | succ n => exact hK (path 1) ht (tailPath path) htail n
+
+theorem until_positive_of_step {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (A : Agt → Prop) (f g : Form P Agt)
+    (h : Holds C s g ∨
+      (Holds C s f ∧ Holds C s (.next false A (.until false A f g)))) :
+    Holds C s (.until false A f g) := by
+  classical
+  rcases h with hg | ⟨hf, mu, hmu⟩
+  · refine ⟨defaultStrategy C A, ?_⟩
+    intro path hout
+    exact ⟨0, by simpa only [hout.1] using hg,
+      fun j hj => False.elim (Nat.not_lt_zero j hj)⟩
+  · have witnesses : ∀ t, ∃ F : Strategy C A,
+        moveOutcome C A s mu t → ∀ path, out_paths C A t F path →
+        PathUntil (fun u => Holds C u f) (fun u => Holds C u g) path := by
+      intro t
+      by_cases ht : moveOutcome C A s mu t
+      · obtain ⟨F, hF⟩ := hmu t ht
+        exact ⟨F, fun _ => hF⟩
+      · exact ⟨defaultStrategy C A, fun h => False.elim (ht h)⟩
+    choose K hK using witnesses
+    refine ⟨spliceStrategy C A s mu K, ?_⟩
+    intro path hout
+    obtain ⟨ht, htail⟩ := out_paths_splice_tail C A s mu K path hout
+    obtain ⟨n, hn, hbefore⟩ := hK (path 1) ht (tailPath path) htail
+    refine ⟨n + 1, hn, ?_⟩
+    intro j hj
+    cases j with
+    | zero => simpa only [hout.1] using hf
+    | succ j => exact hbefore j (Nat.lt_of_succ_lt_succ hj)
+
+/-- Semantic unfolding equivalences, not a solution of the automaton's cycles. -/
+theorem globally_positive_unfold {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (A : Agt → Prop) (f : Form P Agt) :
+    Holds C s (.globally false A f) ↔
+      Holds C s f ∧ Holds C s (.next false A (.globally false A f)) :=
+  ⟨globally_positive_step C s A f, globally_positive_of_step C s A f⟩
+
+theorem until_positive_unfold {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (A : Agt → Prop) (f g : Form P Agt) :
+    Holds C s (.until false A f g) ↔
+      Holds C s g ∨ (Holds C s f ∧ Holds C s (.next false A (.until false A f g))) :=
+  ⟨until_positive_step C s A f g, until_positive_of_step C s A f g⟩
+
+theorem local_globally_positive {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (A : Agt → Prop) (f : Form P Agt) :
+    LocalStep C s (.globally false A f) ↔ Holds C s (.globally false A f) := by
+  change (Holds C s f ∧ LocalStep C s (.next false A (.globally false A f))) ↔ _
+  rw [local_next_positive]
+  exact (globally_positive_unfold C s A f).symm
+
+theorem local_until_positive {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (A : Agt → Prop) (f g : Form P Agt) :
+    LocalStep C s (.until false A f g) ↔ Holds C s (.until false A f g) := by
+  change (Holds C s g ∨
+    (Holds C s f ∧ LocalStep C s (.next false A (.until false A f g)))) ↔ _
+  rw [local_next_positive]
+  exact (until_positive_unfold C s A f g).symm
+
+#print axioms spliceStrategy_initial
+#print axioms out_paths_splice_tail
+#print axioms globally_positive_unfold
+#print axioms until_positive_unfold
+#print axioms local_globally_positive
+#print axioms local_until_positive
+
 end ATLCompilation
