@@ -1028,3 +1028,56 @@ Consultas #print axioms:
   propext, Classical.choice, Quot.sound.
 Las seis consultas no contienen sorryAx ni axiomas propios del proyecto.
 Persisten advertencias de estilo.
+
+
+### Soundness global de U positivo
+
+run_nodes_prefix demuestra cierre por prefijos del dominio real de un árbol.
+run_node_accepts extrae aceptación desde cualquier nodo real de una ejecución
+válida y aceptante mediante iteración de la operación child. run_child_accepts_at
+ofrece el resultado para las etiquetas de hijos de cualquier nodo.
+
+finite_until_sound prueba:
+si una ejecución del autómata finito acepta desde un índice etiquetado
+U positivo, entonces ese estado del CGS satisface U, siempre que se disponga
+de soundness para los dos operandos f y g en los índices correspondientes.
+No se exige completeness de los operandos. Las hipótesis no incluyen
+soundness de U: su autorreferencia se resuelve por la inducción sobre hijos
+no aceptantes, derivada de Büchi.
+
+La validez aporta la disyunción de transición:
+- hijo silencioso para g: extraer subejecución aceptante y aplicar IH de g;
+- hijo silencioso para f y cobertura box para U: aplicar IH de f, convertir
+  box en movimiento y resultados, y aplicar la inducción de accesibilidad
+  a cada hijo que mantiene U. until_positive_of_step compone las estrategias
+  obtenidas para los sucesores y produce satisfacción de U.
+La pertenencia de los tres destinos a closureCandidates justifica la
+decodificación de stateIndex, sin usar la rama de reserva del índice.
+
+finite_until_nextFragment_sound descarga las hipótesis de operandos con
+el resultado previo del fragmento booleano/next. compile_until_nextOnly_sound
+lleva esa implicación a la sintaxis ATL original: para f y g NextOnly,
+la aceptación de compile (au A f g) implica models de esa fórmula para
+todo CGS del alcance de la tesis y todo estado inicial.
+Es una prueba global de soundness de esa familia de entradas, no solo
+una condición local. No es todavía una equivalencia.
+
+Pendiente: completeness de U, soundness/completeness de G y de sus
+polaridades negadas, integración de las inducciones para fórmulas
+arbitrarias. Correct general, correspondencia con el juego y tiempo de
+construcción siguen pendientes.
+
+Validación completa:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34473491964
+Commit verificado: 26128f8779ae75942bfd97861183c1bdc0aa870e.
+Bloque introducido en 7634c3cb9cb303438a87feb740b0bf822b5d70c8.
+lake build terminó correctamente (746 trabajos). Antes del resultado
+se simplificó la igualdad del par en la raíz a igualdad definicional rfl.
+No fue necesario modificar los enunciados ni añadir hipótesis.
+
+Consultas #print axioms:
+- run_nodes_prefix: propext.
+- run_node_accepts, finite_until_sound, finite_until_nextFragment_sound,
+  compile_until_nextOnly_sound: propext, Classical.choice, Quot.sound.
+Las cinco consultas no contienen sorryAx ni axiomas propios del proyecto.
+Persisten advertencias de estilo.
