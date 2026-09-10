@@ -500,8 +500,8 @@ theorem local_next_negative {P Agt S : Type} (C : CGS P Agt S)
     ¬ (∃ mu : CoalitionMove C A s, ∀ t, moveOutcome C A s mu t → Holds C t f)
   rw [acg_diamond_coverage_iff_counterMove, complement_twice]
   simp only [negate_correct]
-  exact (by simpa only [not_not] using
-    (not_congr (goranko_van_drimmelen C A s (fun t => Holds C t f)))).symm
+  have h := not_congr (goranko_van_drimmelen C A s (fun t => Holds C t f))
+  simpa only [not_not] using h.symm
 
 theorem local_next {P Agt S : Type} (C : CGS P Agt S)
     (s : S) (b : Bool) (A : Agt → Prop) (f : Form P Agt) :
