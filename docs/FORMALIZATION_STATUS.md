@@ -488,6 +488,54 @@ Pendientes:
 - Permanecen ejecución/juego, clausura histórica exacta, vocabulario,
   índices duplicados y complejidad temporal en sus alcances registrados.
 
+## CGS/ACG/ATLCompilation: finitud local y aceptación global de next
+
+CGS.lean incorpora finite_local_moves, mediante una inyección de cada
+movimiento legal en Fin(num_moves a s + 1), y finite_coalition_moves bajo
+Finite Agt. Esta última prueba combina cada movimiento parcial con uno
+complementario por defecto y usa la recuperación por restricción.
+No se exige finitud de S ni cota uniforme de movimientos entre estados.
+Se añade la importación específica Mathlib.Data.Finite.Prod.
+
+ACGRunOps.accepts_box_iff y accepts_diamond_iff son equivalencias completas
+de aceptación por ejecuciones para una transición que consta de un solo
+átomo estratégico. La necesidad se obtiene por extracción de subejecuciones.
+Para la suficiencia se enumeran los movimientos complementarios mediante
+una equivalencia con Fin n y se usa accepts_finite_family.
+En box se conserva un único movimiento propio; en diamond se elige una
+respuesta propia para cada movimiento recibido. No se intercambian los
+cuantificadores ni se identifican contramovimientos con estrategias
+ordinarias independientes.
+
+En ATLCompilation se demuestran finite_conj_acceptance y
+finite_disj_acceptance para el autómata indexado, con aceptación real
+de sus índices de destino. finite_next_root_iff enlaza la aceptación
+completa del estado next (ambas polaridades) con la cobertura de sus
+destinos aceptados en la transición indexada.
+
+coverage_congr_target y eval_coverage_congr_targets transportan
+equivalencias sobre las configuraciones de destino. finite_next_correct_step
+demuestra el PASO DE INDUCCIÓN de next: bajo corrección de todos sus
+destinos reales (AllTargets), aceptación equivale a Holds de next.
+La hipótesis de inducción está explícita; no se asume Correct compile.
+
+finite_next_base_correct descarga esa hipótesis cuando el operando de
+next es una constante o un literal. compile_correct_of_next_base compone
+con la normalización y usa la finitud de agentes del contrato.
+compile_ax_prop_correct y compile_neg_ax_prop_correct son instancias
+incondicionales de Correct para <<A>> X p y su negación.
+El resultado general también cubre next sobre literales negados y constantes
+cuando se aportan las correspondientes igualdades de normalización.
+
+Pendientes:
+- Organizar la inducción completa sobre fórmulas y sus negaciones,
+  utilizando los casos base, las reglas booleanas y el paso de next.
+- Desarrollar G/U y sus duales con las condiciones globales de progreso.
+- Las obligaciones de vocabulario, representación exacta de la clausura,
+  ejecución/juego y complejidad temporal se mantienen.
+- La enumeración mediante elección y equivalencias finitas es una prueba
+  de existencia; no certifica un algoritmo ejecutable de tiempo lineal.
+
 ## Próximas obligaciones
 
 La continuación tras un primer estado, la extensión de sucesores y el
@@ -740,3 +788,31 @@ Estas equivalencias de aceptación son genéricas para ACG. Falta aplicarlas
 a la inducción del compilador y completar las reglas estratégicas y
 temporales. La compilación no certifica el axioma falso aún presente en
 Centraltheorem2; las pruebas nuevas no dependen de ese módulo.
+
+### Validación de finitud local y aceptación global de next
+
+GitHub Actions completado correctamente:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34464260059
+
+Commit comprobado: 8c34ea9b466a4a028dfc582e54431fe4bf078a49.
+Los cambios coordinados de CGS, ACG y ATLCompilation se introdujeron en
+07ab3fc7fd9398749f24840caa239fe0bef4062f.
+lake build finalizó correctamente (746 trabajos), con todos los objetivos.
+La primera compilación detectó la ausencia de la instancia Pi.finite;
+se localizó en la fuente de Mathlib v4.33.1 y se importó
+Mathlib.Data.Finite.Prod. No se añadieron hipótesis matemáticas.
+Persisten advertencias de estilo.
+
+Consultas #print axioms:
+- finite_local_moves, finite_coalition_moves, accepts_box_iff,
+  accepts_diamond_iff: propext, choice, Quot.sound.
+- finite_conj_acceptance, finite_disj_acceptance, finite_next_root_iff,
+  finite_next_correct_step, finite_next_base_correct,
+  compile_ax_prop_correct y compile_neg_ax_prop_correct:
+  propext, Classical.choice, Quot.sound.
+
+Las once consultas no contienen sorryAx ni axiomas propios del proyecto.
+El paso de next general conserva una hipótesis de inducción explícita
+sobre los destinos; las instancias sobre proposiciones y sus negaciones
+son pruebas completas del contrato Correct para esas entradas.
+No se afirma todavía Correct compile para todas las fórmulas ATL.
