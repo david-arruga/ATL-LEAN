@@ -1555,4 +1555,142 @@ theorem compile_until_nextOnly_sound {P Agt S : Type} (C : CGS P Agt S)
 #print axioms finite_until_nextFragment_sound
 #print axioms compile_until_nextOnly_sound
 
+
+-- Constructing accepting until runs from a well-founded progress certificate.
+
+/-- Full acceptance equation at a positive-until root.
+Its recursive acceptance premise must still be justified by progress. -/
+theorem finite_until_root_iff {P Agt S : Type} [Finite Agt] (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (hi : candidateLabel root i = .until false A f g) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔
+      AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root g) s ∨
+      (AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root f) s ∧
+        acgAtomCoverage C
+          (fun x => AcceptsCGSByRunFrom C (finiteAutomaton root) x.1 x.2) s
+          (.box (stateIndex root (.until false A f g)) A)) := by
+  classical
+  have hd : (finiteAutomaton root).delta i (C.labeling s) =
+      .or (.var (.silent (stateIndex root g)))
+        (.and (.var (.silent (stateIndex root f)))
+          (.var (.box (stateIndex root (.until false A f g)) A))) := by
+    simp [finiteAutomaton, hi, deltaSpec, mapPosBool, mapAtom]
+  constructor
+  · intro h
+    have hr := ACGRunOps.acceptance_root_condition C (finiteAutomaton root) i s h
+    simpa only [hd, evalPosBool, acgAtomCoverage] using hr
+  · rintro (hg | ⟨hf, mu, hmu⟩)
+    · apply ACGRunOps.accepts_finite_family C (finiteAutomaton root) i s 1
+        (fun _ => (stateIndex root g, s)) (fun _ => hg)
+      rw [hd]
+      exact Or.inl ⟨0, rfl⟩
+    · letI : Finite (CoalitionMove C (complement A) s) := finite_coalition_moves C _ s
+      obtain ⟨n, ⟨e⟩⟩ := Finite.exists_equiv_fin (CoalitionMove C (complement A) s)
+      let targets : Fin (n + 1) → CandidateIndex root × S :=
+        Fin.cases (stateIndex root f, s)
+          (fun k => (stateIndex root (.until false A f g),
+            C.tau s (combineMoves C A s mu (e.symm k))))
+      apply ACGRunOps.accepts_finite_family C (finiteAutomaton root) i s (n + 1) targets
+      · intro k
+        refine Fin.cases ?_ (fun j => ?_) k
+        · exact hf
+        · exact hmu (e.symm j)
+      · rw [hd]
+        refine Or.inr ⟨⟨0, rfl⟩, mu, ?_⟩
+        intro nu
+        refine ⟨(e nu).succ, ?_⟩
+        simp only [targets, Fin.cases_succ, Equiv.symm_apply_apply]
+
+/-- A progress certificate may store an entire history and its strategy memory.
+Only the selected continuation relation must decrease, not the CGS transition graph. -/
+def UntilProgress {P Agt S X : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (state : X → S) (R : X → X → Prop) : Prop :=
+  ∀ x, Holds C (state x) g ∨
+    (Holds C (state x) f ∧ ∃ mu : CoalitionMove C A (state x),
+      ∀ t, moveOutcome C A (state x) mu t →
+        ∃ y, R y x ∧ state y = t)
+
+/-- Completeness from accessible progress; operand completeness is explicit.
+Accessibility is a proof obligation, never an axiom or a presumed natural bound. -/
+theorem finite_until_complete_of_progress {P Agt S X : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (state : X → S) (R : X → X → Prop)
+    (hprogress : UntilProgress C A f g state R)
+    (ihf : ∀ j t, candidateLabel root j = f →
+      Holds C t f → AcceptsCGSByRunFrom C (finiteAutomaton root) j t)
+    (ihg : ∀ j t, candidateLabel root j = g →
+      Holds C t g → AcceptsCGSByRunFrom C (finiteAutomaton root) j t)
+    (x : X) (hx : Acc R x) (i : CandidateIndex root)
+    (hi : candidateLabel root i = .until false A f g) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i (state x) := by
+  have aux : ∀ x, Acc R x → ∀ i : CandidateIndex root,
+      candidateLabel root i = .until false A f g →
+      AcceptsCGSByRunFrom C (finiteAutomaton root) i (state x) := by
+    intro x hacc
+    induction hacc with
+    | intro x hchildren ih =>
+      intro i hi
+      have ht := delta_targets_closed root (candidateLabel root i)
+        (candidateLabel_mem root i) (C.labeling (state x))
+      rw [hi] at ht
+      change (g ∈ closureCandidates root) ∧
+        ((f ∈ closureCandidates root) ∧ (.until false A f g ∈ closureCandidates root)) at ht
+      have hgl := stateIndex_label root g ht.1
+      have hfl := stateIndex_label root f ht.2.1
+      have hul := stateIndex_label root (.until false A f g) ht.2.2
+      apply (finite_until_root_iff C root i (state x) A f g hi).mpr
+      rcases hprogress x with hg | ⟨hf, mu, hmu⟩
+      · exact Or.inl (ihg _ _ hgl hg)
+      · refine Or.inr ⟨ihf _ _ hfl hf, ?_⟩
+        apply (acg_box_coverage_iff C
+          (fun z => AcceptsCGSByRunFrom C (finiteAutomaton root) z.1 z.2)
+          (state x) (stateIndex root (.until false A f g)) A).mpr
+        refine ⟨mu, ?_⟩
+        intro t ht
+        obtain ⟨y, hy, heq⟩ := hmu t ht
+        have h := ih y hy (stateIndex root (.until false A f g)) hul
+        simpa only [heq] using h
+  exact aux x hx i hi
+
+/-- The same certificate also implies ATL satisfaction, independently of automata. -/
+theorem until_holds_of_progress {P Agt S X : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (state : X → S) (R : X → X → Prop)
+    (hp : UntilProgress C A f g state R) (x : X) (hx : Acc R x) :
+    Holds C (state x) (.until false A f g) := by
+  induction hx with
+  | intro x hchildren ih =>
+    apply until_positive_of_step C (state x) A f g
+    rcases hp x with hg | ⟨hf, mu, hmu⟩
+    · exact Or.inl hg
+    · refine Or.inr ⟨hf, mu, ?_⟩
+      intro t ht
+      obtain ⟨y, hy, heq⟩ := hmu t ht
+      simpa only [heq] using ih y hy
+
+theorem finite_until_nextFragment_complete_of_progress
+    {P Agt S X : Type} [Finite Agt] (C : CGS P Agt S)
+    (root : Form P Agt) (A : Agt → Prop) (f g : Form P Agt)
+    (hf : NextFragment f) (hg : NextFragment g)
+    (state : X → S) (R : X → X → Prop)
+    (hp : UntilProgress C A f g state R)
+    (x : X) (hx : Acc R x) (i : CandidateIndex root)
+    (hi : candidateLabel root i = .until false A f g) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i (state x) := by
+  apply finite_until_complete_of_progress C root A f g state R hp ?_ ?_ x hx i hi
+  · intro j t hj ht
+    apply (finite_nextFragment_correct C root j t (by rw [hj]; exact hf)).mpr
+    simpa only [hj] using ht
+  · intro j t hj ht
+    apply (finite_nextFragment_correct C root j t (by rw [hj]; exact hg)).mpr
+    simpa only [hj] using ht
+
+#print axioms finite_until_root_iff
+#print axioms finite_until_complete_of_progress
+#print axioms until_holds_of_progress
+#print axioms finite_until_nextFragment_complete_of_progress
+
 end ATLCompilation
