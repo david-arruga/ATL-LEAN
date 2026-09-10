@@ -162,10 +162,9 @@ instantes aceptantes. Esto no certifica sus restantes argumentos.
   ltl_delta (neg (next f)) conserva el átomo f. Debe revisarse junto con
   la normalización, la clausura y la condición de aceptación antes de
   afirmar un teorema de traducción.
-- Games.emerson_jutla_memoryless_determinacy cuantifica, en la alternativa
-  de Reject, sobre todas las secuencias que empiezan en v, sin exigir
-  legalidad ni compatibilidad con tau. Ese enunciado no expresa la
-  determinación estándar y requiere corregirse antes de intentar probarlo.
+- Games.emerson_jutla_memoryless_determinacy: resuelto en la revisión Games
+  descrita abajo. Se elimina el axioma falso y se demuestra un contraejemplo;
+  la determinación correcta queda como obligación explícita sin asumir.
 - Centraltheorem2.or_subgame_no_or está declarado para CUALQUIER rho,
   sin hipótesis de ejecución o estrategia. Es falso como está escrito:
   la secuencia constante en statePos (or f g) s lo contradice.
@@ -174,6 +173,57 @@ instantes aceptantes. Esto no certifica sus restantes argumentos.
 Estos axiomas no sustentan las pruebas nuevas de Automata.lean.
 La compilación de los módulos posteriores no es una certificación de su
 corrección matemática.
+
+## Games.lean: partidas, estrategias y eliminación del axioma falso
+
+Se revisa Games antes de ACG por ser su dependencia semántica directa.
+La definición de Arena se conserva y Arena.IsFinite distingue las arenas
+finitas de los algoritmos de la tesis de las posibles arenas infinitas ACG.
+El conjunto vacío de vértices sigue permitido.
+
+SubArena conserva su condición de totalidad interna. inducedArena construye
+la arena sobre el subtipo de vértices conservados, con las aristas originales
+restringidas. No se identifica totalidad interna con una propiedad de trampa.
+
+Se conservan las condiciones posicionales de Accept usadas por ACG.
+Se añaden playConsistentRej, WinningStrategyRej y WinningRegionRej, exigiendo
+partidas legales y compatibles con la estrategia de Reject.
+
+HistoryStrategy se interpreta como (historia anterior, vértice actual).
+validHistoryStrategy e historyPlayConsistent precisan legalidad y consulta
+de esa historia. Se añaden las condiciones históricas de victoria de ambos
+jugadores y se prueban las inclusiones posicional -> histórico.
+No se afirma la implicación inversa para un Game arbitrario.
+
+pairedPlay construye por recursión una partida que utiliza la estrategia de
+quien posee cada vértice. Se demuestran compatibilidad con ambas estrategias,
+existencia de partidas para cada estrategia posicional legal y disjunción
+de WinningRegionAcc y WinningRegionRej, para cualquier objetivo complementario,
+sin hipótesis de determinación ni finitud.
+
+El antiguo emerson_jutla_memoryless_determinacy se ELIMINA. No tenía usos
+en los módulos dependientes revisados. Su enunciado era falso:
+GamesRegression.old_determinacy_statement_false lo refuta en una arena
+finita de dos vértices, cada uno con un único bucle propio. Reject gana
+desde false con objetivo Büchi {true}, pero la secuencia ilegal que salta
+de false a true satisface Büchi. Cuantificar sobre esa secuencia hacía
+fallar la antigua alternativa de Reject.
+
+BuchiPositionalDeterminacy enuncia ahora, como una proposición definida,
+la existencia de estrategias posicionales uniformes que cubren todos los
+vértices. NO es un axioma y NO se ha demostrado su validez general.
+positional_coverage_of_determinacy solo obtiene la cobertura BAJO la
+hipótesis explícita de esa proposición.
+
+Pendientes de este bloque:
+- Probar determinación uniforme para las arenas finitas del LaTeX.
+- Justificar, si se necesita para ACG infinito, la versión correspondiente.
+- Completar los argumentos generales con estrategias históricas, incluida
+  su existencia de resultados y la equivalencia con victoria posicional
+  bajo las hipótesis adecuadas.
+- La aceptación ACG definida mediante WinningRegionAcc sigue siendo una
+  aceptación posicional; su correspondencia con runs e historia no se
+  obtiene simplemente por compilar.
 
 ## Próximas obligaciones
 
@@ -281,3 +331,27 @@ Las nueve consultas no contienen sorryAx ni axiomas propios del proyecto.
 Las nuevas definiciones y los lemas indicados han sido comprobados; no se
 ha demostrado aquí un teorema de traducción LTL/ATL a autómatas, un teorema
 de complementación de lenguajes, ni la finitud de las construcciones antiguas.
+
+### Validación de Games.lean
+
+Comprobación completa satisfactoria:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34452609771
+
+Commit comprobado: 4883edf6b87fa3947b8096e7d661dff65596959a.
+lake build terminó correctamente (678 trabajos), incluidos Games, ACG
+y Centraltheorem2. La eliminación del axioma antiguo no requirió cambios
+en los consumidores. Persisten advertencias de estilo.
+
+Consultas de dependencias:
+- pairedPlay_consistent, consistent_play_exists_acc,
+  consistent_play_exists_rej y winningRegions_disjoint:
+  propext, choice, Quot.sound.
+- positional_win_is_history_win_acc y positional_win_is_history_win_rej:
+  ninguna.
+- GamesRegression.old_determinacy_statement_false:
+  propext, choice, Quot.sound.
+
+Las siete consultas no contienen sorryAx ni axiomas propios del proyecto.
+Games.lean no declara axiomas ni contiene pruebas sorry.
+BuchiPositionalDeterminacy es solamente el enunciado de una obligación:
+esta compilación NO demuestra determinación uniforme de Büchi.
