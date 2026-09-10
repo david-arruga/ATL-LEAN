@@ -442,6 +442,52 @@ Pendientes:
 - Se mantienen las obligaciones de correspondencia exacta de clausura,
   índices duplicados y vocabulario registradas en la etapa anterior.
 
+## ACG.lean: extracción, unión finita y aceptación booleana
+
+Se añade el espacio de nombres ACGRunOps. Los registros ACG, RunTree y la
+semántica existente se conservan. No se modifica la condición Büchi.
+
+child restringe un árbol al subárbol de un hijo real. liftBranch antepone
+la raíz y el índice de ese hijo. branch_tail demuestra que toda rama
+infinita elige un primer hijo y permanece bajo él. buchi_child conserva la
+aceptación al extraer ese subárbol, usando recurrencia arbitrariamente tarde.
+
+graft añade una raíz a una familia Fin n de árboles. Admite n=0. Se verifican
+dominio, cierre por padres y hermanos anteriores, etiquetas y ramas.
+buchi_graft prueba que, si todos los árboles unidos son aceptantes, también
+lo es el árbol unido: cada rama infinita es un prefijo de un paso seguido
+de una rama de uno de los árboles. No supone finitud de los estados del CGS.
+
+valid_child y accepting_child preservan validez ACG y aceptación.
+child_accepts obtiene aceptación desde la configuración de cada hijo real.
+coverage_mono transporta cobertura bajo inclusión de etiquetas.
+acceptance_root_condition obtiene, de una ejecución aceptante, la transición
+raíz satisfecha bajo la valoración «esta configuración tiene ejecución
+aceptante». Es una condición necesaria para cualquier transición ACG.
+
+valid_graft y accepts_graft ensamblan una familia finita de ejecuciones.
+Solo se exige una nueva obligación de cobertura en la raíz; los demás
+nodos heredan sus obligaciones de la ejecución correspondiente.
+accepts_finite_family permite dar configuraciones aceptadas sin exponer
+sus árboles testigo; los selecciona mediante elección clásica.
+
+accepts_silent_iff, accepts_and_iff y accepts_or_iff son equivalencias
+COMPLETAS de aceptación por ejecuciones para transiciones silenciosas,
+conjunciones y disyunciones de dos átomos silenciosos. Son resultados
+genéricos para cualquier ACG y CGS; no dependen de determinación,
+estrategias posicionales ni los axiomas temporales pendientes.
+No necesitan el axioma falso or_subgame_no_or de Centraltheorem2.
+
+Pendientes:
+- Aplicar estas equivalencias al ACG indexado y organizar la inducción
+  de corrección sobre Form.
+- Para box/diamond, seleccionar y enumerar una familia finita de
+  configuraciones que cubra los movimientos; relacionar con next.
+- Probar G/U y sus duales, donde la composición local no reemplaza los
+  argumentos globales de invariancia y progreso.
+- Permanecen ejecución/juego, clausura histórica exacta, vocabulario,
+  índices duplicados y complejidad temporal en sus alcances registrados.
+
 ## Próximas obligaciones
 
 La continuación tras un primer estado, la extensión de sucesores y el
@@ -668,3 +714,29 @@ Persisten advertencias de estilo.
 Los cuatro casos base del contrato Correct están demostrados. La corrección
 local de next no se presenta como aceptación global del caso next; faltan
 las operaciones sobre ejecuciones y su preservación de la aceptación.
+
+### Validación de operaciones sobre ejecuciones y aceptación booleana
+
+GitHub Actions completado correctamente:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34462671564
+
+Commit comprobado: a23a293cf173bb527b037d1b4581717924e26145.
+Las operaciones se introdujeron en 69af4f3cbcce52156f75ceae2129868391f0dbfc.
+lake build finalizó correctamente (680 trabajos), incluidos ACG,
+ATLCompilation y Centraltheorem2.
+La primera compilación detectó una simplificación recursiva y dos
+expresiones pendientes de desplegar; se corrigieron sin modificar los
+enunciados ni aumentar los límites de recursión.
+
+Consultas #print axioms:
+- buchi_graft: propext, Quot.sound.
+- buchi_child, child_accepts, acceptance_root_condition, accepts_graft,
+  accepts_silent_iff, accepts_and_iff y accepts_or_iff:
+  propext, choice, Quot.sound.
+
+Las ocho consultas no contienen sorryAx ni axiomas propios del proyecto.
+Persisten advertencias de estilo.
+Estas equivalencias de aceptación son genéricas para ACG. Falta aplicarlas
+a la inducción del compilador y completar las reglas estratégicas y
+temporales. La compilación no certifica el axioma falso aún presente en
+Centraltheorem2; las pruebas nuevas no dependen de ese módulo.
