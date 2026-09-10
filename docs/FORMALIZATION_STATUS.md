@@ -104,6 +104,77 @@ Se conservan las definiciones de out_paths y models y sus enunciados previos.
 No se supone finitud de S ni se restringen las estrategias a memoryless.
 Esta equivalencia de next no demuestra aún los despliegues temporales.
 
+## Automata.lean: revisión de fundamentos
+
+Por indicación del autor se pasa a Automata.lean, dejando abiertas las
+obligaciones temporales de ATL.lean.
+
+Correcciones semánticas:
+- ABWRun ya no es una etiqueta sobre TODO List Nat. RunTree tiene un dominio
+  no vacío, cerrado por padres y hermanos anteriores, y permite hojas.
+  Las etiquetas fuera del dominio son irrelevantes.
+- RunBranch exige raíz, pertenencia al dominio y conexión padre-hijo.
+  Aumentar solamente la longitud no definía una rama.
+- validABWRun evalúa los estados de los hijos existentes. ABWLanguage
+  cuantifica únicamente sobre ramas infinitas reales. Las hojas legales
+  no añaden una condición Büchi.
+- buchiCondition exige visitas a F arbitrariamente tarde, también para
+  vértices infinitos. cobuchiCondition exige permanecer eventualmente en
+  el conjunto bueno. Inf se conserva como recurrencia de un estado concreto.
+- recurrentStateBuchi conserva la antigua expresión. Se demuestra que
+  implica Büchi en general y es equivalente cuando Q tiene Fintype.
+  También se demuestra la equivalencia finita para co-Büchi.
+- validABTRun y ABTLanguage completan el esbozo de autómatas de árboles.
+  Los índices naturales de hijos de la ejecución son independientes de
+  las direcciones Fin k de la entrada. Se admiten varias obligaciones
+  en una misma dirección.
+- ModelChecks se limita ahora a caminos legales del CGS. Es comprobación
+  universal de trazas por un ABW, no model checking estratégico de ATL.
+  Satisfiable expresa no vacuidad del lenguaje de palabras.
+
+PosBool, evalPosBool y el dual estructural se conservan. Se prueban
+monotonía, involución del dual y su ley semántica. mapPosBool y
+dualWithAtoms añaden el dual con renombrado de átomos; su ley de negación
+exige una valoración complementaria de los nombres duales. No se cambia
+automáticamente el uso del dual en las traducciones posteriores.
+
+ABW.IsFinite y ABT.InThesisScope expresan el ámbito finito de la tesis
+(y k > 0 para ABT). Los registros de transición siguen siendo generales:
+no se ha demostrado que las construcciones antiguas satisfagan ese ámbito.
+En particular LTLForm P y ATLForm P Agt completos no son el conjunto finito
+de subfórmulas de una fórmula concreta.
+
+Casos matemáticos de comprobación:
+- Una transición inicial top acepta mediante una ejecución de solo raíz,
+  independientemente de F.
+- Una transición inicial bot rechaza.
+- La secuencia 0,1,2,... con todos los estados aceptantes es Büchi, aunque
+  no tiene ningún estado recurrente.
+
+Centraltheorem2 recibe únicamente las adaptaciones necesarias a la
+recurrencia Büchi: los argumentos por un sumidero recurrente usan
+buchi_of_recurrent_state y los argumentos de sufijos transportan los
+instantes aceptantes. Esto no certifica sus restantes argumentos.
+
+### Discrepancias posteriores localizadas, todavía sin corregir
+
+- LTLtoAutomata usa dualPosBool para negación sin renombrar estados:
+  ltl_delta (neg (next f)) conserva el átomo f. Debe revisarse junto con
+  la normalización, la clausura y la condición de aceptación antes de
+  afirmar un teorema de traducción.
+- Games.emerson_jutla_memoryless_determinacy cuantifica, en la alternativa
+  de Reject, sobre todas las secuencias que empiezan en v, sin exigir
+  legalidad ni compatibilidad con tau. Ese enunciado no expresa la
+  determinación estándar y requiere corregirse antes de intentar probarlo.
+- Centraltheorem2.or_subgame_no_or está declarado para CUALQUIER rho,
+  sin hipótesis de ejecución o estrategia. Es falso como está escrito:
+  la secuencia constante en statePos (or f g) s lo contradice.
+  Requiere revisión de su enunciado y del argumento que pretendía justificar.
+
+Estos axiomas no sustentan las pruebas nuevas de Automata.lean.
+La compilación de los módulos posteriores no es una certificación de su
+corrección matemática.
+
 ## Próximas obligaciones
 
 La continuación tras un primer estado, la extensión de sucesores y el
@@ -181,3 +252,32 @@ Ninguna de estas consultas contiene sorryAx ni axiomas propios del proyecto.
 Las operaciones de continuación y la equivalencia de next no dependen de
 ag_unfold, au_unfold ni sus versiones negadas. Los cuatro despliegues
 temporales siguen pendientes como axiomas; este bloque no los certifica.
+
+### Validación de Automata.lean
+
+Comprobación completa satisfactoria:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34450565689
+
+Commit comprobado: 60a99a236bc5499e89cc618802854a4ad0cb817d.
+Las modificaciones conjuntas de Automata y Centraltheorem2 se introdujeron
+en c73f4e68df9c2eda8272fc941f003c41e560c119. Los errores intermedios de
+escritura y simplificación fueron corregidos sin cambiar los enunciados.
+lake build terminó correctamente (678 trabajos), incluidos todos los
+módulos configurados. Persisten advertencias de estilo y recomendaciones
+de usar Finite en lugar de Fintype en los enunciados de equivalencia finita.
+
+Dependencias verificadas:
+- evalPosBool_dual y evalPosBool_dualWithAtoms:
+  propext, choice, Quot.sound.
+- buchi_iff_recurrentState_of_fintype y cobuchi_iff_Inf_of_fintype:
+  propext, choice, Quot.sound.
+- ABW_accepts_if_initial_top: propext.
+- ABW_rejects_if_initial_bot: ninguna.
+- out_paths_legal: propext, Quot.sound.
+- evalPosBool_mono: ninguna.
+- no_recurrent_state_in_nat_sequence: propext, Quot.sound.
+
+Las nueve consultas no contienen sorryAx ni axiomas propios del proyecto.
+Las nuevas definiciones y los lemas indicados han sido comprobados; no se
+ha demostrado aquí un teorema de traducción LTL/ATL a autómatas, un teorema
+de complementación de lenguajes, ni la finitud de las construcciones antiguas.
