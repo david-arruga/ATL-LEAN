@@ -1256,3 +1256,54 @@ Consultas #print axioms:
   compile_globally_nextOnly_correct: propext, Classical.choice, Quot.sound.
 Las siete consultas no contienen sorryAx ni axiomas propios del proyecto.
 Persisten advertencias de estilo.
+
+
+### Soundness global de G negado
+
+finite_neg_globally_sound demuestra aceptación => satisfacción de G
+negado en cualquier índice etiquetado por esa fórmula, suponiendo
+soundness del destino negate f. La hipótesis es sobre la negación
+normalizada del operando, no solo sobre f.
+
+La prueba recorre una ejecución válida y aceptante usando
+accepting_run_rejecting_induction:
+- un hijo silencioso para negate f permite aplicar la IH del operando;
+- en diamond, por cada movimiento recibido se obtiene una respuesta y
+  un hijo de continuación con la misma etiqueta G negada. Ese hijo es
+  no Büchi, por lo que la llamada recursiva está justificada.
+local_globally_negative transforma la condición de cobertura semántica
+en la negación de la existencia de una estrategia que mantenga f siempre.
+
+Se conserva exactamente el orden forall movimiento recibido, exists
+respuesta. No se intercambia por exists respuesta, forall movimiento,
+ni se presupone una estrategia uniforme de la coalición complementaria.
+El paso general no requiere finitud del conjunto de estados.
+
+finite_neg_globally_nextFragment_sound descarga la IH porque el
+fragmento booleano/next se preserva bajo negate.
+compile_neg_globally_nextOnly_sound expresa el resultado en ATL original
+para neg (ag A f), con NextOnly f, en todo CGS del alcance y cualquier s.
+
+finite_globally_polarities_disjoint prueba que los índices etiquetados
+G positivo y G negado no pueden aceptar simultáneamente desde el mismo
+estado cuando el operando es NextFragment. Se deriva de ambas pruebas
+de soundness, no de una complementación general de autómatas.
+
+Límite: la incompatibilidad no implica exhaustividad; falta
+completeness de G negado. No se ha probado que al rechazar G se acepte
+automáticamente su negación. El siguiente paso debe justificar la
+construcción aceptante correspondiente o una equivalencia de dualidad
+global suficientemente fuerte. G/U negados y la inducción temporal
+general siguen pendientes en ese alcance.
+
+Validación completa a la primera:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34480039125
+Commit verificado: 8795f1c09d21301da07387e0cf5b7b4b57f8b400.
+lake build terminó correctamente (746 trabajos).
+
+Las cuatro consultas #print axioms de finite_neg_globally_sound,
+finite_neg_globally_nextFragment_sound, compile_neg_globally_nextOnly_sound
+y finite_globally_polarities_disjoint devuelven únicamente
+propext, Classical.choice y Quot.sound.
+No contienen sorryAx ni axiomas propios del proyecto.
+Persisten advertencias de estilo.
