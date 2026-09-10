@@ -40,8 +40,8 @@ theorem complementOutcome_iff_combine {P Agt S : Type}
   constructor
   · rintro ⟨d, hd, ht⟩
     refine ⟨restrictJoint C s d A, ?_⟩
-    rw [← hd, combine_restrictions C A s d]
-    exact ht
+    rw [← hd]
+    exact (congrArg (C.tau s) (combine_restrictions C A s d)).trans ht
   · rintro ⟨mu, ht⟩
     exact ⟨combineMoves C A s mu nu, restrict_combine_right C A s mu nu, ht⟩
 
