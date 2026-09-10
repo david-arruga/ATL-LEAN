@@ -75,11 +75,20 @@ theorem negate_correct {P Agt S : Type} (C : CGS P Agt S)
   induction f generalizing s with
   | truth b => cases b <;> simp [negate, Holds]
   | lit b p => cases b <;> simp [negate, Holds, signedTruth]
-  | conj f g ihf ihg => simp [negate, Holds, ihf, ihg]
+  | conj f g ihf ihg =>
+      simp only [negate, Holds, ihf, ihg]
+      constructor
+      · rintro (hf | hg) ⟨hf', hg'⟩
+        · exact hf hf'
+        · exact hg hg'
+      · intro h
+        by_cases hf : Holds C s f
+        · exact Or.inr (fun hg => h ⟨hf, hg⟩)
+        · exact Or.inl hf
   | disj f g ihf ihg => simp [negate, Holds, ihf, ihg]
   | next b A f ih => cases b <;> simp [negate, Holds, signedTruth]
   | globally b A f ih => cases b <;> simp [negate, Holds, signedTruth]
-  | until b A f g ihf ihg => cases b <;> simp [negate, Holds, signedTruth]
+  | «until» b A f g ihf ihg => cases b <;> simp [negate, Holds, signedTruth]
 
 def inputSize {P Agt : Type} : ATLForm P Agt → Nat
   | .top | .bot | .prop _ => 1
@@ -145,8 +154,8 @@ abbrev CandidateIndex {P Agt : Type} (f : Form P Agt) := Fin (closureCandidates 
 def candidateLabel {P Agt : Type} (f : Form P Agt) (i : CandidateIndex f) : Form P Agt :=
   (closureCandidates f)[i.val]
 
-/-- Transition specification on normalized formulas, not yet a compiler on finite indices. -/
 open Classical in
+/-- Transition specification on normalized formulas, not yet a compiler on finite indices. -/
 noncomputable def deltaSpec {P Agt : Type} :
     Form P Agt → (P → Prop) → PosBool (StrategicAtom (Form P Agt) Agt)
   | .truth true, _ => .top
