@@ -42,12 +42,26 @@ theorem evalPosBool_mono {X : Type} {Y Z : X → Prop}
   | bot => exact id
   | var x => exact hYZ x
   | and f g ihf ihg => exact fun h => ⟨ihf h.1, ihg h.2⟩
-  | or f g ihf ihg => exact fun h => h.elim (fun hf => Or.inl (ihf hf))
-      (fun hg => Or.inr (ihg hg))
+  | or f g ihf ihg =>
+      intro h
+      exact h.elim (fun hf => Or.inl (ihf hf)) (fun hg => Or.inr (ihg hg))
 
 theorem evalPosBool_dual {X : Type} (Y : X → Prop) (f : PosBool X) :
     evalPosBool Y (dualPosBool f) ↔ ¬ evalPosBool (fun x => ¬ Y x) f := by
-  induction f <;> simp_all [dualPosBool, evalPosBool, not_and_or]
+  induction f with
+  | top => simp [dualPosBool, evalPosBool]
+  | bot => simp [dualPosBool, evalPosBool]
+  | var x => simp [dualPosBool, evalPosBool]
+  | and f g ihf ihg =>
+      change (evalPosBool Y (dualPosBool f) ∨ evalPosBool Y (dualPosBool g)) ↔
+        ¬ (evalPosBool (fun x => ¬ Y x) f ∧ evalPosBool (fun x => ¬ Y x) g)
+      rw [ihf, ihg]
+      exact not_and_or.symm
+  | or f g ihf ihg =>
+      change (evalPosBool Y (dualPosBool f) ∧ evalPosBool Y (dualPosBool g)) ↔
+        ¬ (evalPosBool (fun x => ¬ Y x) f ∨ evalPosBool (fun x => ¬ Y x) g)
+      rw [ihf, ihg]
+      exact not_or.symm
 
 /-- Renombrado de átomos, sin introducir negación booleana en la sintaxis. -/
 def mapPosBool {X Y : Type} (iota : X → Y) : PosBool X → PosBool Y
@@ -64,8 +78,20 @@ def dualWithAtoms {X : Type} (iota : X → X) (f : PosBool X) : PosBool X :=
 theorem evalPosBool_dualWithAtoms {X : Type} (Y : X → Prop)
     (iota : X → X) (hY : ∀ x, Y (iota x) ↔ ¬ Y x) (f : PosBool X) :
     evalPosBool Y (dualWithAtoms iota f) ↔ ¬ evalPosBool Y f := by
-  induction f <;>
-    simp_all [dualWithAtoms, mapPosBool, dualPosBool, evalPosBool, not_and_or]
+  induction f with
+  | top => simp [dualWithAtoms, mapPosBool, dualPosBool, evalPosBool]
+  | bot => simp [dualWithAtoms, mapPosBool, dualPosBool, evalPosBool]
+  | var x => exact hY x
+  | and f g ihf ihg =>
+      change (evalPosBool Y (dualWithAtoms iota f) ∨
+        evalPosBool Y (dualWithAtoms iota g)) ↔ ¬ (evalPosBool Y f ∧ evalPosBool Y g)
+      rw [ihf, ihg]
+      exact not_and_or.symm
+  | or f g ihf ihg =>
+      change (evalPosBool Y (dualWithAtoms iota f) ∧
+        evalPosBool Y (dualWithAtoms iota g)) ↔ ¬ (evalPosBool Y f ∨ evalPosBool Y g)
+      rw [ihf, ihg]
+      exact not_or.symm
 
 -- =====================================================================
 -- 2. RECURRENCIA BÜCHI Y CO-BÜCHI
@@ -146,6 +172,7 @@ theorem no_recurrent_state_in_nat_sequence :
     ¬ recurrentStateBuchi (fun _ : Nat => True) (fun n => n) := by
   rintro ⟨q, hq, _⟩
   obtain ⟨m, hm, heq⟩ := hq (q + 1)
+  change m = q at heq
   omega
 
 -- =====================================================================
@@ -297,3 +324,6 @@ theorem out_paths_legal {P Agt S : Type} (C : CGS P Agt S) (A : Agt → Prop)
 #print axioms ABW_accepts_if_initial_top
 #print axioms ABW_rejects_if_initial_bot
 #print axioms out_paths_legal
+
+#print axioms evalPosBool_mono
+#print axioms no_recurrent_state_in_nat_sequence
