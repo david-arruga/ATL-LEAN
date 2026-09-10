@@ -920,3 +920,61 @@ Consultas #print axioms:
   propext, Classical.choice, Quot.sound.
 Las nueve consultas no contienen sorryAx ni axiomas propios del proyecto.
 Persisten advertencias de estilo.
+
+
+### Composición de estrategias y corrección local de todas las transiciones
+
+spliceStrategy combina un movimiento inicial mu con una familia K de
+estrategias sobre historias. Tras observar el primer sucesor t, utiliza
+K t sobre TODO el sufijo. No vuelve a seleccionar K según el estado
+actual, evitando reiniciar el progreso temporal en cada paso.
+Los movimientos en historias ajenas siguen siendo legales.
+
+out_paths_splice_tail demuestra que cada resultado de la estrategia
+compuesta empieza con un sucesor permitido por mu y que todo su sufijo
+es un resultado de K t. La estrategia puede seguir dependiendo de la
+historia; no se usa determinación posicional ni finitud de S.
+
+globally_positive_of_step y until_positive_of_step prueban los conversos
+de las implicaciones de la etapa anterior. Se eligen estrategias ganadoras
+para cada sucesor permitido y estrategias por defecto en los demás estados.
+En U, si el objetivo vale inicialmente se usa el testigo 0; en otro caso
+el testigo del sufijo se incrementa en 1, preservando la condición izquierda.
+No se supone un testigo temporal uniforme entre caminos.
+
+globally_positive_unfold y until_positive_unfold son equivalencias
+semánticas completas en la sintaxis normalizada, demostradas desde las
+definiciones. local_globally_positive/local_until_positive las trasladan
+a las transiciones; local_globally_negative/local_until_negative derivan
+los casos negados usando negación lógica y local_next_negative, conservando
+los cuantificadores estratégicos.
+
+local_step_correct reúne TODOS los constructores de Form, incluidos
+G/U positivos y negados, sin hipótesis de pertenencia al fragmento next.
+finite_local_step_correct demuestra lo mismo para las transiciones
+efectivas sobre índices del autómata finito.
+
+Límite del resultado: la cobertura de destinos se evalúa con Holds.
+No se ha sustituido todavía Holds por aceptación de ejecuciones en los
+ciclos temporales. Una ecuación local no selecciona por sí sola el punto
+fijo correcto; siguen pendientes persistencia/progreso y la correspondencia
+global de ejecuciones con estrategias. Correct general NO está demostrado.
+
+Los axiomas históricos de ATL siguen en su módulo por compatibilidad,
+pero estas pruebas no los utilizan. Eliminar/reubicar esos enunciados
+requiere organizar las dependencias para no crear un ciclo de imports.
+
+Validación completa:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34467550536
+Commit verificado: 0efce6802e3fb3b1a9c7f0b62b316ff3f662c3e2.
+La composición y los casos positivos se introdujeron en
+42924db703f0bdd4e6c88327c1955cb9a88ce2e9.
+lake build terminó correctamente (746 trabajos), sin correcciones de
+prueba necesarias en este bloque. Persisten advertencias de estilo.
+
+Las diez consultas #print axioms de spliceStrategy_initial,
+out_paths_splice_tail, globally_positive_unfold, until_positive_unfold,
+local_globally_positive, local_until_positive, local_globally_negative,
+local_until_negative, local_step_correct y finite_local_step_correct
+devuelven únicamente propext, Classical.choice y Quot.sound.
+No contienen sorryAx ni axiomas propios del proyecto.
