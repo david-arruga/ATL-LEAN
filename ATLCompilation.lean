@@ -2544,4 +2544,125 @@ theorem finite_globally_acceptance_complement {P Agt S : Type} [Finite Agt]
 #print axioms compile_neg_globally_nextOnly_correct
 #print axioms finite_globally_acceptance_complement
 
+
+-- Soundness of negative until, tested against a winning positive-until strategy.
+
+theorem finite_neg_until_acceptance_step {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (hi : candidateLabel root i = .until true A f g)
+    (ha : AcceptsCGSByRunFrom C (finiteAutomaton root) i s) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root (negate g)) s ∧
+      (AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root (negate f)) s ∨
+        acgAtomCoverage C
+          (fun x => AcceptsCGSByRunFrom C (finiteAutomaton root) x.1 x.2) s
+          (.diamond (stateIndex root (.until true A f g)) (complement A))) := by
+  have h := ACGRunOps.acceptance_root_condition C (finiteAutomaton root) i s ha
+  have hd : (finiteAutomaton root).delta i (C.labeling s) =
+      .and (.var (.silent (stateIndex root (negate g))))
+        (.or (.var (.silent (stateIndex root (negate f))))
+          (.var (.diamond (stateIndex root (.until true A f g)) (complement A)))) := by
+    simp [finiteAutomaton, hi, deltaSpec, mapPosBool, mapAtom]
+  simpa only [hd, evalPosBool, acgAtomCoverage] using h
+
+/-- Soundness needs only soundness of the two normalized negated operands.
+Progress comes from the opposing positive-U strategy, not from a negative-U branch. -/
+theorem finite_neg_until_sound {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (hi : candidateLabel root i = .until true A f g)
+    (ihf : ∀ j t, candidateLabel root j = negate f →
+      AcceptsCGSByRunFrom C (finiteAutomaton root) j t → Holds C t (negate f))
+    (ihg : ∀ j t, candidateLabel root j = negate g →
+      AcceptsCGSByRunFrom C (finiteAutomaton root) j t → Holds C t (negate g))
+    (ha : AcceptsCGSByRunFrom C (finiteAutomaton root) i s) :
+    Holds C s (.until true A f g) := by
+  have aux : ∀ x : UntilPosition C A f g, Acc (UntilContinuation C A f g) x →
+      ∀ j : CandidateIndex root, candidateLabel root j = .until true A f g →
+        ¬ AcceptsCGSByRunFrom C (finiteAutomaton root) j x.state := by
+    intro x hx
+    induction hx with
+    | intro x hchildren ih =>
+      intro j hj haccepted
+      have ht := delta_targets_closed root (candidateLabel root j)
+        (candidateLabel_mem root j) (C.labeling x.state)
+      rw [hj] at ht
+      change (negate g ∈ closureCandidates root) ∧
+        ((negate f ∈ closureCandidates root) ∧ (.until true A f g ∈ closureCandidates root)) at ht
+      have hgl := stateIndex_label root (negate g) ht.1
+      have hfl := stateIndex_label root (negate f) ht.2.1
+      have hul := stateIndex_label root (.until true A f g) ht.2.2
+      obtain ⟨hng, haltOrContinue⟩ :=
+        finite_neg_until_acceptance_step C root j x.state A f g hj haccepted
+      have hnotg : ¬ Holds C x.state g :=
+        (negate_correct C g x.state).mp (ihg _ _ hgl hng)
+      rcases until_positions_progress C A f g x with hg | ⟨hf, mu, hmu⟩
+      · exact hnotg hg
+      · rcases haltOrContinue with hnf | hnext
+        · exact ((negate_correct C f x.state).mp (ihf _ _ hfl hnf)) hf
+        · have hc : ∃ counter : CounterMove C A x.state,
+              ∀ t, counterMoveOutcome C A x.state counter t →
+                AcceptsCGSByRunFrom C (finiteAutomaton root)
+                  (stateIndex root (.until true A f g)) t := by
+            rw [acg_diamond_coverage_iff_counterMove, complement_twice] at hnext
+            exact hnext
+          obtain ⟨counter, hcounter⟩ := hc
+          have hresponse := hcounter (counter.val mu) ⟨mu, rfl⟩
+          obtain ⟨y, hy, heq⟩ := hmu (counter.val mu) (counter.property mu)
+          apply ih y hy (stateIndex root (.until true A f g)) hul
+          simpa only [heq] using hresponse
+  change ¬ Holds C s (.until false A f g)
+  intro hpositive
+  obtain ⟨F, hF⟩ := hpositive
+  let x : UntilPosition C A f g := ⟨s, F, hF⟩
+  exact aux x (until_position_accessible C A f g x) i hi ha
+
+theorem finite_neg_until_nextFragment_sound {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (hi : candidateLabel root i = .until true A f g)
+    (hf : NextFragment f) (hg : NextFragment g)
+    (ha : AcceptsCGSByRunFrom C (finiteAutomaton root) i s) :
+    Holds C s (.until true A f g) := by
+  apply finite_neg_until_sound C root i s A f g hi ?_ ?_ ha
+  · intro j t hj hacc
+    have hnf := (nextFragment_negate f).mpr hf
+    have h := (finite_nextFragment_correct C root j t (by rw [hj]; exact hnf)).mp hacc
+    simpa only [hj] using h
+  · intro j t hj hacc
+    have hng := (nextFragment_negate g).mpr hg
+    have h := (finite_nextFragment_correct C root j t (by rw [hj]; exact hng)).mp hacc
+    simpa only [hj] using h
+
+theorem compile_neg_until_nextOnly_sound {P Agt S : Type} (C : CGS P Agt S)
+    (hscope : C.InThesisScope) (s : S) (A : Agt → Prop) (f g : ATLForm P Agt)
+    (hf : NextOnly f) (hg : NextOnly g)
+    (ha : AcceptsCGSByRunFrom C (compile (.neg (.au A f g))).automaton
+      (compile (.neg (.au A f g))).automaton.q0 s) :
+    models C s (.neg (.au A f g)) := by
+  letI : Finite Agt := hscope.2.1
+  have h := finite_neg_until_nextFragment_sound C (normalize (.neg (.au A f g)) false)
+    (finiteAutomaton (normalize (.neg (.au A f g)) false)).q0 s A
+    (normalize f false) (normalize g false) (finite_initial_label _)
+    (normalize_nextOnly f false hf) (normalize_nextOnly g false hg) ha
+  exact (normalize_correct C (.neg (.au A f g)) false s).mp h
+
+theorem finite_until_polarities_disjoint {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (positive negative : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (hp : candidateLabel root positive = .until false A f g)
+    (hn : candidateLabel root negative = .until true A f g)
+    (hf : NextFragment f) (hg : NextFragment g) :
+    ¬ (AcceptsCGSByRunFrom C (finiteAutomaton root) positive s ∧
+      AcceptsCGSByRunFrom C (finiteAutomaton root) negative s) := by
+  rintro ⟨ha, hb⟩
+  exact (finite_neg_until_nextFragment_sound C root negative s A f g hn hf hg hb)
+    (finite_until_nextFragment_sound C root positive s A f g hp hf hg ha)
+
+#print axioms finite_neg_until_acceptance_step
+#print axioms finite_neg_until_sound
+#print axioms finite_neg_until_nextFragment_sound
+#print axioms compile_neg_until_nextOnly_sound
+#print axioms finite_until_polarities_disjoint
+
 end ATLCompilation
