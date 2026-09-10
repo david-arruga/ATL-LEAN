@@ -632,4 +632,160 @@ theorem compile_neg_prop_correct {P Agt : Type} (p : P) :
 #print axioms compile_prop_correct
 #print axioms compile_neg_prop_correct
 
+
+-- Global Boolean and next acceptance on the indexed automaton.
+
+theorem finite_conj_acceptance {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S) (f g : Form P Agt)
+    (hi : candidateLabel root i = .conj f g) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔
+      AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root f) s ∧
+      AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root g) s := by
+  apply ACGRunOps.accepts_and_iff
+  simp [finiteAutomaton, hi, deltaSpec, mapPosBool, mapAtom]
+
+theorem finite_disj_acceptance {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S) (f g : Form P Agt)
+    (hi : candidateLabel root i = .disj f g) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔
+      AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root f) s ∨
+      AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root g) s := by
+  apply ACGRunOps.accepts_or_iff
+  simp [finiteAutomaton, hi, deltaSpec, mapPosBool, mapAtom]
+
+theorem coverage_congr_target {P Agt S Q : Type} (C : CGS P Agt S)
+    (K L : Q × S → Prop) (s : S) (a : StrategicAtom Q Agt)
+    (h : ∀ t, K (atomTarget a, t) ↔ L (atomTarget a, t)) :
+    acgAtomCoverage C K s a ↔ acgAtomCoverage C L s a := by
+  cases a with
+  | silent q => exact h s
+  | box q A =>
+      simp only [atomTarget] at h
+      simp only [acgAtomCoverage, h]
+  | diamond q A =>
+      simp only [atomTarget] at h
+      simp only [acgAtomCoverage, h]
+
+/-- Only actual transition targets require an induction hypothesis. -/
+theorem eval_coverage_congr_targets {P Agt S Q : Type} (C : CGS P Agt S)
+    (K L : Q × S → Prop) (s : S) (d : PosBool (StrategicAtom Q Agt))
+    (h : AllTargets (fun q => ∀ t, K (q, t) ↔ L (q, t)) d) :
+    evalPosBool (acgAtomCoverage C K s) d ↔ evalPosBool (acgAtomCoverage C L s) d := by
+  induction d with
+  | top => rfl
+  | bot => rfl
+  | var a => exact coverage_congr_target C K L s a h
+  | and f g ihf ihg => exact and_congr (ihf h.1) (ihg h.2)
+  | or f g ihf ihg => exact or_congr (ihf h.1) (ihg h.2)
+
+theorem finite_next_root_iff {P Agt S : Type} [Finite Agt] (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (b : Bool) (A : Agt → Prop) (f : Form P Agt)
+    (hi : candidateLabel root i = .next b A f) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔
+      evalPosBool
+        (acgAtomCoverage C (fun x => AcceptsCGSByRunFrom C (finiteAutomaton root) x.1 x.2) s)
+        ((finiteAutomaton root).delta i (C.labeling s)) := by
+  cases b with
+  | false =>
+      have hd : (finiteAutomaton root).delta i (C.labeling s) =
+          .var (.box (stateIndex root f) A) := by
+        simp [finiteAutomaton, hi, deltaSpec, mapPosBool, mapAtom]
+      rw [hd]
+      exact ACGRunOps.accepts_box_iff C (finiteAutomaton root) i (stateIndex root f) s A hd
+  | true =>
+      have hd : (finiteAutomaton root).delta i (C.labeling s) =
+          .var (.diamond (stateIndex root (negate f)) (complement A)) := by
+        simp [finiteAutomaton, hi, deltaSpec, mapPosBool, mapAtom]
+      rw [hd]
+      exact ACGRunOps.accepts_diamond_iff C (finiteAutomaton root) i
+        (stateIndex root (negate f)) s (complement A) hd
+
+/-- The global next induction step: target correctness is an explicit hypothesis. -/
+theorem finite_next_correct_step {P Agt S : Type} [Finite Agt] (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (b : Bool) (A : Agt → Prop) (f : Form P Agt)
+    (hi : candidateLabel root i = .next b A f)
+    (ih : AllTargets (fun j => ∀ t,
+      AcceptsCGSByRunFrom C (finiteAutomaton root) j t ↔ Holds C t (candidateLabel root j))
+      ((finiteAutomaton root).delta i (C.labeling s))) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔ Holds C s (.next b A f) := by
+  have hlocal := finite_local_step C root i s
+  rw [covered_model_iff] at hlocal
+  calc
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔
+        evalPosBool
+          (acgAtomCoverage C (fun x => AcceptsCGSByRunFrom C (finiteAutomaton root) x.1 x.2) s)
+          ((finiteAutomaton root).delta i (C.labeling s)) :=
+      finite_next_root_iff C root i s b A f hi
+    _ ↔ evalPosBool
+          (acgAtomCoverage C (fun x => Holds C x.2 (candidateLabel root x.1)) s)
+          ((finiteAutomaton root).delta i (C.labeling s)) :=
+      eval_coverage_congr_targets C _ _ s _ ih
+    _ ↔ LocalStep C s (candidateLabel root i) := hlocal
+    _ ↔ Holds C s (.next b A f) := by rw [hi]; exact local_next C s b A f
+
+#print axioms finite_conj_acceptance
+#print axioms finite_disj_acceptance
+#print axioms finite_next_root_iff
+#print axioms finite_next_correct_step
+
+
+theorem allTargets_map {Q R Agt : Type} (K : R → Prop) (m : Q → R)
+    (d : PosBool (StrategicAtom Q Agt)) :
+    AllTargets K (mapPosBool (mapAtom m) d) ↔ AllTargets (fun q => K (m q)) d := by
+  induction d with
+  | top => rfl
+  | bot => rfl
+  | var a => cases a <;> rfl
+  | and f g ihf ihg => exact and_congr ihf ihg
+  | or f g ihf ihg => exact and_congr ihf ihg
+
+theorem base_negate {P Agt : Type} (f : Form P Agt) (h : Base f) : Base (negate f) := by
+  cases f <;> simp_all [Base, negate]
+
+/-- Unconditional next correctness when its operand is a constant or literal. -/
+theorem finite_next_base_correct {P Agt S : Type} [Finite Agt] (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (b : Bool) (A : Agt → Prop) (f : Form P Agt)
+    (hi : candidateLabel root i = .next b A f) (hb : Base f) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔ Holds C s (.next b A f) := by
+  apply finite_next_correct_step C root i s b A f hi
+  have ht : AllTargets Base (deltaSpec (.next b A f) (C.labeling s)) := by
+    cases b
+    · exact hb
+    · exact base_negate f hb
+  have hm := allTargets_map Base (candidateLabel root)
+    ((finiteAutomaton root).delta i (C.labeling s))
+  rw [finite_delta_labels, hi] at hm
+  exact allTargets_mono (fun j hj t => finite_base_acceptance C root j t hj) _ (hm.mp ht)
+
+theorem compile_correct_of_next_base {P Agt : Type} (input : ATLForm P Agt)
+    (b : Bool) (A : Agt → Prop) (f : Form P Agt)
+    (hn : normalize input false = .next b A f) (hb : Base f) :
+    Correct input (compile input) := by
+  intro S C hscope s
+  letI : Finite Agt := hscope.2.1
+  change AcceptsCGSByRunFrom C (finiteAutomaton (normalize input false))
+    (finiteAutomaton (normalize input false)).q0 s ↔ models C s input
+  have hi := (finite_initial_label (normalize input false)).trans hn
+  have h := finite_next_base_correct C (normalize input false)
+    (finiteAutomaton (normalize input false)).q0 s b A f hi hb
+  apply h.trans
+  rw [← hn]
+  simpa only [signedTruth, Bool.false_eq_true, ↓reduceIte] using
+    normalize_correct C input false s
+
+theorem compile_ax_prop_correct {P Agt : Type} (A : Agt → Prop) (p : P) :
+    Correct (.ax A (.prop p) : ATLForm P Agt) (compile (.ax A (.prop p))) :=
+  compile_correct_of_next_base (.ax A (.prop p)) false A (.lit false p) rfl True.intro
+
+theorem compile_neg_ax_prop_correct {P Agt : Type} (A : Agt → Prop) (p : P) :
+    Correct (.neg (.ax A (.prop p)) : ATLForm P Agt) (compile (.neg (.ax A (.prop p)))) :=
+  compile_correct_of_next_base (.neg (.ax A (.prop p))) true A (.lit false p) rfl True.intro
+
+#print axioms finite_next_base_correct
+#print axioms compile_ax_prop_correct
+#print axioms compile_neg_ax_prop_correct
+
 end ATLCompilation

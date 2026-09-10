@@ -696,4 +696,55 @@ theorem accepts_or_iff {P Agt S Q : Type} (C : CGS P Agt S)
 #print axioms accepts_and_iff
 #print axioms accepts_or_iff
 
+
+/-- Full acceptance for a box transition, using finite local response enumeration. -/
+theorem accepts_box_iff {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
+    (A : ACG (P → Prop) Agt Q) (q p : Q) (s : S) (coal : Agt → Prop)
+    (hd : A.delta q (C.labeling s) = .var (.box p coal)) :
+    AcceptsCGSByRunFrom C A q s ↔
+      acgAtomCoverage C (fun x => AcceptsCGSByRunFrom C A x.1 x.2) s (.box p coal) := by
+  constructor
+  · intro h
+    have hr := acceptance_root_condition C A q s h
+    simpa only [hd, evalPosBool] using hr
+  · rintro ⟨mu, hmu⟩
+    letI : Finite (CoalitionMove C (complement coal) s) := finite_coalition_moves C _ s
+    obtain ⟨n, ⟨e⟩⟩ := Finite.exists_equiv_fin (CoalitionMove C (complement coal) s)
+    apply accepts_finite_family C A q s n
+      (fun i => (p, C.tau s (combineMoves C coal s mu (e.symm i))))
+      (fun i => hmu (e.symm i))
+    rw [hd]
+    refine ⟨mu, ?_⟩
+    intro nu
+    exact ⟨e nu, by simp only [Equiv.symm_apply_apply]⟩
+
+/-- Responses for diamond may depend on the received complementary move. -/
+theorem accepts_diamond_iff {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
+    (A : ACG (P → Prop) Agt Q) (q p : Q) (s : S) (coal : Agt → Prop)
+    (hd : A.delta q (C.labeling s) = .var (.diamond p coal)) :
+    AcceptsCGSByRunFrom C A q s ↔
+      acgAtomCoverage C (fun x => AcceptsCGSByRunFrom C A x.1 x.2) s (.diamond p coal) := by
+  classical
+  constructor
+  · intro h
+    have hr := acceptance_root_condition C A q s h
+    simpa only [hd, evalPosBool] using hr
+  · intro h
+    let mu (nu : CoalitionMove C (complement coal) s) : CoalitionMove C coal s :=
+      Classical.choose (h nu)
+    have hmu (nu : CoalitionMove C (complement coal) s) :
+        AcceptsCGSByRunFrom C A p (C.tau s (combineMoves C coal s (mu nu) nu)) :=
+      Classical.choose_spec (h nu)
+    letI : Finite (CoalitionMove C (complement coal) s) := finite_coalition_moves C _ s
+    obtain ⟨n, ⟨e⟩⟩ := Finite.exists_equiv_fin (CoalitionMove C (complement coal) s)
+    apply accepts_finite_family C A q s n
+      (fun i => (p, C.tau s (combineMoves C coal s (mu (e.symm i)) (e.symm i))))
+      (fun i => hmu (e.symm i))
+    rw [hd]
+    intro nu
+    exact ⟨mu nu, e nu, by simp only [Equiv.symm_apply_apply]⟩
+
+#print axioms accepts_box_iff
+#print axioms accepts_diamond_iff
+
 end ACGRunOps

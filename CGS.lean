@@ -1,4 +1,5 @@
 import Mathlib.Data.Finite.Defs
+import Mathlib.Data.Fintype.Pi
 
 open Classical
 variable (P Agt S : Type)
@@ -133,6 +134,34 @@ theorem moveOutcome_nonempty (A : Agt → Prop) (s : S)
 
 theorem successor_exists (s : S) : ∃ s', IsSuccessor C s s' :=
   ⟨C.tau s (defaultJointDecision C s), defaultJointDecision C s, rfl⟩
+
+
+
+/-- Local move sets are finite independently of the size of the state space. -/
+theorem finite_local_moves (a : Agt) (s : S) :
+    Finite (Move Agt S C.num_moves a s) := by
+  apply Finite.of_injective
+    (fun m : Move Agt S C.num_moves a s =>
+      (⟨m.val, Nat.lt_succ_of_le m.property.2⟩ : Fin (C.num_moves a s + 1)))
+  intro m k h
+  apply Subtype.ext
+  exact congrArg Fin.val h
+
+/-- Finitely many agents with finite local moves have finitely many coalition moves. -/
+theorem finite_coalition_moves [Finite Agt] (A : Agt → Prop) (s : S) :
+    Finite (CoalitionMove C A s) := by
+  letI (a : Agt) : Finite (Move Agt S C.num_moves a s) := finite_local_moves C a s
+  letI : Finite (JointDecision Agt S C.num_moves s) := by
+    unfold JointDecision
+    infer_instance
+  apply Finite.of_injective (fun mu : CoalitionMove C A s =>
+    combineMoves C A s mu (defaultCoalitionMove C (fun a => ¬ A a) s))
+  intro mu nu h
+  have hr := congrArg (fun d => restrictJoint C s d A) h
+  simpa only [restrict_combine_left] using hr
+
+#print axioms finite_local_moves
+#print axioms finite_coalition_moves
 
 /-- La coalición vacía tiene un único movimiento. -/
 theorem emptyCoalitionMove_unique (s : S)
