@@ -816,3 +816,51 @@ El paso de next general conserva una hipótesis de inducción explícita
 sobre los destinos; las instancias sobre proposiciones y sus negaciones
 son pruebas completas del contrato Correct para esas entradas.
 No se afirma todavía Correct compile para todas las fórmulas ATL.
+
+
+### Corrección completa del fragmento booleano y next
+
+Se incorpora NextFragment para fórmulas normalizadas sin G/U y NextOnly
+para la sintaxis ATL original, con negación arbitraria y next anidado.
+No se cambia la construcción del autómata ni la semántica de aceptación.
+
+negate_nodeCount demuestra que la negación normalizada preserva el tamaño;
+nextFragment_negate preserva el fragmento. nextFragment_targets_decrease
+prueba que cada destino de transición permanece en el fragmento y tiene
+tamaño estrictamente menor. Esto incluye el destino negado de diamond.
+
+finite_nextFragment_correct cierra la inducción fuerte sobre el tamaño
+de la fórmula que etiqueta el estado. Vale para cualquier índice cuya
+etiqueta pertenezca al fragmento, incluso dentro de un autómata de una
+fórmula mayor. Las hipótesis de corrección de todos los destinos se
+descargan mediante esa inducción: no quedan supuestas.
+
+normalize_nextOnly conecta el fragmento de entrada con el normalizado.
+compile_nextOnly_correct demuestra el contrato Correct completo para
+toda entrada NextOnly: aceptación por ejecuciones si y solo si satisfacción
+ATL, para todo CGS del alcance de la tesis y todo estado inicial.
+Se permiten coaliciones distintas y anidamientos arbitrarios de next,
+negaciones y conectores booleanos.
+
+Este resultado no incluye G/U, la equivalencia ejecución-juego ni una
+cota de tiempo del compilador no computable. La cota lineal de estados
+previamente demostrada sigue siendo una obligación distinta del tiempo.
+
+Validación: https://github.com/david-arruga/ATL-LEAN/actions/runs/34465938485
+Commit verificado: 768474bc70d2741de7539170597bf22391d63c7d.
+Introducido en d4bc409cf2eedb0f3c3e0923c40d8566d40810aa.
+lake build terminó correctamente (746 trabajos). Se corrigieron dos
+reducciones explícitas de atomTarget y se eliminaron las instrucciones
+aritméticas que quedaron redundantes. No se cambiaron los enunciados
+ni se añadieron hipótesis. Persisten advertencias de estilo.
+
+Consultas #print axioms:
+- negate_nodeCount: propext.
+- normalize_nextOnly: ninguna.
+- nextFragment_targets_decrease, finite_nextFragment_correct y
+  compile_nextOnly_correct: propext, Classical.choice, Quot.sound.
+
+Las cinco consultas no contienen sorryAx ni axiomas propios del proyecto.
+Siguiente etapa: G/U, cuyos destinos autorreferentes impiden utilizar
+únicamente la disminución estricta del tamaño; requieren los argumentos
+temporales y de aceptación de Büchi correspondientes.
