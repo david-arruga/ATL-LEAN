@@ -1081,3 +1081,72 @@ Consultas #print axioms:
   compile_until_nextOnly_sound: propext, Classical.choice, Quot.sound.
 Las cinco consultas no contienen sorryAx ni axiomas propios del proyecto.
 Persisten advertencias de estilo.
+
+
+### Completeness de U positivo y corrección de U sobre operandos NextOnly
+
+finite_until_root_iff da la equivalencia de aceptación en una raíz U
+positiva. Para el caso objetivo se injerta una ejecución de g; para la
+continuación se injertan una ejecución de f y las ejecuciones de U para
+los resultados del movimiento elegido. La enumeración finita de
+movimientos complementarios produce una familia de tamaño n+1.
+Todas las subejecuciones son aceptantes; accepts_finite_family preserva
+validez y Büchi al añadir la raíz. No se presume aceptación del ciclo.
+
+UntilProgress expresa un sistema de obligaciones con estado observado
+y relación de continuación. finite_until_complete_of_progress construye
+la ejecución por inducción sobre Acc. until_holds_of_progress prueba,
+independientemente de autómatas, que ese mismo certificado implica la
+semántica de U. El certificado no modifica la definición de Holds.
+
+El progreso se DERIVA de una estrategia ganadora:
+- UntilPosition almacena estado, estrategia residual y la prueba de que
+  gana U desde allí.
+- UntilContinuation exige que g aún sea falso, que el siguiente estado
+  sea un resultado del movimiento actual y que la siguiente estrategia
+  sea exactamente strategyAfter de la anterior.
+- until_positions_progress aporta f y las continuaciones ganadoras.
+- residual_strategies_out reconstruye un resultado de la estrategia
+  inicial a partir de movimientos y estrategias residuales coherentes.
+- until_position_accessible: si Acc fallase, se elegiría una cadena infinita
+  de continuaciones. El lema anterior la convierte en un resultado de la
+  estrategia ganadora donde g nunca se cumple, contradiciendo strong until.
+No se sustituye la estrategia en cada paso por una nueva estrategia
+arbitraria. No se presupone finitud de S ni una cota temporal uniforme.
+
+finite_until_complete cierra completeness del caso U positivo, asumiendo
+solo completeness de sus operandos f/g; no mantiene una hipótesis de
+progreso sin demostrar. Junto a finite_until_sound da ambas direcciones
+para este constructor, pendientes únicamente de las IH de los operandos.
+
+finite_until_nextFragment_correct descarga las IH con los resultados
+anteriores. compile_until_nextOnly_correct demuestra el contrato Correct
+COMPLETO para au A f g cuando f y g pertenecen a NextOnly, en todo CGS del
+alcance de la tesis y en cualquier estado inicial.
+
+Pendiente: G, las polaridades temporales negadas y la integración de
+las inducciones para anidamiento temporal general. No se afirma todavía
+Correct para todas las entradas ATL. La equivalencia con el juego de
+aceptación y la cota de tiempo del compilador siguen siendo obligaciones
+separadas.
+
+Validación completa:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34475672777
+Commit verificado: 9ccdb508d7f53526df5e7cf1206ab8326c540a79.
+Construcción por progreso introducida en 08a810e11f962cb781f12db0ab88d76de82b24ea
+y validada separadamente en el run 34474808351. Derivación del progreso y
+corolarios introducidos en e28360a912d95ea8c0f3cdff867d48056e534f1c.
+Se explicitó la premisa semántica del corolario y se corrigió el transporte
+de movimientos dependientes entre historias iguales mediante
+strategyAllows_congr. No se modificaron los enunciados ni las hipótesis.
+lake build terminó correctamente (746 trabajos).
+
+Consultas #print axioms:
+- residual_strategies_out: propext, Quot.sound.
+- finite_until_root_iff, finite_until_complete_of_progress,
+  until_holds_of_progress, finite_until_nextFragment_complete_of_progress,
+  until_positions_progress, until_position_accessible, finite_until_complete,
+  finite_until_nextFragment_correct, compile_until_nextOnly_correct:
+  propext, Classical.choice, Quot.sound.
+Las diez consultas no contienen sorryAx ni axiomas propios del proyecto.
+Persisten advertencias de estilo.
