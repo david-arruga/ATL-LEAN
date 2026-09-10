@@ -1693,4 +1693,162 @@ theorem finite_until_nextFragment_complete_of_progress
 #print axioms until_holds_of_progress
 #print axioms finite_until_nextFragment_complete_of_progress
 
+
+-- Deriving progress from the original history-dependent winning strategy.
+
+/-- Compatible successive residual strategies determine an outcome of the first one. -/
+theorem residual_strategies_out {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (states : Nat → S) (strategies : Nat → Strategy C A)
+    (hres : ∀ n, strategyAfter C A (strategies n) (states n) = strategies (n + 1))
+    (hmove : ∀ n, moveOutcome C A (states n)
+      (strategies n [states n] (by simp)) (states (n + 1))) :
+    out_paths C A (states 0) (strategies 0) states := by
+  have allowed : ∀ n k, strategyAllows C A (strategies k)
+      (pathHistory (fun j => states (k + j)) n) (history_not_empty _ _)
+      (states (k + n + 1)) := by
+    intro n
+    induction n with
+    | zero =>
+      intro k
+      simpa only [pathHistory_zero, Nat.add_zero] using hmove k
+    | succ n ih =>
+      intro k
+      have heq : (fun j => states (k + j)) =
+          prependPath (states k) (fun j => states (k + 1 + j)) := by
+        funext j
+        cases j with
+        | zero => simp [prependPath]
+        | succ j => simp [prependPath, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
+      have hh : pathHistory (fun j => states (k + j)) (n + 1) =
+          states k :: pathHistory (fun j => states (k + 1 + j)) n := by
+        rw [heq, pathHistory_prepend]
+      apply (strategyAllows_congr C A (strategies k)
+        (history_not_empty _ _) (by simp) hh (states (k + (n + 1) + 1))).mpr
+      apply (strategyAfter_allows C A (strategies k) (states k)
+        (pathHistory (fun j => states (k + 1 + j)) n)
+        (history_not_empty _ _) (states (k + (n + 1) + 1))).mp
+      rw [hres k]
+      simpa only [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using ih (k + 1)
+  refine ⟨rfl, ?_⟩
+  intro n
+  simpa only [Nat.zero_add] using allowed n 0
+
+/-- A position retains its entire residual strategy, not just a CGS state. -/
+structure UntilPosition {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (f g : Form P Agt) where
+  state : S
+  strategy : Strategy C A
+  wins : ∀ path, out_paths C A state strategy path →
+    PathUntil (fun t => Holds C t f) (fun t => Holds C t g) path
+
+def UntilContinuation {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (child parent : UntilPosition C A f g) : Prop :=
+  ¬ Holds C parent.state g ∧
+  moveOutcome C A parent.state (parent.strategy [parent.state] (by simp)) child.state ∧
+  child.strategy = strategyAfter C A parent.strategy parent.state
+
+theorem until_positions_progress {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (f g : Form P Agt) :
+    UntilProgress C A f g (fun x : UntilPosition C A f g => x.state)
+      (UntilContinuation C A f g) := by
+  classical
+  intro x
+  by_cases hg : Holds C x.state g
+  · exact Or.inl hg
+  have hf : Holds C x.state f := by
+    obtain ⟨path, hout⟩ := out_paths_nonempty C A x.state x.strategy
+    obtain ⟨n, hn, hbefore⟩ := x.wins path hout
+    cases n with
+    | zero => exact False.elim (hg (by simpa only [hout.1] using hn))
+    | succ n => simpa only [hout.1] using hbefore 0 (Nat.zero_lt_succ n)
+  refine Or.inr ⟨hf, x.strategy [x.state] (by simp), ?_⟩
+  intro t ht
+  let y : UntilPosition C A f g :=
+    ⟨t, strategyAfter C A x.strategy x.state,
+      until_strategy_after C A x.strategy x.state t
+        (fun u => Holds C u f) (fun u => Holds C u g) x.wins hg ht⟩
+  exact ⟨y, ⟨hg, ht, rfl⟩, rfl⟩
+
+/-- An infinite continuation chain would be a losing outcome of a winning strategy. -/
+theorem until_position_accessible {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (f g : Form P Agt) (x : UntilPosition C A f g) :
+    Acc (UntilContinuation C A f g) x := by
+  classical
+  by_contra hx
+  let Bad := {y : UntilPosition C A f g // ¬ Acc (UntilContinuation C A f g) y}
+  let start : Bad := ⟨x, hx⟩
+  have next_exists (y : Bad) :
+      ∃ z : Bad, UntilContinuation C A f g z.val y.val := by
+    obtain ⟨z, hz, hn⟩ :=
+      inaccessible_has_predecessor (UntilContinuation C A f g) y.val y.property
+    exact ⟨⟨z, hn⟩, hz⟩
+  let next : Bad → Bad := fun y => Classical.choose (next_exists y)
+  have next_spec (y : Bad) : UntilContinuation C A f g (next y).val y.val :=
+    Classical.choose_spec (next_exists y)
+  let walk : Nat → Bad := Nat.rec start (fun _ y => next y)
+  let states : Nat → S := fun n => (walk n).val.state
+  let strategies : Nat → Strategy C A := fun n => (walk n).val.strategy
+  have hres : ∀ n, strategyAfter C A (strategies n) (states n) = strategies (n + 1) :=
+    fun n => (next_spec (walk n)).2.2.symm
+  have hmove : ∀ n, moveOutcome C A (states n)
+      (strategies n [states n] (by simp)) (states (n + 1)) :=
+    fun n => (next_spec (walk n)).2.1
+  have hout := residual_strategies_out C A states strategies hres hmove
+  obtain ⟨n, hn, _⟩ := x.wins states hout
+  exact (next_spec (walk n)).1 hn
+
+/-- Full completeness step for positive until, with only operand completeness assumed. -/
+theorem finite_until_complete {P Agt S : Type} [Finite Agt] (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (hi : candidateLabel root i = .until false A f g)
+    (ihf : ∀ j t, candidateLabel root j = f →
+      Holds C t f → AcceptsCGSByRunFrom C (finiteAutomaton root) j t)
+    (ihg : ∀ j t, candidateLabel root j = g →
+      Holds C t g → AcceptsCGSByRunFrom C (finiteAutomaton root) j t)
+    (h : Holds C s (.until false A f g)) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s := by
+  obtain ⟨F, hF⟩ := h
+  let x : UntilPosition C A f g := ⟨s, F, hF⟩
+  exact finite_until_complete_of_progress C root A f g
+    (fun y : UntilPosition C A f g => y.state) (UntilContinuation C A f g)
+    (until_positions_progress C A f g) ihf ihg x
+    (until_position_accessible C A f g x) i hi
+
+theorem finite_until_nextFragment_correct {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f g : Form P Agt)
+    (hi : candidateLabel root i = .until false A f g)
+    (hf : NextFragment f) (hg : NextFragment g) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) i s ↔ Holds C s (.until false A f g) := by
+  constructor
+  · exact finite_until_nextFragment_sound C root i s A f g hi hf hg
+  · apply finite_until_complete C root i s A f g hi
+    · intro j t hj ht
+      apply (finite_nextFragment_correct C root j t (by rw [hj]; exact hf)).mpr
+      simpa only [hj] using ht
+    · intro j t hj ht
+      apply (finite_nextFragment_correct C root j t (by rw [hj]; exact hg)).mpr
+      simpa only [hj] using ht
+
+/-- The full Correct contract for until with Boolean/next operands. -/
+theorem compile_until_nextOnly_correct {P Agt : Type} (A : Agt → Prop)
+    (f g : ATLForm P Agt) (hf : NextOnly f) (hg : NextOnly g) :
+    Correct (.au A f g) (compile (.au A f g)) := by
+  intro S C hscope s
+  letI : Finite Agt := hscope.2.1
+  have h := finite_until_nextFragment_correct C (normalize (.au A f g) false)
+    (finiteAutomaton (normalize (.au A f g) false)).q0 s A
+    (normalize f false) (normalize g false) (finite_initial_label _)
+    (normalize_nextOnly f false hf) (normalize_nextOnly g false hg)
+  exact h.trans (normalize_correct C (.au A f g) false s)
+
+#print axioms residual_strategies_out
+#print axioms until_positions_progress
+#print axioms until_position_accessible
+#print axioms finite_until_complete
+#print axioms finite_until_nextFragment_correct
+#print axioms compile_until_nextOnly_correct
+
 end ATLCompilation
