@@ -351,3 +351,269 @@ theorem acgE_bot_iff {P Agt S Q : Type} (C : CGS P Agt S)
 #print axioms acg_positional_implies_history
 #print axioms acg_box_response_iff
 #print axioms acg_diamond_response_iff
+
+
+-- =====================================================================
+-- 4. EXTRACTION AND FINITE GRAFTING OF RUNS
+-- =====================================================================
+
+namespace ACGRunOps
+
+def child {L : Type} (r : RunTree L) (i : Nat) (hi : r.nodes [i]) : RunTree L where
+  nodes xs := r.nodes (i :: xs)
+  root := hi
+  parent_closed xs j h := r.parent_closed (i :: xs) j h
+  sibling_closed xs j k hkj h := r.sibling_closed (i :: xs) j k hkj h
+  label xs := r.label (i :: xs)
+
+def liftBranch (i : Nat) (b : Nat → List Nat) : Nat → List Nat
+  | 0 => []
+  | n + 1 => i :: b n
+
+theorem lift_is_branch {L : Type} (r : RunTree L) (i : Nat) (hi : r.nodes [i])
+    (b : Nat → List Nat) (hb : RunBranch (child r i hi) b) :
+    RunBranch r (liftBranch i b) := by
+  refine ⟨rfl, ?_, ?_⟩
+  · intro n
+    cases n with
+    | zero => exact r.root
+    | succ n => exact hb.2.1 n
+  · intro n
+    cases n with
+    | zero => exact ⟨i, by simp [liftBranch, hb.1]⟩
+    | succ n =>
+        obtain ⟨j, hj⟩ := hb.2.2 n
+        exact ⟨j, by simpa only [liftBranch, List.cons_append] using congrArg (List.cons i) hj⟩
+
+/-- Every infinite branch chooses exactly one first child and remains below it. -/
+theorem branch_tail {L : Type} (r : RunTree L) (b : Nat → List Nat)
+    (hb : RunBranch r b) :
+    ∃ (i : Nat) (hi : r.nodes [i]),
+      RunBranch (child r i hi) (fun n => (b (n + 1)).tail) ∧
+      ∀ n, b (n + 1) = i :: (b (n + 1)).tail := by
+  obtain ⟨i, hfirst⟩ := hb.2.2 0
+  have hfirst' : b 1 = [i] := by simpa only [hb.1, List.nil_append] using hfirst
+  have hi : r.nodes [i] := by rw [← hfirst']; exact hb.2.1 1
+  have hpref : ∀ n, ∃ xs, b (n + 1) = i :: xs := by
+    intro n
+    induction n with
+    | zero => exact ⟨[], hfirst'⟩
+    | succ n ih =>
+        obtain ⟨xs, hx⟩ := ih
+        obtain ⟨j, hj⟩ := hb.2.2 (n + 1)
+        exact ⟨xs ++ [j], by simpa only [hx, List.cons_append] using hj⟩
+  have heq (n : Nat) : b (n + 1) = i :: (b (n + 1)).tail := by
+    obtain ⟨xs, hx⟩ := hpref n
+    simp only [hx, List.tail_cons]
+  refine ⟨i, hi, ⟨?_, ?_, ?_⟩, heq⟩
+  · simp [hfirst']
+  · intro n
+    change r.nodes (i :: (b (n + 1)).tail)
+    rw [← heq n]
+    exact hb.2.1 (n + 1)
+  · intro n
+    obtain ⟨j, hj⟩ := hb.2.2 (n + 1)
+    refine ⟨j, ?_⟩
+    have ht := congrArg List.tail hj
+    simpa only [heq n, List.cons_append, List.tail_cons] using ht
+
+def Buchi {L : Type} (F : L → Prop) (r : RunTree L) : Prop :=
+  ∀ b, RunBranch r b → buchiCondition F (fun n => r.label (b n))
+
+theorem buchi_child {L : Type} (F : L → Prop) (r : RunTree L)
+    (i : Nat) (hi : r.nodes [i]) (h : Buchi F r) : Buchi F (child r i hi) := by
+  intro b hb n
+  obtain ⟨m, hm, hF⟩ := h (liftBranch i b) (lift_is_branch r i hi b hb) (n + 1)
+  cases m with
+  | zero => omega
+  | succ m =>
+      exact ⟨m, by omega, hF⟩
+
+/-- Finite grafting includes n=0, which creates a legal leaf when delta allows it. -/
+def graft {L : Type} (q : L) (n : Nat) (rs : Fin n → RunTree L) : RunTree L where
+  nodes
+    | [] => True
+    | i :: xs => ∃ hi : i < n, (rs ⟨i, hi⟩).nodes xs
+  root := True.intro
+  parent_closed := by
+    intro xs j h
+    cases xs with
+    | nil => trivial
+    | cons i xs =>
+        obtain ⟨hi, hn⟩ := h
+        exact ⟨hi, (rs ⟨i, hi⟩).parent_closed xs j hn⟩
+  sibling_closed := by
+    intro xs j k hkj h
+    cases xs with
+    | nil =>
+        obtain ⟨hj, _⟩ := h
+        exact ⟨Nat.lt_trans hkj hj, (rs ⟨k, Nat.lt_trans hkj hj⟩).root⟩
+    | cons i xs =>
+        obtain ⟨hi, hn⟩ := h
+        exact ⟨hi, (rs ⟨i, hi⟩).sibling_closed xs j k hkj hn⟩
+  label
+    | [] => q
+    | i :: xs => if hi : i < n then (rs ⟨i, hi⟩).label xs else q
+
+@[simp] theorem graft_label_cons {L : Type} (q : L) (n : Nat)
+    (rs : Fin n → RunTree L) (i : Fin n) (xs : List Nat) :
+    (graft q n rs).label (i.val :: xs) = (rs i).label xs := by
+  simp [graft, i.isLt]
+
+@[simp] theorem graft_nodes_cons {L : Type} (q : L) (n : Nat)
+    (rs : Fin n → RunTree L) (i : Fin n) (xs : List Nat) :
+    (graft q n rs).nodes (i.val :: xs) ↔ (rs i).nodes xs := by
+  simp [graft, i.isLt]
+
+theorem buchi_graft {L : Type} (F : L → Prop) (q : L) (n : Nat)
+    (rs : Fin n → RunTree L) (h : ∀ i, Buchi F (rs i)) :
+    Buchi F (graft q n rs) := by
+  intro b hb k
+  obtain ⟨i, hi, htail, heq⟩ := branch_tail (graft q n rs) b hb
+  obtain ⟨hin, _⟩ := hi
+  let idx : Fin n := ⟨i, hin⟩
+  have hr : RunBranch (rs idx) (fun m => (b (m + 1)).tail) := by
+    refine ⟨htail.1, ?_, htail.2.2⟩
+    intro m
+    have hn := htail.2.1 m
+    change (graft q n rs).nodes (idx.val :: (b (m + 1)).tail) at hn
+    exact (graft_nodes_cons q n rs idx _).mp hn
+  obtain ⟨m, hm, hF⟩ := h idx _ hr k
+  refine ⟨m + 1, by omega, ?_⟩
+  rw [heq m]
+  change F ((graft q n rs).label (idx.val :: (b (m + 1)).tail))
+  rw [graft_label_cons]
+  exact hF
+
+theorem child_labels {L : Type} (r : RunTree L) (i : Nat) (hi : r.nodes [i])
+    (xs : List Nat) :
+    runChildLabels (child r i hi) xs = runChildLabels r (i :: xs) := rfl
+
+theorem graft_child_labels {L : Type} (q : L) (n : Nat)
+    (rs : Fin n → RunTree L) (i : Fin n) (xs : List Nat) :
+    runChildLabels (graft q n rs) (i.val :: xs) = runChildLabels (rs i) xs := by
+  funext x
+  apply propext
+  simp only [runChildLabels, List.cons_append, graft_nodes_cons, graft_label_cons]
+
+theorem graft_root_labels {L : Type} (q : L) (n : Nat)
+    (rs : Fin n → RunTree L) :
+    runChildLabels (graft q n rs) [] = fun x => ∃ i : Fin n, (rs i).label [] = x := by
+  funext x
+  apply propext
+  constructor
+  · rintro ⟨i, hi, hl⟩
+    obtain ⟨hin, _⟩ := hi
+    refine ⟨⟨i, hin⟩, ?_⟩
+    simpa [graft, hin] using hl
+  · rintro ⟨i, hi⟩
+    refine ⟨i.val, ?_, ?_⟩
+    · exact ⟨i.isLt, (rs i).root⟩
+    · simpa only [List.nil_append, graft_label_cons] using hi
+
+theorem valid_child {P Agt S Q : Type} (C : CGS P Agt S)
+    (A : ACG (P → Prop) Agt Q) (q : Q) (s : S) (r : ACGRun Q S)
+    (hv : validACGRunFrom C A q s r) (i : Nat) (hi : r.nodes [i]) :
+    validACGRunFrom C A (r.label [i]).1 (r.label [i]).2 (child r i hi) := by
+  refine ⟨by simp [child], ?_⟩
+  intro xs hx
+  exact hv.2 (i :: xs) hx
+
+theorem accepting_child {P Agt S Q : Type}
+    (A : ACG (P → Prop) Agt Q) (r : ACGRun Q S)
+    (i : Nat) (hi : r.nodes [i]) (ha : acceptingACGRun A r) :
+    acceptingACGRun A (child r i hi) :=
+  buchi_child (fun x : Q × S => A.B x.1) r i hi ha
+
+/-- Each actual child of an accepting run starts an accepting sub-run. -/
+theorem child_accepts {P Agt S Q : Type} (C : CGS P Agt S)
+    (A : ACG (P → Prop) Agt Q) (q : Q) (s : S) (r : ACGRun Q S)
+    (hv : validACGRunFrom C A q s r) (ha : acceptingACGRun A r)
+    (x : Q × S) (hx : runChildLabels r [] x) :
+    AcceptsCGSByRunFrom C A x.1 x.2 := by
+  obtain ⟨i, hi, hl⟩ := hx
+  change r.nodes [i] at hi
+  change r.label [i] = x at hl
+  subst x
+  exact ⟨child r i hi, valid_child C A q s r hv i hi, accepting_child A r i hi ha⟩
+
+theorem coverage_mono {P Agt S Q : Type} (C : CGS P Agt S)
+    (L K : Q × S → Prop) (h : ∀ x, L x → K x) (s : S) (a : StrategicAtom Q Agt) :
+    acgAtomCoverage C L s a → acgAtomCoverage C K s a := by
+  cases a with
+  | silent q => exact h (q, s)
+  | box q A =>
+      rintro ⟨mu, hmu⟩
+      exact ⟨mu, fun nu => h _ (hmu nu)⟩
+  | diamond q A =>
+      intro hnu nu
+      obtain ⟨mu, hmu⟩ := hnu nu
+      exact ⟨mu, h _ hmu⟩
+
+/-- Necessity of the root transition, with acceptance as the successor valuation. -/
+theorem acceptance_root_condition {P Agt S Q : Type} (C : CGS P Agt S)
+    (A : ACG (P → Prop) Agt Q) (q : Q) (s : S)
+    (h : AcceptsCGSByRunFrom C A q s) :
+    evalPosBool (acgAtomCoverage C (fun x => AcceptsCGSByRunFrom C A x.1 x.2) s)
+      (A.delta q (C.labeling s)) := by
+  obtain ⟨r, hv, ha⟩ := h
+  obtain ⟨H, hH, hcover⟩ := hv.2 [] r.root
+  rw [hv.1] at hH
+  change evalPosBool H (A.delta q (C.labeling s)) at hH
+  apply evalPosBool_mono (fun a hHa => ?_) _ hH
+  have hc := hcover a hHa
+  rw [hv.1] at hc
+  exact coverage_mono C (runChildLabels r [])
+    (fun x => AcceptsCGSByRunFrom C A x.1 x.2)
+    (fun x hx => child_accepts C A q s r hv ha x hx) s a hc
+
+/-- Finite assembly: the only new validity obligation is at the added root. -/
+theorem valid_graft {P Agt S Q : Type} (C : CGS P Agt S)
+    (A : ACG (P → Prop) Agt Q) (q : Q) (s : S)
+    (n : Nat) (rs : Fin n → ACGRun Q S)
+    (hv : ∀ i, validACGRunFrom C A ((rs i).label []).1 ((rs i).label []).2 (rs i))
+    (hroot : evalPosBool
+      (acgAtomCoverage C (fun x => ∃ i : Fin n, (rs i).label [] = x) s)
+      (A.delta q (C.labeling s))) :
+    validACGRunFrom C A q s (graft (q, s) n rs) := by
+  refine ⟨rfl, ?_⟩
+  intro xs hx
+  cases xs with
+  | nil =>
+      refine ⟨acgAtomCoverage C (runChildLabels (graft (q, s) n rs) []) s, ?_, ?_⟩
+      · simpa only [graft_root_labels] using hroot
+      · exact fun _ ha => ha
+  | cons i xs =>
+      obtain ⟨hin, hxs⟩ := hx
+      let idx : Fin n := ⟨i, hin⟩
+      obtain ⟨H, hH, hcov⟩ := (hv idx).2 xs hxs
+      refine ⟨H, ?_, ?_⟩
+      · change evalPosBool H
+          (A.delta ((graft (q, s) n rs).label (idx.val :: xs)).1
+            (C.labeling ((graft (q, s) n rs).label (idx.val :: xs)).2))
+        simpa only [graft_label_cons] using hH
+      · intro a ha
+        change acgAtomCoverage C (runChildLabels (graft (q, s) n rs) (idx.val :: xs))
+          ((graft (q, s) n rs).label (idx.val :: xs)).2 a
+        rw [graft_child_labels, graft_label_cons]
+        exact hcov a ha
+
+theorem accepts_graft {P Agt S Q : Type} (C : CGS P Agt S)
+    (A : ACG (P → Prop) Agt Q) (q : Q) (s : S)
+    (n : Nat) (rs : Fin n → ACGRun Q S)
+    (hv : ∀ i, validACGRunFrom C A ((rs i).label []).1 ((rs i).label []).2 (rs i))
+    (ha : ∀ i, acceptingACGRun A (rs i))
+    (hroot : evalPosBool
+      (acgAtomCoverage C (fun x => ∃ i : Fin n, (rs i).label [] = x) s)
+      (A.delta q (C.labeling s))) :
+    AcceptsCGSByRunFrom C A q s :=
+  ⟨graft (q, s) n rs, valid_graft C A q s n rs hv hroot,
+    buchi_graft (fun x : Q × S => A.B x.1) (q, s) n rs ha⟩
+
+#print axioms buchi_child
+#print axioms buchi_graft
+#print axioms child_accepts
+#print axioms acceptance_root_condition
+#print axioms accepts_graft
+
+end ACGRunOps
