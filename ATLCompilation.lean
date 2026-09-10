@@ -1864,4 +1864,136 @@ theorem compile_until_nextOnly_correct {P Agt : Type} (A : Agt → Prop)
 #print axioms finite_until_nextFragment_correct
 #print axioms compile_until_nextOnly_correct
 
+
+-- Soundness of positive globally by a preserved semantic invariant.
+
+/-- A state-based choice is used inside the existing history-strategy type.
+This constructs a particular strategy, without restricting the general semantics. -/
+noncomputable def preservingStrategy {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (W : S → Prop)
+    (hstep : ∀ s, W s → ∃ mu : CoalitionMove C A s,
+      ∀ t, moveOutcome C A s mu t → W t) : Strategy C A := by
+  classical
+  intro h hne
+  exact if hw : W (h.getLast hne) then Classical.choose (hstep (h.getLast hne) hw)
+    else defaultCoalitionMove C A (h.getLast hne)
+
+theorem preservingStrategy_step {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (W : S → Prop)
+    (hstep : ∀ s, W s → ∃ mu : CoalitionMove C A s,
+      ∀ t, moveOutcome C A s mu t → W t)
+    (h : List S) (hne : h ≠ []) (hw : W (h.getLast hne)) (t : S)
+    (ht : strategyAllows C A (preservingStrategy C A W hstep) h hne t) :
+    W t := by
+  classical
+  apply Classical.choose_spec (hstep (h.getLast hne) hw) t
+  simpa only [strategyAllows, preservingStrategy, dif_pos hw] using ht
+
+/-- Every outcome stays in W at every finite position. -/
+theorem preservingStrategy_invariant {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (W : S → Prop)
+    (hstep : ∀ s, W s → ∃ mu : CoalitionMove C A s,
+      ∀ t, moveOutcome C A s mu t → W t)
+    (s : S) (hs : W s) (path : Path S)
+    (hout : out_paths C A s (preservingStrategy C A W hstep) path) :
+    ∀ n, W (path n) := by
+  intro n
+  induction n with
+  | zero => simpa only [hout.1] using hs
+  | succ n ih =>
+    exact preservingStrategy_step C A W hstep (pathHistory path n)
+      (history_not_empty path n) (by simpa only [pathHistory_getLast] using ih)
+      (path (n + 1)) (hout.2 n)
+
+/-- Semantic invariant rule for globally, proved directly from strategies and outcomes. -/
+theorem globally_of_invariant {P Agt S : Type} (C : CGS P Agt S)
+    (A : Agt → Prop) (f : Form P Agt) (W : S → Prop)
+    (hgood : ∀ s, W s → Holds C s f)
+    (hstep : ∀ s, W s → ∃ mu : CoalitionMove C A s,
+      ∀ t, moveOutcome C A s mu t → W t)
+    (s : S) (hs : W s) :
+    Holds C s (.globally false A f) := by
+  refine ⟨preservingStrategy C A W hstep, ?_⟩
+  intro path hout n
+  exact hgood (path n) (preservingStrategy_invariant C A W hstep s hs path hout n)
+
+/-- Acceptance of G yields its operand and an enforceable accepting G continuation.
+No soundness assumption about G is used here. -/
+theorem finite_globally_acceptance_step {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f : Form P Agt)
+    (hi : candidateLabel root i = .globally false A f)
+    (ha : AcceptsCGSByRunFrom C (finiteAutomaton root) i s) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) (stateIndex root f) s ∧
+      ∃ mu : CoalitionMove C A s, ∀ t, moveOutcome C A s mu t →
+        AcceptsCGSByRunFrom C (finiteAutomaton root)
+          (stateIndex root (.globally false A f)) t := by
+  have h := ACGRunOps.acceptance_root_condition C (finiteAutomaton root) i s ha
+  have hd : (finiteAutomaton root).delta i (C.labeling s) =
+      .and (.var (.silent (stateIndex root f)))
+        (.var (.box (stateIndex root (.globally false A f)) A)) := by
+    simp [finiteAutomaton, hi, deltaSpec, mapPosBool, mapAtom]
+  rw [hd] at h
+  exact ⟨h.1, (acg_box_coverage_iff C
+    (fun x => AcceptsCGSByRunFrom C (finiteAutomaton root) x.1 x.2)
+    s (stateIndex root (.globally false A f)) A).mp h.2⟩
+
+/-- Global soundness for G with only operand soundness as an explicit hypothesis. -/
+theorem finite_globally_sound {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f : Form P Agt)
+    (hi : candidateLabel root i = .globally false A f)
+    (ihf : ∀ j t, candidateLabel root j = f →
+      AcceptsCGSByRunFrom C (finiteAutomaton root) j t → Holds C t f)
+    (ha : AcceptsCGSByRunFrom C (finiteAutomaton root) i s) :
+    Holds C s (.globally false A f) := by
+  let W : S → Prop := fun t => ∃ j : CandidateIndex root,
+    candidateLabel root j = .globally false A f ∧
+      AcceptsCGSByRunFrom C (finiteAutomaton root) j t
+  have hclosed : ∀ t, W t →
+      Holds C t f ∧ ∃ mu : CoalitionMove C A t,
+        ∀ u, moveOutcome C A t mu u → W u := by
+    rintro t ⟨j, hj, hacc⟩
+    have ht := delta_targets_closed root (candidateLabel root j)
+      (candidateLabel_mem root j) (C.labeling t)
+    rw [hj] at ht
+    change (f ∈ closureCandidates root) ∧ (.globally false A f ∈ closureCandidates root) at ht
+    have hfl := stateIndex_label root f ht.1
+    have hgl := stateIndex_label root (.globally false A f) ht.2
+    obtain ⟨hf, mu, hmu⟩ := finite_globally_acceptance_step C root j t A f hj hacc
+    exact ⟨ihf _ _ hfl hf, mu, fun u hu => ⟨_, hgl, hmu u hu⟩⟩
+  exact globally_of_invariant C A f W (fun t ht => (hclosed t ht).1)
+    (fun t ht => (hclosed t ht).2) s ⟨i, hi, ha⟩
+
+theorem finite_globally_nextFragment_sound {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (A : Agt → Prop) (f : Form P Agt)
+    (hi : candidateLabel root i = .globally false A f) (hf : NextFragment f)
+    (ha : AcceptsCGSByRunFrom C (finiteAutomaton root) i s) :
+    Holds C s (.globally false A f) := by
+  apply finite_globally_sound C root i s A f hi ?_ ha
+  intro j t hj hacc
+  have h := (finite_nextFragment_correct C root j t (by rw [hj]; exact hf)).mp hacc
+  simpa only [hj] using h
+
+theorem compile_globally_nextOnly_sound {P Agt S : Type} (C : CGS P Agt S)
+    (hscope : C.InThesisScope) (s : S) (A : Agt → Prop) (f : ATLForm P Agt)
+    (hf : NextOnly f)
+    (ha : AcceptsCGSByRunFrom C (compile (.ag A f)).automaton
+      (compile (.ag A f)).automaton.q0 s) :
+    models C s (.ag A f) := by
+  letI : Finite Agt := hscope.2.1
+  have h := finite_globally_nextFragment_sound C (normalize (.ag A f) false)
+    (finiteAutomaton (normalize (.ag A f) false)).q0 s A (normalize f false)
+    (finite_initial_label _) (normalize_nextOnly f false hf) ha
+  exact (normalize_correct C (.ag A f) false s).mp h
+
+#print axioms preservingStrategy_step
+#print axioms preservingStrategy_invariant
+#print axioms globally_of_invariant
+#print axioms finite_globally_acceptance_step
+#print axioms finite_globally_sound
+#print axioms finite_globally_nextFragment_sound
+#print axioms compile_globally_nextOnly_sound
+
 end ATLCompilation
