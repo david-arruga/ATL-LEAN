@@ -202,4 +202,244 @@ theorem normalize_neg_or_bot {P Agt : Type} :
 #print axioms normalize_size_le
 #print axioms input_candidates_bound
 
+-- Finite closure and indexed compilation.
+
+theorem negate_mem_candidates {P Agt : Type} (f : Form P Agt) :
+    negate f ∈ closureCandidates f := by
+  cases f <;> simp [closureCandidates]
+
+theorem candidates_negate_iff {P Agt : Type} (f q : Form P Agt) :
+    q ∈ closureCandidates (negate f) ↔ q ∈ closureCandidates f := by
+  induction f generalizing q <;>
+    simp_all [closureCandidates, negate, negate_involutive,
+      or_comm, or_left_comm, or_assoc]
+
+theorem candidates_globally_polarity {P Agt : Type} (b : Bool)
+    (A : Agt → Prop) (f q : Form P Agt) :
+    q ∈ closureCandidates (.globally false A f) ↔
+      q ∈ closureCandidates (.globally b A f) := by
+  cases b <;> simp [closureCandidates, negate, or_comm, or_left_comm, or_assoc]
+
+theorem candidates_until_polarity {P Agt : Type} (b : Bool)
+    (A : Agt → Prop) (f g q : Form P Agt) :
+    q ∈ closureCandidates (.until false A f g) ↔
+      q ∈ closureCandidates (.until b A f g) := by
+  cases b <;> simp [closureCandidates, negate, or_comm, or_left_comm, or_assoc]
+
+/-- Every candidate's entire candidate list stays inside the original list. -/
+theorem candidates_trans {P Agt : Type} (f q r : Form P Agt)
+    (hq : q ∈ closureCandidates f) (hr : r ∈ closureCandidates q) :
+    r ∈ closureCandidates f := by
+  induction f generalizing q r with
+  | truth b =>
+      simp only [closureCandidates, List.mem_cons, List.mem_nil, or_false] at hq
+      rcases hq with rfl | rfl
+      · exact hr
+      · exact (candidates_negate_iff _ _).mp hr
+  | lit b p =>
+      simp only [closureCandidates, List.mem_cons, List.mem_nil, or_false] at hq
+      rcases hq with rfl | rfl
+      · exact hr
+      · exact (candidates_negate_iff _ _).mp hr
+  | conj f g ihf ihg =>
+      simp only [closureCandidates, List.mem_cons, List.mem_append] at hq
+      rcases hq with rfl | rfl | hq | hq
+      · exact hr
+      · exact (candidates_negate_iff _ _).mp hr
+      · have h := ihf q r hq hr
+        simp [closureCandidates, h]
+      · have h := ihg q r hq hr
+        simp [closureCandidates, h]
+  | disj f g ihf ihg =>
+      simp only [closureCandidates, List.mem_cons, List.mem_append] at hq
+      rcases hq with rfl | rfl | hq | hq
+      · exact hr
+      · exact (candidates_negate_iff _ _).mp hr
+      · have h := ihf q r hq hr
+        simp [closureCandidates, h]
+      · have h := ihg q r hq hr
+        simp [closureCandidates, h]
+  | next b A f ih =>
+      simp only [closureCandidates, List.mem_cons] at hq
+      rcases hq with rfl | rfl | hq
+      · exact hr
+      · exact (candidates_negate_iff _ _).mp hr
+      · have h := ih q r hq hr
+        simp [closureCandidates, h]
+  | globally b A f ih =>
+      simp only [closureCandidates, List.mem_cons] at hq
+      rcases hq with rfl | rfl | rfl | rfl | hq
+      · exact hr
+      · exact (candidates_negate_iff _ _).mp hr
+      · simp only [closureCandidates, List.mem_cons, negate, Bool.not_false] at hr
+        rcases hr with rfl | rfl | hr
+        · simp [closureCandidates]
+        · simp [closureCandidates]
+        · exact (candidates_globally_polarity b A f r).mp hr
+      · simp only [closureCandidates, List.mem_cons, negate, Bool.not_true] at hr
+        rcases hr with rfl | rfl | hr
+        · simp [closureCandidates]
+        · simp [closureCandidates]
+        · exact (candidates_globally_polarity b A f r).mp hr
+      · have h := ih q r hq hr
+        simp [closureCandidates, h]
+  | «until» b A f g ihf ihg =>
+      simp only [closureCandidates, List.mem_cons, List.mem_append] at hq
+      rcases hq with rfl | rfl | rfl | rfl | hq | hq
+      · exact hr
+      · exact (candidates_negate_iff _ _).mp hr
+      · simp only [closureCandidates, List.mem_cons, negate, Bool.not_false] at hr
+        rcases hr with rfl | rfl | hr
+        · simp [closureCandidates]
+        · simp [closureCandidates]
+        · exact (candidates_until_polarity b A f g r).mp hr
+      · simp only [closureCandidates, List.mem_cons, negate, Bool.not_true] at hr
+        rcases hr with rfl | rfl | hr
+        · simp [closureCandidates]
+        · simp [closureCandidates]
+        · exact (candidates_until_polarity b A f g r).mp hr
+      · have h := ihf q r hq hr
+        simp [closureCandidates, h]
+      · have h := ihg q r hq hr
+        simp [closureCandidates, h]
+
+def atomTarget {Q Agt : Type} : StrategicAtom Q Agt → Q
+  | .silent q | .box q _ | .diamond q _ => q
+
+/-- Both Boolean branches are checked, including branches not chosen by a run. -/
+def AllTargets {Q Agt : Type} (K : Q → Prop) :
+    PosBool (StrategicAtom Q Agt) → Prop
+  | .top | .bot => True
+  | .var a => K (atomTarget a)
+  | .and f g | .or f g => AllTargets K f ∧ AllTargets K g
+
+theorem allTargets_mono {Q Agt : Type} {K L : Q → Prop}
+    (h : ∀ q, K q → L q) (d : PosBool (StrategicAtom Q Agt)) :
+    AllTargets K d → AllTargets L d := by
+  induction d with
+  | top => exact id
+  | bot => exact id
+  | var a => exact h (atomTarget a)
+  | and f g ihf ihg => exact fun hx => ⟨ihf hx.1, ihg hx.2⟩
+  | or f g ihf ihg => exact fun hx => ⟨ihf hx.1, ihg hx.2⟩
+
+theorem delta_targets_local {P Agt : Type} (f : Form P Agt) (sigma : P → Prop) :
+    AllTargets (fun q => q ∈ closureCandidates f) (deltaSpec f sigma) := by
+  classical
+  cases f with
+  | truth b => cases b <;> trivial
+  | lit b p =>
+      simp only [deltaSpec]
+      split <;> trivial
+  | conj f g =>
+      simp [deltaSpec, AllTargets, atomTarget, closureCandidates, self_mem_candidates]
+  | disj f g =>
+      simp [deltaSpec, AllTargets, atomTarget, closureCandidates, self_mem_candidates]
+  | next b A f =>
+      cases b <;> simp [deltaSpec, AllTargets, atomTarget, closureCandidates,
+        self_mem_candidates, negate_mem_candidates]
+  | globally b A f =>
+      cases b <;> simp [deltaSpec, AllTargets, atomTarget, closureCandidates,
+        self_mem_candidates, negate_mem_candidates]
+  | «until» b A f g =>
+      cases b <;> simp [deltaSpec, AllTargets, atomTarget, closureCandidates,
+        self_mem_candidates, negate_mem_candidates]
+
+theorem delta_targets_closed {P Agt : Type} (f q : Form P Agt)
+    (hq : q ∈ closureCandidates f) (sigma : P → Prop) :
+    AllTargets (fun r => r ∈ closureCandidates f) (deltaSpec q sigma) :=
+  allTargets_mono (fun r hr => candidates_trans f q r hq hr) _
+    (delta_targets_local q sigma)
+
+/-- A list member has an occurrence index, without requiring decidable equality. -/
+theorem member_index {X : Type} (xs : List X) (q : X) (hq : q ∈ xs) :
+    ∃ i : Fin xs.length, xs[i.val] = q := by
+  induction xs with
+  | nil => simp at hq
+  | cons x xs ih =>
+      simp only [List.mem_cons] at hq
+      rcases hq with rfl | hq
+      · exact ⟨⟨0, by simp⟩, rfl⟩
+      · obtain ⟨i, hi⟩ := ih hq
+        exact ⟨⟨i.val + 1, by simpa using Nat.succ_lt_succ i.isLt⟩, hi⟩
+
+noncomputable def memberIndex {P Agt : Type} (f q : Form P Agt)
+    (hq : q ∈ closureCandidates f) : CandidateIndex f :=
+  Classical.choose (member_index (closureCandidates f) q hq)
+
+theorem memberIndex_label {P Agt : Type} (f q : Form P Agt)
+    (hq : q ∈ closureCandidates f) : candidateLabel f (memberIndex f q hq) = q :=
+  Classical.choose_spec (member_index (closureCandidates f) q hq)
+
+open Classical in
+/-- Total extension for mapPosBool; the fallback is proved unused on transition atoms. -/
+noncomputable def stateIndex {P Agt : Type} (f q : Form P Agt) : CandidateIndex f :=
+  if h : q ∈ closureCandidates f then memberIndex f q h
+  else memberIndex f f (self_mem_candidates f)
+
+theorem stateIndex_label {P Agt : Type} (f q : Form P Agt)
+    (hq : q ∈ closureCandidates f) : candidateLabel f (stateIndex f q) = q := by
+  classical
+  simp only [stateIndex, dif_pos hq]
+  exact memberIndex_label f q hq
+
+def mapAtom {Q R Agt : Type} (m : Q → R) : StrategicAtom Q Agt → StrategicAtom R Agt
+  | .silent q => .silent (m q)
+  | .box q A => .box (m q) A
+  | .diamond q A => .diamond (m q) A
+
+theorem transition_roundtrip {P Agt : Type} (f : Form P Agt)
+    (d : PosBool (StrategicAtom (Form P Agt) Agt))
+    (hd : AllTargets (fun q => q ∈ closureCandidates f) d) :
+    mapPosBool (mapAtom (candidateLabel f))
+      (mapPosBool (mapAtom (stateIndex f)) d) = d := by
+  induction d with
+  | top => rfl
+  | bot => rfl
+  | var a =>
+      cases a <;>
+        simp_all [AllTargets, atomTarget, mapPosBool, mapAtom, stateIndex_label]
+  | and g h ihg ihh =>
+      exact congrArg₂ PosBool.and (ihg hd.1) (ihh hd.2)
+  | or g h ihg ihh =>
+      exact congrArg₂ PosBool.or (ihg hd.1) (ihh hd.2)
+
+noncomputable def finiteAutomaton {P Agt : Type} (f : Form P Agt) :
+    ACG (P → Prop) Agt (CandidateIndex f) where
+  q0 := memberIndex f f (self_mem_candidates f)
+  delta i sigma := mapPosBool (mapAtom (stateIndex f)) (deltaSpec (candidateLabel f i) sigma)
+  B i := buchiSpec (candidateLabel f i)
+
+theorem finite_initial_label {P Agt : Type} (f : Form P Agt) :
+    candidateLabel f (finiteAutomaton f).q0 = f :=
+  memberIndex_label f f (self_mem_candidates f)
+
+theorem candidateLabel_mem {P Agt : Type} (f : Form P Agt) (i : CandidateIndex f) :
+    candidateLabel f i ∈ closureCandidates f := by
+  exact List.getElem_mem i.isLt
+
+theorem finite_delta_labels {P Agt : Type} (f : Form P Agt)
+    (i : CandidateIndex f) (sigma : P → Prop) :
+    mapPosBool (mapAtom (candidateLabel f)) ((finiteAutomaton f).delta i sigma) =
+      deltaSpec (candidateLabel f i) sigma :=
+  transition_roundtrip f _ (delta_targets_closed f _ (candidateLabel_mem f i) sigma)
+
+theorem finite_buchi_label {P Agt : Type} (f : Form P Agt) (i : CandidateIndex f) :
+    (finiteAutomaton f).B i ↔ buchiSpec (candidateLabel f i) := Iff.rfl
+
+/-- Mathematical finite compiler. Classical indexing is not an efficient algorithm. -/
+noncomputable def compile {P Agt : Type} (f : ATLForm P Agt) : Output P Agt where
+  stateCount := (closureCandidates (normalize f false)).length
+  automaton := finiteAutomaton (normalize f false)
+
+theorem compile_linear_states {P Agt : Type} :
+    LinearStates (@compile P Agt) :=
+  ⟨4, fun f => input_candidates_bound f⟩
+
+#print axioms candidates_trans
+#print axioms delta_targets_closed
+#print axioms finite_initial_label
+#print axioms finite_delta_labels
+#print axioms compile_linear_states
+
 end ATLCompilation
