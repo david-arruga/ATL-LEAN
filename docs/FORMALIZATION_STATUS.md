@@ -1307,3 +1307,55 @@ y finite_globally_polarities_disjoint devuelven únicamente
 propext, Classical.choice y Quot.sound.
 No contienen sorryAx ni axiomas propios del proyecto.
 Persisten advertencias de estilo.
+
+
+### Completeness de G negado y complementación verificada para G/NextOnly
+
+finite_neg_globally_root_iff demuestra la ecuación de aceptación de G
+negado. En la rama silenciosa se injerta una ejecución de negate f.
+En diamond se elige una respuesta POR CADA movimiento recibido y se
+enumeran esos movimientos, finitos por el alcance de agentes/movimientos.
+accepts_finite_family justifica la aceptación del ensamblaje.
+No se intercambian los cuantificadores.
+
+finite_neg_globally_complete se prueba por contradicción:
+W es el conjunto de estados donde no se acepta el índice canónico G negado.
+1. En W vale f, pues de negate f y completeness del operando se obtendría
+   una ejecución aceptante por la alternativa silenciosa.
+2. W es preservable por un movimiento de A. Si existiera un contramovimiento
+   que forzase fuera de W, la equivalencia diamond/CounterMove y la
+   doble complementación permitirían aceptar G negado. El teorema
+   goranko_van_drimmelen ya demostrado da el movimiento que preserva W.
+3. globally_of_invariant produce una estrategia que garantiza G f desde W,
+   contradiciendo la satisfacción inicial de G negado.
+
+La prueba usa razonamiento clásico para establecer la existencia de una
+ejecución; no es un algoritmo ejecutable de construcción ni presupone
+una condición global de determinación del juego. No se exige finitud de S.
+Solo completeness de negate f es hipótesis de inducción; el caso G
+negado no se asume ni se deriva de un supuesto de complementación.
+
+finite_neg_globally_nextFragment_correct descarga esa IH y reúne ambas
+direcciones. compile_neg_globally_nextOnly_correct prueba Correct completo
+para neg (ag A f) con NextOnly f, sobre todo CGS del alcance y todo estado.
+
+finite_globally_acceptance_complement demuestra ahora que la aceptación
+del índice G negado equivale a NO aceptar el índice G positivo, cuando
+ambos tienen el mismo operando NextFragment. Supera la mera incompatibilidad
+de la etapa anterior. Su alcance es este caso verificado, no todos los ACG.
+
+Pendiente: U negado y la inducción conjunta para anidamiento temporal
+arbitrario. Correct global para toda ATL, la equivalencia con el juego y
+el tiempo de construcción todavía no se afirman.
+
+Validación completa a la primera:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34481932124
+Commit verificado: e4bcf6e86db2d067bfb42b1a3d823d5fb1cce9ab.
+lake build terminó correctamente (746 trabajos).
+
+Las cinco consultas #print axioms de finite_neg_globally_root_iff,
+finite_neg_globally_complete, finite_neg_globally_nextFragment_correct,
+compile_neg_globally_nextOnly_correct y finite_globally_acceptance_complement
+devuelven únicamente propext, Classical.choice y Quot.sound.
+No contienen sorryAx ni axiomas propios del proyecto.
+Persisten advertencias de estilo.
