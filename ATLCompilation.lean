@@ -1246,4 +1246,62 @@ theorem local_until_positive {P Agt S : Type} (C : CGS P Agt S)
 #print axioms local_globally_positive
 #print axioms local_until_positive
 
+
+theorem local_globally_negative {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (A : Agt → Prop) (f : Form P Agt) :
+    LocalStep C s (.globally true A f) ↔ Holds C s (.globally true A f) := by
+  classical
+  change (Holds C s (negate f) ∨
+    LocalStep C s (.next true A (.globally false A f))) ↔ _
+  rw [negate_correct, local_next_negative]
+  change (¬ Holds C s f ∨ ¬ Holds C s (.next false A (.globally false A f))) ↔
+    ¬ Holds C s (.globally false A f)
+  simpa only [not_and_or] using (not_congr (globally_positive_unfold C s A f)).symm
+
+theorem local_until_negative {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (A : Agt → Prop) (f g : Form P Agt) :
+    LocalStep C s (.until true A f g) ↔ Holds C s (.until true A f g) := by
+  classical
+  change (Holds C s (negate g) ∧ (Holds C s (negate f) ∨
+    LocalStep C s (.next true A (.until false A f g)))) ↔ _
+  rw [negate_correct, negate_correct, local_next_negative]
+  change (¬ Holds C s g ∧
+    (¬ Holds C s f ∨ ¬ Holds C s (.next false A (.until false A f g)))) ↔
+      ¬ Holds C s (.until false A f g)
+  simpa only [not_or, not_and_or] using (not_congr (until_positive_unfold C s A f g)).symm
+
+/-- Every transition has the intended local semantic meaning.
+This is not the global run-acceptance theorem: cycles still need Buchi arguments. -/
+theorem local_step_correct {P Agt S : Type} (C : CGS P Agt S)
+    (s : S) (f : Form P Agt) : LocalStep C s f ↔ Holds C s f := by
+  cases f with
+  | truth b => exact local_truth C s b
+  | lit b p => exact local_lit C s b p
+  | conj f g => exact local_conj C s f g
+  | disj f g => exact local_disj C s f g
+  | next b A f => exact local_next C s b A f
+  | globally b A f =>
+      cases b
+      · exact local_globally_positive C s A f
+      · exact local_globally_negative C s A f
+  | «until» b A f g =>
+      cases b
+      · exact local_until_positive C s A f g
+      · exact local_until_negative C s A f g
+
+theorem finite_local_step_correct {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S) :
+    evalPosBool (acgAtomCoverage C
+      (fun x => Holds C x.2 (candidateLabel root x.1)) s)
+      ((finiteAutomaton root).delta i (C.labeling s)) ↔
+      Holds C s (candidateLabel root i) := by
+  have h := finite_local_step C root i s
+  rw [covered_model_iff] at h
+  exact h.trans (local_step_correct C s (candidateLabel root i))
+
+#print axioms local_globally_negative
+#print axioms local_until_negative
+#print axioms local_step_correct
+#print axioms finite_local_step_correct
+
 end ATLCompilation
