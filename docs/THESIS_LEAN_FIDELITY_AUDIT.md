@@ -251,3 +251,36 @@ usan propext, Classical.choice y Quot.sound.
 Los ajustes de compilación explicitaron la elección clásica al convertir
 destinos y la colocación sintáctica del comentario correspondiente.
 No cambiaron los enunciados ni sus hipótesis.
+
+
+## Actualización posterior: equivalencia global de ejecuciones cerrada
+
+formula_indexed_run_iff demuestra ya la equivalencia entre las ejecuciones
+aceptantes de formulaAutomaton y finiteAutomaton desde las raíces declaradas.
+La prueba transporta árboles completos en ambas direcciones, sin usar ATL
+como intermediario ni presuponer igualdad de lenguajes.
+
+La proyección usa formulaProjection. El transporte inverso usa
+formulaEmbedding, un representante fijo por fórmula. Se ha probado que
+preserva transiciones, raíz y Büchi, aprovechando que los destinos del
+compilador ya utilizan esos mismos representantes. Por ello se conserva
+el árbol sin necesitar copias de ramas. Esta simplificación no se deduce
+de una mera sobreyectividad ni se atribuye al algoritmo eficiente pendiente.
+
+formulaAutomaton_correct da corrección en cualquier estado de la clausura.
+formula_compile_run_correct y formula_compile_accepts_iff expresan el
+resultado para cualquier entrada ATL normalizada por normalize y CGS del
+alcance, por ejecuciones y por aceptación posicional respectivamente.
+
+Queda resuelta la diferencia de representación semántica identificada
+en el dictamen inicial. Permanecen las diferencias de pruebas del texto
+y el algoritmo efectivo/coste. El LaTeX no se ha reescrito en esta etapa.
+
+Validación: commit 66749836d5e0e52604077b787358ac27c4e5a897.
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34599115794
+Trabajo 103261832581: lake build correcto (748 tareas).
+Las 13 auditorías nuevas #print axioms no incluyen sorryAx ni axiomas
+matemáticos heredados. relabelRun_accepting no depende de axiomas;
+las otras 12 usan propext, Classical.choice y Quot.sound.
+El único ajuste de elaboración explicitó los índices de la raíz antes
+de simplificar stateIndex; no se modificaron los enunciados ni hipótesis.
