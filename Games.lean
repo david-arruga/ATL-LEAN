@@ -499,3 +499,43 @@ theorem consistent_play_exists {V : Type} (A : Arena V) (sigma : HistoryStrategy
 #print axioms consistent_play_exists
 
 end GameHistory
+
+
+namespace GameHistory
+
+/-- A finite segment retains the absolute history at every strategy consultation.
+The list records departed vertices and excludes the final vertex. -/
+inductive Segment {V : Type} (A : Arena V) (sigma : HistoryStrategy V) :
+    List V → V → List V → V → Prop
+  | nil (h : List V) (v : V) : Segment A sigma h v [] v
+  | cons {h v w xs z} : A.E v w →
+      (A.V_acc v → w = sigma h v) →
+      Segment A sigma (h ++ [v]) w xs z →
+      Segment A sigma h v (v :: xs) z
+
+theorem Segment.reach {V : Type} {A : Arena V} {sigma : HistoryStrategy V}
+    {h : List V} {v : V} {xs : List V} {w start : V}
+    (hs : Segment A sigma h v xs w) (hr : Reach A sigma start h v) :
+    Reach A sigma start (h ++ xs) w := by
+  induction hs with
+  | nil h v => simpa only [List.append_nil] using hr
+  | @cons h v u xs w he hc ht ih =>
+    have hn := ih (Reach.step hr he hc)
+    simpa only [List.append_assoc, List.singleton_append] using hn
+
+theorem Segment.append {V : Type} {A : Arena V} {sigma : HistoryStrategy V}
+    {h : List V} {v w z : V} {xs ys : List V}
+    (hs : Segment A sigma h v xs w)
+    (ht : Segment A sigma (h ++ xs) w ys z) :
+    Segment A sigma h v (xs ++ ys) z := by
+  induction hs with
+  | nil h v => simpa only [List.append_nil, List.nil_append] using ht
+  | @cons h v u xs w he hc hs ih =>
+    apply Segment.cons he hc
+    apply ih
+    simpa only [List.append_assoc, List.singleton_append] using ht
+
+#print axioms Segment.reach
+#print axioms Segment.append
+
+end GameHistory
