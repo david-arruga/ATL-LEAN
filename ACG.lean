@@ -1850,3 +1850,46 @@ noncomputable def chosenChildFamily {P Agt S Q : Type} [Finite Agt] (C : CGS P A
 #print axioms child_family_exists
 
 end ACGHistoryRun
+
+
+namespace ACGHistoryRun
+
+noncomputable def unfoldedRun {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (q : Q) (s : S)
+    (hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma (.statePos q s)) :
+    ACGRun Q S :=
+  FiniteUnfold.tree
+    (fun x => (chosenChildFamily C M sigma (.statePos q s) hw x).arity)
+    (fun x i => (chosenChildFamily C M sigma (.statePos q s) hw x).child i)
+    (fun x => (x.state, x.cgsState))
+    (rootStateHistory C M sigma q s)
+
+/-- The unfolded tree satisfies all ACG transition conditions.
+Acceptance of its infinite branches is a separate obligation. -/
+theorem unfoldedRun_valid {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (q : Q) (s : S)
+    (hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma (.statePos q s)) :
+    validACGRunFrom C M q s (unfoldedRun C M sigma q s hw) := by
+  let family := chosenChildFamily C M sigma (.statePos q s) hw
+  let arity := fun x => (family x).arity
+  let next := fun x i => (family x).child i
+  let label := fun x : StateHistory C M sigma (.statePos q s) => (x.state, x.cgsState)
+  let initial := rootStateHistory C M sigma q s
+  change validACGRunFrom C M q s (FiniteUnfold.tree arity next label initial)
+  refine ⟨rfl, ?_⟩
+  intro node hn
+  obtain ⟨x, hx⟩ := hn
+  have hl := FiniteUnfold.label_at arity next label initial node x hx
+  rw [hl]
+  refine ⟨acgAtomCoverage C (runChildLabels (FiniteUnfold.tree arity next label initial) node)
+    x.cgsState, ?_, fun a ha => ha⟩
+  apply evalPosBool_mono (fun a ha => ACGRunOps.coverage_mono C _ _ ?_ x.cgsState a ha)
+    _ (family x).coverage
+  intro z hz
+  exact (FiniteUnfold.child_labels arity next label initial node x hx z).mpr hz
+
+#print axioms unfoldedRun_valid
+
+end ACGHistoryRun
