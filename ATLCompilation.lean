@@ -3367,4 +3367,160 @@ theorem compile_accepts_iff {P Agt S : Type} (f : ATLForm P Agt)
 #print axioms compile_positional_correct
 #print axioms compile_accepts_iff
 
+
+
+/- Declarative closure from MAIN_REVISADO.tex, def:atl-tree-closure.
+This definition does not refer to the candidate enumeration. -/
+def ChildrenIn {P Agt : Type} (K : Form P Agt → Prop) : Form P Agt → Prop
+  | .truth _ | .lit _ _ => True
+  | .conj f g | .disj f g | .until _ _ f g => K f ∧ K g
+  | .next _ _ f | .globally _ _ f => K f
+
+structure ClosureRules {P Agt : Type} (K : Form P Agt → Prop) : Prop where
+  neg : ∀ f, K f → K (negate f)
+  children : ∀ f, K f → ChildrenIn K f
+  globally_next : ∀ A f, K (.globally false A f) →
+    K (.next false A (.globally false A f)) ∧
+    K (.next true A (.globally false A f))
+  until_next : ∀ A f g, K (.until false A f g) →
+    K (.next false A (.until false A f g)) ∧
+    K (.next true A (.until false A f g))
+
+/-- Intersection of all sets containing root and satisfying the closure rules.
+Signs are encoded in Form; the positive part of a negative strategic formula
+is supplied by closure under normalized negation. -/
+def DeclarativeClosure {P Agt : Type} (root q : Form P Agt) : Prop :=
+  ∀ K : Form P Agt → Prop, ClosureRules K → K root → K q
+
+theorem children_mono {P Agt : Type} {K L : Form P Agt → Prop}
+    (h : ∀ f, K f → L f) (f : Form P Agt) :
+    ChildrenIn K f → ChildrenIn L f := by
+  cases f <;> simp only [ChildrenIn]
+  all_goals first | exact id | exact h _ | exact fun hx => ⟨h _ hx.1, h _ hx.2⟩
+
+theorem children_candidates {P Agt : Type} (f : Form P Agt) :
+    ChildrenIn (fun q => q ∈ closureCandidates f) f := by
+  cases f <;> simp [ChildrenIn, closureCandidates, self_mem_candidates]
+
+theorem candidates_closed {P Agt : Type} (root : Form P Agt) :
+    ClosureRules (fun q => q ∈ closureCandidates root) := by
+  constructor
+  · intro q hq
+    exact candidates_trans root q (negate q) hq (negate_mem_candidates q)
+  · intro q hq
+    exact children_mono (fun r hr => candidates_trans root q r hq hr) q
+      (children_candidates q)
+  · intro A f hf
+    constructor <;> apply candidates_trans root (.globally false A f) _ hf
+    all_goals simp [closureCandidates]
+  · intro A f g hf
+    constructor <;> apply candidates_trans root (.until false A f g) _ hf
+    all_goals simp [closureCandidates]
+
+/-- Minimality: enumeration introduces no formula beyond the stated rules. -/
+theorem candidates_subset_of_closed {P Agt : Type} (K : Form P Agt → Prop)
+    (hK : ClosureRules K) (root : Form P Agt) (hroot : K root)
+    (q : Form P Agt) (hq : q ∈ closureCandidates root) : K q := by
+  induction root generalizing q with
+  | truth b =>
+    simp only [closureCandidates, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · exact hroot
+    · exact hK.neg _ hroot
+  | lit b p =>
+    simp only [closureCandidates, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · exact hroot
+    · exact hK.neg _ hroot
+  | conj f g ihf ihg =>
+    have hc := hK.children _ hroot
+    simp only [closureCandidates, List.mem_cons, List.mem_append] at hq
+    rcases hq with rfl | rfl | hf | hg
+    · exact hroot
+    · exact hK.neg _ hroot
+    · exact ihf hc.1 q hf
+    · exact ihg hc.2 q hg
+  | disj f g ihf ihg =>
+    have hc := hK.children _ hroot
+    simp only [closureCandidates, List.mem_cons, List.mem_append] at hq
+    rcases hq with rfl | rfl | hf | hg
+    · exact hroot
+    · exact hK.neg _ hroot
+    · exact ihf hc.1 q hf
+    · exact ihg hc.2 q hg
+  | next b A f ih =>
+    have hc := hK.children _ hroot
+    simp only [closureCandidates, List.mem_cons] at hq
+    rcases hq with rfl | rfl | hf
+    · exact hroot
+    · exact hK.neg _ hroot
+    · exact ih hc q hf
+  | globally b A f ih =>
+    have hc := hK.children _ hroot
+    have hp : K (.globally false A f) := by
+      cases b with
+      | false => exact hroot
+      | true => simpa only [negate, Bool.not_true] using hK.neg _ hroot
+    have hn := hK.globally_next A f hp
+    simp only [closureCandidates, List.mem_cons] at hq
+    rcases hq with rfl | rfl | rfl | rfl | hf
+    · exact hroot
+    · exact hK.neg _ hroot
+    · exact hn.1
+    · exact hn.2
+    · exact ih hc q hf
+  | «until» b A f g ihf ihg =>
+    have hc := hK.children _ hroot
+    have hp : K (.until false A f g) := by
+      cases b with
+      | false => exact hroot
+      | true => simpa only [negate, Bool.not_true] using hK.neg _ hroot
+    have hn := hK.until_next A f g hp
+    simp only [closureCandidates, List.mem_cons, List.mem_append] at hq
+    rcases hq with rfl | rfl | rfl | rfl | hf | hg
+    · exact hroot
+    · exact hK.neg _ hroot
+    · exact hn.1
+    · exact hn.2
+    · exact ihf hc.1 q hf
+    · exact ihg hc.2 q hg
+
+theorem declarativeClosure_iff_candidates {P Agt : Type} (root q : Form P Agt) :
+    DeclarativeClosure root q ↔ q ∈ closureCandidates root := by
+  constructor
+  · intro h
+    exact h _ (candidates_closed root) (self_mem_candidates root)
+  · intro h K hK hr
+    exact candidates_subset_of_closed K hK root hr q h
+
+/-- The actual state type of the formula-labelled presentation. -/
+abbrev FormulaState {P Agt : Type} (root : Form P Agt) :=
+  {q : Form P Agt // DeclarativeClosure root q}
+
+def formulaProjection {P Agt : Type} (root : Form P Agt)
+    (i : CandidateIndex root) : FormulaState root :=
+  ⟨candidateLabel root i,
+    (declarativeClosure_iff_candidates root _).mpr (candidateLabel_mem root i)⟩
+
+theorem formulaProjection_surjective {P Agt : Type} (root : Form P Agt) :
+    Function.Surjective (formulaProjection root) := by
+  intro q
+  let i := memberIndex root q.val ((declarativeClosure_iff_candidates root q.val).mp q.property)
+  refine ⟨i, ?_⟩
+  apply Subtype.ext
+  exact memberIndex_label root q.val _
+
+theorem formulaState_finite {P Agt : Type} (root : Form P Agt) :
+    Finite (FormulaState root) := by
+  apply finite_subtype_of_cover (DeclarativeClosure root) (candidateLabel root)
+  intro q hq
+  exact ⟨memberIndex root q ((declarativeClosure_iff_candidates root q).mp hq),
+    memberIndex_label root q _⟩
+
+#print axioms candidates_closed
+#print axioms candidates_subset_of_closed
+#print axioms declarativeClosure_iff_candidates
+#print axioms formulaProjection_surjective
+#print axioms formulaState_finite
+
 end ATLCompilation
