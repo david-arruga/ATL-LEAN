@@ -2121,6 +2121,7 @@ theorem unfoldedRun_accepting {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
   intro n
   obtain ⟨j, hj, hB⟩ := R.buchi n
   refine ⟨j, hj, ?_⟩
+  change M.B ((unfoldedRun C M sigma q s hw).label (b j)).1
   rw [R.label_eq j]
   exact hB
 
