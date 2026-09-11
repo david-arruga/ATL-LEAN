@@ -441,3 +441,51 @@ theorem child_labels {X L : Type} (arity : X → Nat) (next : (x : X) → Fin (a
 #print axioms child_labels
 
 end FiniteUnfold
+
+
+namespace FiniteUnfold
+
+/-- Recover the system state at every node of a genuine branch. -/
+noncomputable def branchState {X L : Type} (arity : X → Nat)
+    (next : (x : X) → Fin (arity x) → X) (label : X → L) (initial : X)
+    (b : Nat → List Nat) (hb : RunBranch (tree arity next label initial) b) (n : Nat) : X :=
+  Classical.choose (hb.2.1 n)
+
+theorem branchState_spec {X L : Type} (arity : X → Nat)
+    (next : (x : X) → Fin (arity x) → X) (label : X → L) (initial : X)
+    (b : Nat → List Nat) (hb : RunBranch (tree arity next label initial) b) (n : Nat) :
+    walk arity next initial (b n) = some (branchState arity next label initial b hb n) :=
+  Classical.choose_spec (hb.2.1 n)
+
+theorem branchState_root {X L : Type} (arity : X → Nat)
+    (next : (x : X) → Fin (arity x) → X) (label : X → L) (initial : X)
+    (b : Nat → List Nat) (hb : RunBranch (tree arity next label initial) b) :
+    branchState arity next label initial b hb 0 = initial := by
+  have h := branchState_spec arity next label initial b hb 0
+  rw [hb.1] at h
+  exact (Option.some.inj h).symm
+
+theorem branchState_step {X L : Type} (arity : X → Nat)
+    (next : (x : X) → Fin (arity x) → X) (label : X → L) (initial : X)
+    (b : Nat → List Nat) (hb : RunBranch (tree arity next label initial) b) (n : Nat) :
+    ∃ i : Fin (arity (branchState arity next label initial b hb n)),
+      branchState arity next label initial b hb (n + 1) =
+        next (branchState arity next label initial b hb n) i := by
+  let x := branchState arity next label initial b hb n
+  have hx := branchState_spec arity next label initial b hb n
+  obtain ⟨i, hi⟩ := hb.2.2 n
+  have hn : ∃ y, walk arity next initial (b n ++ [i]) = some y := by
+    rw [← hi]
+    exact hb.2.1 (n + 1)
+  obtain ⟨y, hy, hiy⟩ := (child_exists_iff arity next initial (b n) i).mp hn
+  have hyx : y = x := Option.some.inj (hy.symm.trans hx)
+  subst y
+  have hs := branchState_spec arity next label initial b hb (n + 1)
+  rw [hi, walk_snoc, hx] at hs
+  simp only [Option.bind_some, dif_pos hiy] at hs
+  exact ⟨⟨i, hiy⟩, (Option.some.inj hs).symm⟩
+
+#print axioms branchState_root
+#print axioms branchState_step
+
+end FiniteUnfold
