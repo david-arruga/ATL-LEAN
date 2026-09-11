@@ -919,3 +919,174 @@ noncomputable def certificateOfStages {V : Type} (A : Arena V) (W F : V → Prop
 #print axioms certificateOfStages
 
 end BuchiProgress
+
+
+namespace BuchiProgress
+
+theorem finite_nat_bound {I : Type} [Finite I] (f : I → Nat) :
+    ∃ n, ∀ i, f i ≤ n := by
+  classical
+  letI : Fintype I := Fintype.ofFinite I
+  exact ⟨Finset.univ.sup f, fun i => Finset.le_sup (Finset.mem_univ i)⟩
+
+/-- If all successors enter some finite stage, finite branching provides
+one common stage for them. This is a local bound, not a global arena bound. -/
+theorem successors_stage_bound {V : Type} (A : Arena V) (W F : V → Prop)
+    (hf : A.FinitelyBranching) (v : V)
+    (h : ∀ w, A.E v w → ∃ n, Stage A W F n w) :
+    ∃ n, ∀ w, A.E v w → Stage A W F n w := by
+  classical
+  letI : Finite {w : V // A.E v w} := hf v
+  let level (w : {w : V // A.E v w}) : Nat := Classical.choose (h w.val w.property)
+  obtain ⟨n, hn⟩ := finite_nat_bound level
+  refine ⟨n, ?_⟩
+  intro w he
+  exact stage_mono (hn ⟨w, he⟩) (Classical.choose_spec (h w he))
+
+/-- Outside every finite stage there is a compatible successor also outside.
+The residual strategy retains the original history. -/
+theorem outside_successor {V : Type} (A : Arena V) (F : V → Prop)
+    (hf : A.FinitelyBranching) (sigma : HistoryStrategy V) (v : V)
+    (hw : HistoryWinningStrategyAcc (buchiGame A F) sigma v)
+    (hout : ¬ ∃ n, Stage A (HistoricalRegion A F) F n v) :
+    ∃ w, A.E v w ∧ (A.V_acc v → w = sigma [] v) ∧
+      ¬ ∃ n, Stage A (HistoricalRegion A F) F n w := by
+  classical
+  rcases arena_owner_cases A v with ha | hr
+  · refine ⟨sigma [] v, hw.1 [] v ha, fun _ => rfl, ?_⟩
+    rintro ⟨n, hn⟩
+    exact hout ⟨n + 1, ⟨⟨sigma, hw⟩,
+      Or.inr (Or.inl ⟨ha, sigma [] v, hw.1 [] v ha, hn⟩)⟩⟩
+  · have hex : ∃ w, A.E v w ∧
+        ¬ ∃ n, Stage A (HistoricalRegion A F) F n w := by
+      by_contra hnone
+      have hall (w : V) (he : A.E v w) :
+          ∃ n, Stage A (HistoricalRegion A F) F n w := by
+        by_contra hn
+        exact hnone ⟨w, he, hn⟩
+      obtain ⟨n, hn⟩ := successors_stage_bound A (HistoricalRegion A F) F hf v hall
+      exact hout ⟨n + 1, ⟨⟨sigma, hw⟩, Or.inr (Or.inr ⟨hr, hn⟩)⟩⟩
+    obtain ⟨w, he, ho⟩ := hex
+    exact ⟨w, he, fun ha => False.elim (arena_owners_disjoint A v ⟨ha, hr⟩), ho⟩
+
+/-- A hypothetical history that is winning but outside every finite stage. -/
+structure OutsideNode {V : Type} (A : Arena V) (F : V → Prop)
+    (sigma : HistoryStrategy V) where
+  history : List V
+  current : V
+  winning : HistoryWinningStrategyAcc (buchiGame A F)
+    (GameHistory.afterHistory sigma history) current
+  outside : ¬ ∃ n, Stage A (HistoricalRegion A F) F n current
+
+noncomputable def OutsideNode.next {V : Type} {A : Arena V} {F : V → Prop}
+    {sigma : HistoryStrategy V} (hf : A.FinitelyBranching) (x : OutsideNode A F sigma) :
+    OutsideNode A F sigma := by
+  let hx := outside_successor A F hf (GameHistory.afterHistory sigma x.history)
+    x.current x.winning x.outside
+  let w := Classical.choose hx
+  have hs := Classical.choose_spec hx
+  refine ⟨x.history ++ [x.current], w, ?_, hs.2.2⟩
+  have hw := GameHistory.winning_after_edge A F
+    (GameHistory.afterHistory sigma x.history) x.current w x.winning hs.1 hs.2.1
+  have heq : GameHistory.after (GameHistory.afterHistory sigma x.history) x.current =
+      GameHistory.afterHistory sigma (x.history ++ [x.current]) := by
+    funext rest z
+    simp only [GameHistory.after, GameHistory.afterHistory,
+      List.append_assoc, List.singleton_append]
+  rw [heq] at hw
+  exact hw
+
+theorem OutsideNode.next_spec {V : Type} {A : Arena V} {F : V → Prop}
+    {sigma : HistoryStrategy V} (hf : A.FinitelyBranching) (x : OutsideNode A F sigma) :
+    (x.next hf).history = x.history ++ [x.current] ∧
+    A.E x.current (x.next hf).current ∧
+    (A.V_acc x.current → (x.next hf).current = sigma x.history x.current) := by
+  have hs := Classical.choose_spec
+    (outside_successor A F hf (GameHistory.afterHistory sigma x.history)
+      x.current x.winning x.outside)
+  refine ⟨rfl, hs.1, ?_⟩
+  intro ha
+  simpa only [GameHistory.afterHistory, List.append_nil] using hs.2.1 ha
+
+noncomputable def outsideChain {V : Type} {A : Arena V} {F : V → Prop}
+    {sigma : HistoryStrategy V} (hf : A.FinitelyBranching)
+    (x : OutsideNode A F sigma) : Nat → OutsideNode A F sigma
+  | 0 => x
+  | n + 1 => (outsideChain hf x n).next hf
+
+/-- A hypothetical counterexample yields ONE infinite play of the same sigma,
+not a sequence of unrelated winning strategies. -/
+theorem outside_play {V : Type} {A : Arena V} {F : V → Prop}
+    {sigma : HistoryStrategy V} (hf : A.FinitelyBranching)
+    (x : OutsideNode A F sigma) (hx : x.history = []) :
+    ∃ rho, rho 0 = x.current ∧
+      historyPlayConsistent A A.V_acc sigma rho ∧ ∀ n, ¬ F (rho n) := by
+  let node := outsideChain hf x
+  let rho : GamePlay V := fun n => (node n).current
+  have hist : ∀ n, (node n).history = (List.range n).map rho := by
+    intro n
+    induction n with
+    | zero => exact hx
+    | succ n ih =>
+      change ((node n).next hf).history = _
+      rw [(node n).next_spec hf |>.1, ih, List.range_succ, List.map_append]
+      rfl
+  refine ⟨rho, rfl, ⟨?_, ?_⟩, ?_⟩
+  · intro n
+    exact ((node n).next_spec hf).2.1
+  · intro n ha
+    have h := ((node n).next_spec hf).2.2 ha
+    rw [hist n] at h
+    exact h
+  · intro n hF
+    exact (node n).outside ⟨0, ⟨
+      ⟨GameHistory.afterHistory sigma (node n).history, (node n).winning⟩, hF⟩⟩
+
+/-- Historical Buchi victory enters a finite reachability stage on a
+finitely branching arena, even if the vertex type is infinite. -/
+theorem historical_has_stage {V : Type} (A : Arena V) (F : V → Prop)
+    (hf : A.FinitelyBranching) (v : V) (hw : HistoricalRegion A F v) :
+    ∃ n, Stage A (HistoricalRegion A F) F n v := by
+  classical
+  by_contra hout
+  obtain ⟨sigma, hs⟩ := hw
+  have hres : GameHistory.afterHistory sigma [] = sigma := by
+    funext h w
+    rfl
+  let x : OutsideNode A F sigma :=
+    ⟨[], v, by rw [hres]; exact hs, hout⟩
+  obtain ⟨rho, hz, hc, hbad⟩ := outside_play hf x rfl
+  obtain ⟨n, _, hF⟩ := hs.2 rho ⟨hz, hc⟩ 0
+  exact hbad n hF
+
+noncomputable def historicalCertificate {V : Type} (A : Arena V) (F : V → Prop)
+    (hf : A.FinitelyBranching) : Certificate A F :=
+  certificateOfStages A (HistoricalRegion A F) F
+    (fun _ hw ha => historical_acc_closed hw ha)
+    (fun _ _ hw hr he => historical_rej_closed hw hr he)
+    (historical_has_stage A F hf)
+
+theorem historical_implies_positional {V : Type} (A : Arena V) (F : V → Prop)
+    (hf : A.FinitelyBranching) (v : V) (hw : HistoricalRegion A F v) :
+    WinningRegionAcc (buchiGame A F) v :=
+  (historicalCertificate A F hf).winning_region v hw
+
+theorem historical_iff_positional {V : Type} (A : Arena V) (F : V → Prop)
+    (hf : A.FinitelyBranching) (v : V) :
+    HistoricalRegion A F v ↔ WinningRegionAcc (buchiGame A F) v := by
+  constructor
+  · exact historical_implies_positional A F hf v
+  · rintro ⟨sigma, hs⟩
+    exact ⟨historyOfMemoryless sigma,
+      positional_win_is_history_win_acc (buchiGame A F) sigma v hs⟩
+
+#print axioms successors_stage_bound
+#print axioms outside_successor
+#print axioms OutsideNode.next_spec
+#print axioms outside_play
+#print axioms historical_has_stage
+#print axioms historicalCertificate
+#print axioms historical_implies_positional
+#print axioms historical_iff_positional
+
+end BuchiProgress
