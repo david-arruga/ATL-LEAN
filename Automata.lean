@@ -339,7 +339,7 @@ theorem evalPosBool_finite_support {X : Type} (H : X → Prop) (f : PosBool X)
   | bot => exact False.elim h
   | var x =>
     refine ⟨[x], ?_, ?_⟩
-    · simpa only [List.mem_singleton, forall_eq] using h
+    · simpa only [List.mem_singleton, forall_eq, evalPosBool] using h
     · simp [evalPosBool]
   | and f g ihf ihg =>
     obtain ⟨xs, hxs, hf⟩ := ihf h.1
