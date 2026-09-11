@@ -813,3 +813,109 @@ theorem finite_subtype_of_cover {I V : Type} [Finite I] (P : V → Prop)
   exact (hs v).symm.trans ((congrArg f h).trans (hs w))
 
 #print axioms finite_subtype_of_cover
+
+
+namespace BuchiProgress
+
+/-- Positions with some historical Buchi winning strategy. -/
+def HistoricalRegion {V : Type} (A : Arena V) (F : V → Prop) (v : V) : Prop :=
+  ∃ sigma, HistoryWinningStrategyAcc (buchiGame A F) sigma v
+
+/-- Finite stages of reachability to F while staying in W. -/
+def Stage {V : Type} (A : Arena V) (W F : V → Prop) : Nat → V → Prop
+  | 0, v => W v ∧ F v
+  | n + 1, v => W v ∧ (F v ∨
+      (A.V_acc v ∧ ∃ w, A.E v w ∧ Stage A W F n w) ∨
+      (A.V_rej v ∧ ∀ w, A.E v w → Stage A W F n w))
+
+theorem stage_region {V : Type} {A : Arena V} {W F : V → Prop}
+    {n : Nat} {v : V} (h : Stage A W F n v) : W v := by
+  cases n <;> exact h.1
+
+theorem stage_succ {V : Type} {A : Arena V} {W F : V → Prop}
+    {n : Nat} {v : V} (h : Stage A W F n v) : Stage A W F (n + 1) v := by
+  induction n generalizing v with
+  | zero => exact ⟨h.1, Or.inl h.2⟩
+  | succ n ih =>
+    refine ⟨h.1, ?_⟩
+    rcases h.2 with hF | ⟨ha, w, he, hs⟩ | ⟨hr, hs⟩
+    · exact Or.inl hF
+    · exact Or.inr (Or.inl ⟨ha, w, he, ih hs⟩)
+    · exact Or.inr (Or.inr ⟨hr, fun w he => ih (hs w he)⟩)
+
+theorem stage_mono {V : Type} {A : Arena V} {W F : V → Prop}
+    {n m : Nat} {v : V} (hnm : n ≤ m) (h : Stage A W F n v) :
+    Stage A W F m v := by
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hnm
+  induction k with
+  | zero => exact h
+  | succ k ih => exact stage_succ ih
+
+theorem historical_acc_closed {V : Type} {A : Arena V} {F : V → Prop}
+    {v : V} (h : HistoricalRegion A F v) (ha : A.V_acc v) :
+    ∃ w, A.E v w ∧ HistoricalRegion A F w := by
+  obtain ⟨sigma, hs⟩ := h
+  exact ⟨sigma [] v, hs.1 [] v ha, GameHistory.after sigma v,
+    GameHistory.winning_chosen_successor A F sigma v hs ha⟩
+
+theorem historical_rej_closed {V : Type} {A : Arena V} {F : V → Prop}
+    {v w : V} (h : HistoricalRegion A F v) (hr : A.V_rej v) (he : A.E v w) :
+    HistoricalRegion A F w := by
+  obtain ⟨sigma, hs⟩ := h
+  exact ⟨GameHistory.after sigma v,
+    GameHistory.winning_reject_successor A F sigma v w hs hr he⟩
+
+/-- Existence of stages suffices to construct the rank; it is not assumed globally. -/
+noncomputable def certificateOfStages {V : Type} (A : Arena V) (W F : V → Prop)
+    (ha : ∀ v, W v → A.V_acc v → ∃ w, A.E v w ∧ W w)
+    (hr : ∀ v w, W v → A.V_rej v → A.E v w → W w)
+    (hs : ∀ v, W v → ∃ n, Stage A W F n v) : Certificate A F := by
+  classical
+  let rank : V → Nat := fun v => if h : W v then Nat.find (hs v h) else 0
+  have spec (v : V) (hv : W v) : Stage A W F (rank v) v := by
+    simp only [rank, dif_pos hv]
+    exact Nat.find_spec (hs v hv)
+  have minimal (v : V) (hv : W v) (n : Nat) (hn : Stage A W F n v) :
+      rank v ≤ n := by
+    simp only [rank, dif_pos hv]
+    exact Nat.find_min' (hs v hv) hn
+  refine ⟨W, rank, ?_, ?_⟩
+  · intro v hv ho
+    by_cases hF : F v
+    · obtain ⟨w, he, hw⟩ := ha v hv ho
+      exact ⟨w, he, hw, fun hn => False.elim (hn hF)⟩
+    · have h := spec v hv
+      cases hn : rank v with
+      | zero =>
+        rw [hn] at h
+        exact False.elim (hF h.2)
+      | succ n =>
+        rw [hn] at h
+        rcases h.2 with hf | ⟨_, w, he, hw⟩ | ⟨hrej, _⟩
+        · exact False.elim (hF hf)
+        · exact ⟨w, he, stage_region hw, fun _ => by
+            have hle := minimal w (stage_region hw) n hw
+            omega⟩
+        · exact False.elim (arena_owners_disjoint A v ⟨ho, hrej⟩)
+  · intro v w hv ho he
+    refine ⟨hr v w hv ho he, ?_⟩
+    intro hF
+    have h := spec v hv
+    cases hn : rank v with
+    | zero =>
+      rw [hn] at h
+      exact False.elim (hF h.2)
+    | succ n =>
+      rw [hn] at h
+      rcases h.2 with hf | ⟨hacc, _⟩ | ⟨_, hall⟩
+      · exact False.elim (hF hf)
+      · exact False.elim (arena_owners_disjoint A v ⟨hacc, ho⟩)
+      · have hle := minimal w (stage_region (hall w he)) n (hall w he)
+        omega
+
+#print axioms stage_mono
+#print axioms historical_acc_closed
+#print axioms historical_rej_closed
+#print axioms certificateOfStages
+
+end BuchiProgress
