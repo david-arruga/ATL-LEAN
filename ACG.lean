@@ -1723,3 +1723,130 @@ theorem state_round_support {P Agt S Q : Type} (C : CGS P Agt S)
 #print axioms state_round_support
 
 end ACGHistoryRun
+
+
+namespace ACGHistoryRun
+
+/-- Finite agents suffice to cover one atom by finitely many permitted labels.
+States and the permitted-label predicate need not be finite. -/
+theorem atom_finite_labels {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
+    (L : Q × S → Prop) (s : S) (a : StrategicAtom Q Agt)
+    (hc : acgAtomCoverage C L s a) :
+    ∃ zs : List (Q × S), (∀ z, z ∈ zs → L z) ∧
+      acgAtomCoverage C (fun z => z ∈ zs) s a := by
+  classical
+  cases a with
+  | silent q =>
+    refine ⟨[(q, s)], ?_, by simp⟩
+    intro z hz
+    rcases List.mem_singleton.mp hz with rfl
+    exact hc
+  | box q A =>
+    obtain ⟨mu, hmu⟩ := hc
+    letI : Finite (CoalitionMove C (complement A) s) := finite_coalition_moves C _ s
+    obtain ⟨n, ⟨e⟩⟩ := Finite.exists_equiv_fin (CoalitionMove C (complement A) s)
+    let f (i : Fin n) : Q × S := (q, C.tau s (combineMoves C A s mu (e.symm i)))
+    refine ⟨List.ofFn f, ?_, mu, ?_⟩
+    · intro z hz
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hz
+      exact hmu (e.symm i)
+    · intro nu
+      apply List.mem_ofFn.mpr
+      exact ⟨e nu, by simp only [f, Equiv.symm_apply_apply]⟩
+  | diamond q A =>
+    let mu (nu : CoalitionMove C (complement A) s) := Classical.choose (hc nu)
+    have hmu (nu : CoalitionMove C (complement A) s) :
+        L (q, C.tau s (combineMoves C A s (mu nu) nu)) := Classical.choose_spec (hc nu)
+    letI : Finite (CoalitionMove C (complement A) s) := finite_coalition_moves C _ s
+    obtain ⟨n, ⟨e⟩⟩ := Finite.exists_equiv_fin (CoalitionMove C (complement A) s)
+    let f (i : Fin n) : Q × S :=
+      (q, C.tau s (combineMoves C A s (mu (e.symm i)) (e.symm i)))
+    refine ⟨List.ofFn f, ?_, ?_⟩
+    · intro z hz
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hz
+      exact hmu (e.symm i)
+    · intro nu
+      refine ⟨mu nu, List.mem_ofFn.mpr ?_⟩
+      exact ⟨e nu, by simp only [f, Equiv.symm_apply_apply]⟩
+
+/-- Positive transitions admit a finite family of permitted successor labels.
+This does not assert minimality, decidability, or a running-time bound. -/
+theorem transition_finite_labels {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
+    (L : Q × S → Prop) (s : S) (f : PosBool (StrategicAtom Q Agt))
+    (hf : evalPosBool (acgAtomCoverage C L s) f) :
+    ∃ zs : List (Q × S), (∀ z, z ∈ zs → L z) ∧
+      evalPosBool (acgAtomCoverage C (fun z => z ∈ zs) s) f := by
+  induction f with
+  | top => exact ⟨[], fun z hz => False.elim (List.not_mem_nil hz), trivial⟩
+  | bot => exact False.elim hf
+  | var a => exact atom_finite_labels C L s a hf
+  | and f g ihf ihg =>
+    obtain ⟨xs, hx, hxf⟩ := ihf hf.1
+    obtain ⟨ys, hy, hyg⟩ := ihg hf.2
+    refine ⟨xs ++ ys, ?_, ?_, ?_⟩
+    · intro z hz
+      exact (List.mem_append.mp hz).elim (hx z) (hy z)
+    · exact evalPosBool_mono (fun a ha =>
+        ACGRunOps.coverage_mono C _ _ (fun z hz => List.mem_append.mpr (Or.inl hz)) s a ha) f hxf
+    · exact evalPosBool_mono (fun a ha =>
+        ACGRunOps.coverage_mono C _ _ (fun z hz => List.mem_append.mpr (Or.inr hz)) s a ha) g hyg
+  | or f g ihf ihg =>
+    rcases hf with hf | hg
+    · obtain ⟨xs, hx, hxf⟩ := ihf hf
+      exact ⟨xs, hx, Or.inl hxf⟩
+    · obtain ⟨ys, hy, hyg⟩ := ihg hg
+      exact ⟨ys, hy, Or.inr hyg⟩
+
+/-- An enumerated family of children, each carrying the exact round that
+extends the parent's absolute history. Arity zero is allowed. -/
+structure ChildFamily {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    {start : ACGGamePos C Q} (x : StateHistory C M sigma start) where
+  arity : Nat
+  child : Fin arity → StateHistory C M sigma start
+  chunk : Fin arity → List (ACGGamePos C Q)
+  round : ∀ i, Round C M sigma x (chunk i) (child i).state (child i).cgsState
+  prefix : ∀ i, (child i).history = x.history ++ chunk i
+  coverage : evalPosBool (acgAtomCoverage C (fun z =>
+    ∃ i, ((child i).state, (child i).cgsState) = z) x.cgsState)
+    (M.delta x.state (C.labeling x.cgsState))
+
+theorem child_family_exists {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (start : ACGGamePos C Q)
+    (hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma start)
+    (x : StateHistory C M sigma start) : Nonempty (ChildFamily C M sigma x) := by
+  classical
+  let L (z : Q × S) := ∃ xs, Round C M sigma x xs z.1 z.2
+  obtain ⟨atoms, hsat, hcover⟩ := state_round_support C M sigma start hw x
+  have hdelta : evalPosBool (acgAtomCoverage C L x.cgsState)
+      (M.delta x.state (C.labeling x.cgsState)) :=
+    evalPosBool_mono hcover _ hsat
+  obtain ⟨zs, hz, hzs⟩ := transition_finite_labels C L x.cgsState _ hdelta
+  have witnesses (i : Fin zs.length) : ∃ xs, Round C M sigma x xs (zs.get i).1 (zs.get i).2 :=
+    hz (zs.get i) (List.get_mem zs i)
+  let chunk (i : Fin zs.length) := Classical.choose (witnesses i)
+  have hround (i : Fin zs.length) :
+      Round C M sigma x (chunk i) (zs.get i).1 (zs.get i).2 :=
+    Classical.choose_spec (witnesses i)
+  let child (i : Fin zs.length) : StateHistory C M sigma start :=
+    extendStateHistory C M sigma x (chunk i) (zs.get i).1 (zs.get i).2 (hround i)
+  refine ⟨⟨zs.length, child, chunk, hround, fun _ => rfl, ?_⟩⟩
+  apply evalPosBool_mono (fun a ha => ACGRunOps.coverage_mono C _ _ ?_ x.cgsState a ha) _ hzs
+  intro z hz
+  obtain ⟨i, hi⟩ := List.mem_iff_get.mp hz
+  exact ⟨i, hi⟩
+
+/-- A fixed choice at every reachable node; all choices concern one sigma. -/
+noncomputable def chosenChildFamily {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (start : ACGGamePos C Q)
+    (hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma start)
+    (x : StateHistory C M sigma start) : ChildFamily C M sigma x :=
+  Classical.choice (child_family_exists C M sigma start hw x)
+
+#print axioms atom_finite_labels
+#print axioms transition_finite_labels
+#print axioms child_family_exists
+
+end ACGHistoryRun
