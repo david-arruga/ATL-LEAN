@@ -1,26 +1,37 @@
 # Estado de la formalización
 
-## Situación actual: equivalencia semántica general por ejecuciones
+## Situación actual: equivalencia semántica por ejecuciones y juegos históricos
 
 compile_correct demuestra Correct f (compile f) para toda fórmula ATL,
 sin restricción de anidamiento temporal, en los CGS del alcance acordado.
 finite_correct establece la equivalencia en cualquier índice del autómata.
 La cota lineal de estados también está probada.
 
-run_implies_history demuestra la dirección global de ejecuciones a
-estrategias históricas ganadoras. compile_history_complete obtiene
-satisfacción ATL => aceptación en el juego con historia. Falta la
-dirección inversa del enlace ejecución/juego.
+ACGHistoryRun.history_iff_run demuestra la equivalencia GLOBAL entre
+ejecuciones aceptantes y estrategias históricas ganadoras para cualquier
+ACG con agentes finitos, sin exigir finitud de estados del CGS ni del
+autómata. Se han construido el árbol y la partida común de cada rama,
+y se ha demostrado la condición Büchi, además de las transiciones.
 
-Pendientes del teorema completo de la tesis: correspondencia con la
-aceptación por juegos y las condiciones de memoria pertinentes, cotejo
-final con el LaTeX revisado y demostración del tiempo de construcción.
-La cota de estados no es una prueba de tiempo O(|f|).
+ATLCompilation.compile_history_correct demuestra, para toda fórmula ATL
+y CGS del alcance:
+aceptación del ACG compilado en el juego con historia <-> satisfacción ATL.
+Por tanto, soundness y completeness están verificadas tanto por ejecuciones
+como por juegos históricos. compile_history_complete conserva la dirección
+de satisfacción a victoria como corolario previo.
+
+Pendientes: enlace con estrategias posicionales donde lo requiera la
+presentación de la tesis; cotejo final con el LaTeX revisado; tratamiento
+de los axiomas/material heredados fuera de las pruebas auditadas; y
+demostración algorítmica del tiempo de construcción O(|f|).
+La cota lineal de estados no sustituye esa demostración temporal.
+AcceptsCGS conserva su significado histórico POSICIONAL; no debe
+confundirse con AcceptsCGSByHistoryFrom ni darse por equivalente sin prueba.
 
 Las secciones siguientes conservan el historial de etapas: las menciones
 a pendientes locales deben leerse junto con las etapas posteriores que
-los resuelven. Las últimas secciones documentan la integración general y el enlace
-entre ejecuciones y juegos.
+los resuelven. La última sección documenta el cierre de Büchi y la
+equivalencia global con estrategias históricas.
 
 ## Referencia y alcance
 
@@ -1952,3 +1963,105 @@ concatenar los segmentos en una partida infinita de sigma; relacionar
 las visitas Büchi de esa partida con las etiquetas de la rama.
 Una vez probado, unirlo a unfoldedRun_valid para cerrar la dirección
 estrategia histórica ganadora => ejecución aceptante.
+
+
+### Cierre de Büchi y equivalencia global con estrategias históricas
+
+FiniteUnfold.branchState recupera el estado del sistema en cada nodo de
+una rama. branchState_root identifica la raíz y branchState_step prueba
+que cada sucesor es uno de los hijos realmente seleccionados.
+
+GameHistory.prependList conserva un prefijo finito completo.
+prependList_prefix identifica su lista de vértices; prependList_buchi_iff
+prueba que añadir ese prefijo no altera Büchi. Reach.to_segment y
+Segment.prepend_consistent permiten adjuntar una continuación infinita
+sin reiniciar las consultas a la estrategia. Reach.infinite_extension
+demuestra que cada historia compatible de una estrategia legal tiene
+una extensión infinita con ese prefijo exacto.
+
+BranchHistory recupera de cualquier rama del árbol sus StateHistory y
+sus segmentos Round, con las igualdades de raíz, etiquetas e historias.
+length_bounds demuestra 3*n <= longitud(historia_n) <= 4*n;
+histories_nested demuestra que todo historial posterior prolonga los
+anteriores. prefix_extension garantiza continuaciones compatibles de
+cada prefijo, pero por sí solo NO era suficiente para cerrar la rama.
+
+GameHistory.coherent_limit construye una misma partida infinita a partir
+de partidas que coinciden en intervalos iniciales crecientes. La prueba
+verifica tanto las aristas legales como el historial exacto consultado
+por sigma en cada paso. map_prefix_agree y range_tail justifican la
+coincidencia de los prefijos y sus intervalos de índices.
+
+BranchHistory.common_play aplica ese límite a la rama: obtiene UNA
+partida compatible con la estrategia original que realiza TODOS sus
+historiales. No se intercambia indebidamente forall n, exists partida
+por exists partida, forall n; ese intercambio se justifica mediante
+coherencia y crecimiento no acotado.
+
+BranchHistory.buchi transfiere la victoria de esa partida a los estados
+de la rama. Si desde algún índice no hubiera estados Büchi, todos los
+vértices de los segmentos posteriores quedarían fuera de acgBuchiSet:
+las cabeceras por esa hipótesis, los interiores por Round. Una visita
+Büchi de la partida común, posterior a ese prefijo, contradice la
+descomposición en esos segmentos. Así se prueba Büchi global, no solo
+una condición local sobre hijos.
+
+unfoldedRun_accepting demuestra acceptingACGRun del árbol completo.
+Junto con unfoldedRun_valid, history_implies_run cierra:
+AcceptsCGSByHistoryFrom C M q s -> AcceptsCGSByRunFrom C M q s,
+suponiendo Finite Agt, sin exigir finitud de S ni de Q.
+
+history_iff_run combina ambas direcciones:
+AcceptsCGSByHistoryFrom C M q s <-> AcceptsCGSByRunFrom C M q s.
+La dirección ejecución -> estrategia histórica ya estaba demostrada;
+la inversa es el nuevo cierre global.
+
+ATLCompilation.compile_history_correct aplica esta equivalencia a la
+traducción y a compile_correct. Para toda fórmula ATL f y CGS del alcance:
+AcceptsCGSByHistoryFrom C (compile f).automaton (compile f).automaton.q0 s
+<-> models C s f.
+Por tanto, soundness y completeness están demostrados tanto por
+ejecuciones como por juegos con estrategias HISTÓRICAS.
+
+ALCANCE: queda cerrado el enlace global ejecución/juego histórico.
+NO se identifica todavía con AcceptsCGS, cuyo nombre antiguo denota
+estrategias posicionales. Siguen pendientes ese enlace posicional donde
+la presentación de la tesis lo requiera, el cotejo final con LaTeX,
+el tratamiento del material/axiomas heredados fuera de las pruebas
+auditadas y la demostración algorítmica del tiempo O(|f|).
+La cota lineal de estados continúa probada, sin sustituir la prueba
+de tiempo. Este cierre no cambia el alcance de los CGS de la tesis.
+
+
+Validación completa:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34577759824
+Commit verificado: 294144e965cab139f7b7d31bebabd241522c1868.
+Recuperación de ramas: 654cbc9f91122a0958b78385551ba998c82a5f2e.
+Extensiones infinitas: 089cae105daf42d57b04eb25adf4b4674f48d8d5.
+Historias de rama: e25d8f30b080663c21d5c89a8c2b11fb06760e90.
+Partida límite: be1ab418f4e928334deed362fcc59b0c1f9fa830.
+Transferencia Büchi y enlace global: 1f48db9d89b034415c36a4c0bfb273644ae90f90.
+Teorema ATL para juegos históricos: b8a9d007eab6c651a7d1401dff56b82d4d75e11c.
+Se explicitó el estado recuperado al simplificar el índice de hijo,
+la concatenación de una lista vacía y la aplicación de la función de
+etiquetado antes de reescribir la visita Büchi. No se cambiaron los
+enunciados ni se añadieron hipótesis para corregir estos errores.
+lake build terminó correctamente (746 trabajos).
+
+Las veinte consultas nuevas #print axioms:
+- GameHistory.prependList_prefix, Reach.to_segment y map_prefix_agree:
+  propext.
+- GameHistory.Segment.prepend_consistent y coherent_limit:
+  propext, Quot.sound.
+- Las dos consultas FiniteUnfold.branchState_*, las otras tres consultas
+  GameHistory (prependList_buchi_iff, Reach.infinite_extension, range_tail),
+  las nueve consultas nuevas ACGHistoryRun y compile_history_correct:
+  propext, Classical.choice, Quot.sound.
+Ninguna contiene sorryAx ni axiomas propios del proyecto.
+compile_correct y compile_history_complete mantienen también su auditoría
+con los tres axiomas estándar. Persisten advertencias de estilo.
+
+Siguiente decisión de alcance: contrastar la noción histórica ya
+verificada con la noción posicional utilizada en la presentación final
+de la tesis y completar el enlace que corresponda. El tiempo lineal y
+el cotejo final de enunciados Lean/LaTeX siguen como obligaciones separadas.
