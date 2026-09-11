@@ -2169,3 +2169,133 @@ theorem acg_accepts_of_progress_certificate {P Agt S Q : Type}
 
 #print axioms acg_positional_implies_run_from
 #print axioms acg_accepts_of_progress_certificate
+
+
+/-- Finite automaton states and agents give finitely many strategic atoms. -/
+theorem finite_strategic_atoms {Q Agt : Type} [Finite Q] [Finite Agt] :
+    Finite (StrategicAtom Q Agt) := by
+  classical
+  let code : StrategicAtom Q Agt → Q × Fin 3 × (Agt → Prop)
+    | .silent q => (q, 0, fun _ => False)
+    | .box q A => (q, 1, A)
+    | .diamond q A => (q, 2, A)
+  apply Finite.of_injective code
+  intro a b h
+  cases a <;> cases b <;> simp_all [code]
+
+/-- The acceptance arena is finitely branching even when the CGS has
+infinitely many states. Full model predicates are finite in number because
+the strategic-atom type is finite; the predicates are not replaced. -/
+theorem acg_arena_finitely_branching {P Agt S Q : Type} [Finite Agt] [Finite Q]
+    (C : CGS P Agt S) (M : ACG (P → Prop) Agt Q) :
+    (acgArena C M).FinitelyBranching := by
+  classical
+  letI : Finite (StrategicAtom Q Agt) := finite_strategic_atoms
+  intro v
+  change Finite {w : ACGGamePos C Q // acgE C M v w}
+  cases v with
+  | statePos q s =>
+    let f : Option (StrategicAtom Q Agt → Prop) → ACGGamePos C Q
+      | none => .botPos
+      | some H => .modelPos s H
+    apply finite_subtype_of_cover _ f
+    intro w hw
+    rcases acgE_state_inv hw with ⟨H, rfl, _⟩ | rfl
+    · exact ⟨some H, rfl⟩
+    · exact ⟨none, rfl⟩
+  | modelPos s H =>
+    let f : Option (StrategicAtom Q Agt) → ACGGamePos C Q
+      | none => .topPos
+      | some a => .atomPos s a
+    apply finite_subtype_of_cover _ f
+    intro w hw
+    cases w with
+    | atomPos s' a =>
+      obtain ⟨rfl, _⟩ := hw
+      exact ⟨some a, rfl⟩
+    | topPos => exact ⟨none, rfl⟩
+    | statePos _ _ => exact False.elim hw
+    | modelPos _ _ => exact False.elim hw
+    | boxChoice _ _ _ _ => exact False.elim hw
+    | diaChoice _ _ _ _ => exact False.elim hw
+    | botPos => exact False.elim hw
+  | atomPos s a =>
+    cases a with
+    | silent q =>
+      apply finite_subtype_of_cover _ (fun _ : Unit => ACGGamePos.statePos q s)
+      intro w hw
+      cases w with
+      | statePos q' s' =>
+        obtain ⟨rfl, rfl⟩ := hw
+        exact ⟨(), rfl⟩
+      | modelPos _ _ => exact False.elim hw
+      | atomPos _ _ => exact False.elim hw
+      | boxChoice _ _ _ _ => exact False.elim hw
+      | diaChoice _ _ _ _ => exact False.elim hw
+      | topPos => exact False.elim hw
+      | botPos => exact False.elim hw
+    | box q A =>
+      letI : Finite (CoalitionMove C A s) := finite_coalition_moves C A s
+      let f : Option (CoalitionMove C A s) → ACGGamePos C Q
+        | none => .botPos
+        | some mu => .boxChoice s q A mu
+      apply finite_subtype_of_cover _ f
+      intro w hw
+      rcases acgE_box_inv hw with ⟨mu, rfl⟩ | rfl
+      · exact ⟨some mu, rfl⟩
+      · exact ⟨none, rfl⟩
+    | diamond q A =>
+      letI : Finite (CoalitionMove C (complement A) s) := finite_coalition_moves C _ s
+      let f : Option (CoalitionMove C (complement A) s) → ACGGamePos C Q
+        | none => .topPos
+        | some nu => .diaChoice s q A nu
+      apply finite_subtype_of_cover _ f
+      intro w hw
+      cases w with
+      | diaChoice s' q' A' nu =>
+        obtain ⟨rfl, rfl, rfl⟩ := hw
+        exact ⟨some nu, rfl⟩
+      | topPos => exact ⟨none, rfl⟩
+      | statePos _ _ => exact False.elim hw
+      | modelPos _ _ => exact False.elim hw
+      | atomPos _ _ => exact False.elim hw
+      | boxChoice _ _ _ _ => exact False.elim hw
+      | botPos => exact False.elim hw
+  | boxChoice s q A mu =>
+    letI : Finite (CoalitionMove C (complement A) s) := finite_coalition_moves C _ s
+    let f : Option (CoalitionMove C (complement A) s) → ACGGamePos C Q
+      | none => .topPos
+      | some nu => .statePos q (C.tau s (combineMoves C A s mu nu))
+    apply finite_subtype_of_cover _ f
+    intro w hw
+    cases w with
+    | statePos q' s' =>
+      obtain ⟨rfl, nu, rfl⟩ := hw
+      exact ⟨some nu, rfl⟩
+    | topPos => exact ⟨none, rfl⟩
+    | modelPos _ _ => exact False.elim hw
+    | atomPos _ _ => exact False.elim hw
+    | boxChoice _ _ _ _ => exact False.elim hw
+    | diaChoice _ _ _ _ => exact False.elim hw
+    | botPos => exact False.elim hw
+  | diaChoice s q A nu =>
+    letI : Finite (CoalitionMove C A s) := finite_coalition_moves C A s
+    let f : Option (CoalitionMove C A s) → ACGGamePos C Q
+      | none => .botPos
+      | some mu => .statePos q (C.tau s (combineMoves C A s mu nu))
+    apply finite_subtype_of_cover _ f
+    intro w hw
+    rcases ACGHistoryRun.dia_response_inv C M s q A nu w hw with ⟨mu, rfl⟩ | rfl
+    · exact ⟨some mu, rfl⟩
+    · exact ⟨none, rfl⟩
+  | topPos =>
+    apply finite_subtype_of_cover _ (fun _ : Unit => ACGGamePos.topPos)
+    intro w hw
+    exact ⟨(), ((acgE_top_iff C M w).mp hw).symm⟩
+  | botPos =>
+    apply finite_subtype_of_cover _ (fun _ : Unit => ACGGamePos.botPos)
+    intro w hw
+    exact ⟨(), ((acgE_bot_iff C M w).mp hw).symm⟩
+
+#print axioms finite_strategic_atoms
+#print axioms acg_arena_finitely_branching
