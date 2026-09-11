@@ -1893,3 +1893,104 @@ theorem unfoldedRun_valid {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
 #print axioms unfoldedRun_valid
 
 end ACGHistoryRun
+
+
+namespace ACGHistoryRun
+
+/-- A branch retains the exact system nodes and round chunks used in its unfolding. -/
+structure BranchHistory {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (q : Q) (s : S)
+    (hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma (.statePos q s))
+    (b : Nat → List Nat) where
+  node : Nat → StateHistory C M sigma (.statePos q s)
+  chunk : Nat → List (ACGGamePos C Q)
+  root_eq : node 0 = rootStateHistory C M sigma q s
+  label_eq : ∀ n, (unfoldedRun C M sigma q s hw).label (b n) =
+    ((node n).state, (node n).cgsState)
+  round : ∀ n, Round C M sigma (node n) (chunk n)
+    (node (n + 1)).state (node (n + 1)).cgsState
+  history_eq : ∀ n, (node (n + 1)).history = (node n).history ++ chunk n
+
+theorem branch_history_exists {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (q : Q) (s : S)
+    (hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma (.statePos q s))
+    (b : Nat → List Nat) (hb : RunBranch (unfoldedRun C M sigma q s hw) b) :
+    Nonempty (BranchHistory C M sigma q s hw b) := by
+  classical
+  let family := chosenChildFamily C M sigma (.statePos q s) hw
+  let arity := fun x => (family x).arity
+  let next := fun x i => (family x).child i
+  let label := fun x : StateHistory C M sigma (.statePos q s) => (x.state, x.cgsState)
+  let initial := rootStateHistory C M sigma q s
+  let x := FiniteUnfold.branchState arity next label initial b hb
+  have hstep (n : Nat) : ∃ i : Fin (arity (x n)), x (n + 1) = next (x n) i :=
+    FiniteUnfold.branchState_step arity next label initial b hb n
+  let idx (n : Nat) := Classical.choose (hstep n)
+  have hn (n : Nat) : x (n + 1) = (family (x n)).child (idx n) :=
+    Classical.choose_spec (hstep n)
+  let chunk := fun n => (family (x n)).chunk (idx n)
+  refine ⟨⟨x, chunk, FiniteUnfold.branchState_root arity next label initial b hb,
+    ?_, ?_, ?_⟩⟩
+  · intro n
+    exact FiniteUnfold.label_at arity next label initial (b n) (x n)
+      (FiniteUnfold.branchState_spec arity next label initial b hb n)
+  · intro n
+    rw [hn n]
+    exact (family (x n)).round (idx n)
+  · intro n
+    rw [hn n]
+    exact (family (x n)).history_eq (idx n)
+
+theorem BranchHistory.length_bounds {P Agt S Q : Type} [Finite Agt] {C : CGS P Agt S}
+    {M : ACG (P → Prop) Agt Q} {sigma : HistoryStrategy (ACGGamePos C Q)}
+    {q : Q} {s : S}
+    {hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma (.statePos q s)}
+    {b : Nat → List Nat} (R : BranchHistory C M sigma q s hw b) (n : Nat) :
+    3 * n ≤ (R.node n).history.length ∧ (R.node n).history.length ≤ 4 * n := by
+  induction n with
+  | zero => simp only [R.root_eq, rootStateHistory, List.length_nil, Nat.mul_zero, le_refl, and_self]
+  | succ n ih =>
+    rw [R.history_eq, List.length_append]
+    rcases (R.round n).2.1 with hlen | hlen <;> omega
+
+theorem BranchHistory.histories_nested {P Agt S Q : Type} [Finite Agt] {C : CGS P Agt S}
+    {M : ACG (P → Prop) Agt Q} {sigma : HistoryStrategy (ACGGamePos C Q)}
+    {q : Q} {s : S}
+    {hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma (.statePos q s)}
+    {b : Nat → List Nat} (R : BranchHistory C M sigma q s hw b)
+    (m n : Nat) (hmn : m ≤ n) :
+    ∃ tail, (R.node n).history = (R.node m).history ++ tail := by
+  have aux : ∀ k, ∃ tail, (R.node (m + k)).history = (R.node m).history ++ tail := by
+    intro k
+    induction k with
+    | zero => exact ⟨[], by simp only [Nat.add_zero, List.append_nil]⟩
+    | succ k ih =>
+      obtain ⟨tail, ht⟩ := ih
+      refine ⟨tail ++ R.chunk (m + k), ?_⟩
+      change (R.node ((m + k) + 1)).history = _
+      rw [R.history_eq, ht, List.append_assoc]
+  obtain ⟨k, hk⟩ : ∃ k, n = m + k := ⟨n - m, by omega⟩
+  rw [hk]
+  exact aux k
+
+/-- Each finite branch history can be continued, with the exact prefix retained.
+The infinite continuations here may depend on n; a common limit play is
+a separate obligation. -/
+theorem BranchHistory.prefix_extension {P Agt S Q : Type} [Finite Agt] {C : CGS P Agt S}
+    {M : ACG (P → Prop) Agt Q} {sigma : HistoryStrategy (ACGGamePos C Q)}
+    {q : Q} {s : S}
+    {hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma (.statePos q s)}
+    {b : Nat → List Nat} (R : BranchHistory C M sigma q s hw b) (n : Nat) :
+    ∃ rho : GamePlay (ACGGamePos C Q), rho 0 = .statePos q s ∧
+      historyPlayConsistent (acgArena C M) (acgArena C M).V_acc sigma rho ∧
+      (List.range (R.node n).history.length).map rho = (R.node n).history :=
+  (R.node n).reachable.infinite_extension hw.1
+
+#print axioms branch_history_exists
+#print axioms BranchHistory.length_bounds
+#print axioms BranchHistory.histories_nested
+#print axioms BranchHistory.prefix_extension
+
+end ACGHistoryRun
