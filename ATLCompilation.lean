@@ -3722,8 +3722,8 @@ theorem formula_transition_embedding {P Agt : Type} (root : Form P Agt)
 
 theorem formulaEmbedding_initial {P Agt : Type} (root : Form P Agt) :
     formulaEmbedding root (formulaAutomaton root).q0 = (finiteAutomaton root).q0 := by
-  simp only [formulaEmbedding, formulaAutomaton, stateIndex,
-    dif_pos (self_mem_candidates root), finiteAutomaton]
+  change stateIndex root root = memberIndex root root (self_mem_candidates root)
+  rw [stateIndex, dif_pos (self_mem_candidates root)]
 
 theorem formulaEmbedding_transition {P Agt : Type} (root : Form P Agt)
     (q : FormulaState root) (sigma : P → Prop) :
