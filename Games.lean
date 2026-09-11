@@ -344,3 +344,149 @@ theorem invariant {V X : Type} (A : Arena V)
 #print axioms invariant
 
 end GameMemory
+
+
+namespace GameHistory
+
+def prepend {V : Type} (v : V) (rho : GamePlay V) : GamePlay V
+  | 0 => v
+  | n + 1 => rho n
+
+def after {V : Type} (sigma : HistoryStrategy V) (v : V) : HistoryStrategy V :=
+  fun h w => sigma (v :: h) w
+
+theorem prepend_prefix {V : Type} (v : V) (rho : GamePlay V) (n : Nat) :
+    (List.range (n + 1)).map (prepend v rho) = v :: (List.range n).map rho := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.range_succ, List.map_append, ih, List.range_succ, List.map_append]
+    rfl
+
+theorem prepend_buchi_iff {V : Type} (F : V → Prop) (v : V) (rho : GamePlay V) :
+    buchiCondition F (prepend v rho) ↔ buchiCondition F rho := by
+  constructor
+  · intro hb n
+    obtain ⟨m, hm, hF⟩ := hb (n + 1)
+    cases m with
+    | zero => omega
+    | succ m => exact ⟨m, by omega, hF⟩
+  · intro hb n
+    obtain ⟨m, hm, hF⟩ := hb n
+    exact ⟨m + 1, by omega, hF⟩
+
+theorem after_valid {V : Type} (A : Arena V) (sigma : HistoryStrategy V) (v : V)
+    (h : validHistoryStrategy A A.V_acc sigma) :
+    validHistoryStrategy A A.V_acc (after sigma v) :=
+  fun hst w hw => h (v :: hst) w hw
+
+theorem prepend_consistent {V : Type} (A : Arena V) (sigma : HistoryStrategy V)
+    (v w : V) (he : A.E v w) (hc : A.V_acc v → w = sigma [] v)
+    (rho : GamePlay V) (hz : rho 0 = w)
+    (hr : historyPlayConsistent A A.V_acc (after sigma v) rho) :
+    historyPlayConsistent A A.V_acc sigma (prepend v rho) := by
+  constructor
+  · intro n
+    cases n with
+    | zero => simpa only [prepend, hz] using he
+    | succ n => exact hr.1 n
+  · intro n hn
+    cases n with
+    | zero => simpa only [prepend, hz, List.range_zero, List.map_nil] using hc hn
+    | succ n =>
+      change rho (n + 1) = sigma ((List.range (n + 1)).map (prepend v rho)) (rho n)
+      rw [prepend_prefix]
+      exact hr.2 n hn
+
+/-- The SAME strategy, with the preceding vertex retained, wins after a compatible edge. -/
+theorem winning_after_edge {V : Type} (A : Arena V) (F : V → Prop)
+    (sigma : HistoryStrategy V) (v w : V)
+    (hw : HistoryWinningStrategyAcc (buchiGame A F) sigma v)
+    (he : A.E v w) (hc : A.V_acc v → w = sigma [] v) :
+    HistoryWinningStrategyAcc (buchiGame A F) (after sigma v) w := by
+  refine ⟨after_valid A sigma v hw.1, ?_⟩
+  rintro rho ⟨hz, hr⟩
+  exact (prepend_buchi_iff F v rho).mp
+    (hw.2 (prepend v rho) ⟨rfl, prepend_consistent A sigma v w he hc rho hz hr⟩)
+
+theorem winning_chosen_successor {V : Type} (A : Arena V) (F : V → Prop)
+    (sigma : HistoryStrategy V) (v : V)
+    (hw : HistoryWinningStrategyAcc (buchiGame A F) sigma v) (ho : A.V_acc v) :
+    HistoryWinningStrategyAcc (buchiGame A F) (after sigma v) (sigma [] v) :=
+  winning_after_edge A F sigma v _ hw (hw.1 [] v ho) (fun _ => rfl)
+
+theorem winning_reject_successor {V : Type} (A : Arena V) (F : V → Prop)
+    (sigma : HistoryStrategy V) (v w : V)
+    (hw : HistoryWinningStrategyAcc (buchiGame A F) sigma v)
+    (ho : A.V_rej v) (he : A.E v w) :
+    HistoryWinningStrategyAcc (buchiGame A F) (after sigma v) w :=
+  winning_after_edge A F sigma v w hw he
+    (fun ha => False.elim (arena_owners_disjoint A v ⟨ha, ho⟩))
+
+def afterHistory {V : Type} (sigma : HistoryStrategy V) (h : List V) : HistoryStrategy V :=
+  fun rest v => sigma (h ++ rest) v
+
+inductive Reach {V : Type} (A : Arena V) (sigma : HistoryStrategy V) (start : V) :
+    List V → V → Prop
+  | root : Reach A sigma start [] start
+  | step {h v w} : Reach A sigma start h v → A.E v w →
+      (A.V_acc v → w = sigma h v) → Reach A sigma start (h ++ [v]) w
+
+theorem winning_after_history {V : Type} (A : Arena V) (F : V → Prop)
+    (sigma : HistoryStrategy V) (start : V)
+    (hw : HistoryWinningStrategyAcc (buchiGame A F) sigma start)
+    (h : List V) (v : V) (hr : Reach A sigma start h v) :
+    HistoryWinningStrategyAcc (buchiGame A F) (afterHistory sigma h) v := by
+  induction hr with
+  | root => simpa only [afterHistory, List.nil_append] using hw
+  | @step h v w hr he hc ih =>
+    have ht := winning_after_edge A F (afterHistory sigma h) v w ih he
+      (by simpa only [afterHistory, List.append_nil] using hc)
+    simpa only [after, afterHistory, List.append_assoc, List.singleton_append] using ht
+
+noncomputable def next {V : Type} (A : Arena V) (sigma : HistoryStrategy V)
+    (h : List V) (v : V) : V :=
+  if A.V_acc v then sigma h v else defaultGameMove A v
+
+noncomputable def buildPrefix {V : Type} (A : Arena V) (sigma : HistoryStrategy V)
+    (start : V) : Nat → List V × V
+  | 0 => ([], start)
+  | n + 1 => let p := buildPrefix A sigma start n
+    (p.1 ++ [p.2], next A sigma p.1 p.2)
+
+noncomputable def builtPlay {V : Type} (A : Arena V) (sigma : HistoryStrategy V)
+    (start : V) : GamePlay V := fun n => (buildPrefix A sigma start n).2
+
+theorem buildPrefix_history {V : Type} (A : Arena V) (sigma : HistoryStrategy V)
+    (start : V) (n : Nat) :
+    (buildPrefix A sigma start n).1 = (List.range n).map (builtPlay A sigma start) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    change (buildPrefix A sigma start n).1 ++ [(buildPrefix A sigma start n).2] = _
+    rw [List.range_succ, List.map_append, ih]
+    rfl
+
+/-- Legal historical strategies always have a compatible infinite play, even on infinite arenas. -/
+theorem consistent_play_exists {V : Type} (A : Arena V) (sigma : HistoryStrategy V)
+    (start : V) (hl : validHistoryStrategy A A.V_acc sigma) :
+    ∃ rho, rho 0 = start ∧ historyPlayConsistent A A.V_acc sigma rho := by
+  refine ⟨builtPlay A sigma start, rfl, ?_, ?_⟩
+  · intro n
+    change A.E (builtPlay A sigma start n)
+      (next A sigma (buildPrefix A sigma start n).1 (builtPlay A sigma start n))
+    by_cases ho : A.V_acc (builtPlay A sigma start n)
+    · rw [next, if_pos ho]; exact hl _ _ ho
+    · rw [next, if_neg ho]
+      exact defaultGameMove_valid A (fun _ => True) _ trivial
+  · intro n ho
+    change next A sigma (buildPrefix A sigma start n).1 (builtPlay A sigma start n) = _
+    rw [next, if_pos ho, buildPrefix_history]
+
+#print axioms prepend_buchi_iff
+#print axioms prepend_consistent
+#print axioms winning_after_edge
+#print axioms winning_after_history
+#print axioms consistent_play_exists
+
+end GameHistory
