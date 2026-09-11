@@ -1737,7 +1737,7 @@ theorem atom_finite_labels {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
   classical
   cases a with
   | silent q =>
-    refine ⟨[(q, s)], ?_, by simp⟩
+    refine ⟨[(q, s)], ?_, by simp [acgAtomCoverage]⟩
     intro z hz
     rcases List.mem_singleton.mp hz with rfl
     exact hc
