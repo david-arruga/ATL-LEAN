@@ -31,8 +31,13 @@ ver THESIS_LEAN_FIDELITY_AUDIT.md. No se detectó discrepancia en alcance,
 semántica ATL, delta ni Büchi. Esto no es una certificación literal de
 cada lema del texto: hay pruebas alternativas y diferencias de índices.
 
-Pendientes: cerrar la identificación formal con la clausura declarativa
-y el autómata sobre fórmulas del LaTeX;
+La clausura declarativa ya está identificada con la imagen de los índices:
+declarativeClosure_iff_candidates y formulaProjection_surjective.
+Se ha construido formulaAutomaton con estados FormulaState y probado
+la proyección de raíz, transición y Büchi. Falta el enlace global de ejecuciones.
+
+Pendientes: demostrar equivalencia de ejecuciones entre formulaAutomaton
+y finiteAutomaton y trasladar el teorema principal a la presentación del texto;
 tratamiento del material y axiomas heredados fuera de las pruebas auditadas;
 y demostración algorítmica del tiempo de construcción O(|f|).
 La cota lineal de estados no sustituye esa demostración temporal.
@@ -2222,3 +2227,60 @@ finite_buchi_label. El algoritmo efectivo por ocurrencias y su coste
 continúan pendientes; el compilador no computable actual no es ese
 algoritmo. También se documentan las opciones de rendición de la arena
 y las pruebas alternativas de completeness para U positivo y G negativo.
+
+
+## Clausura mínima del texto y autómata sobre fórmulas
+
+ChildrenIn expresa las obligaciones sobre argumentos inmediatos de la
+sintaxis normalizada Form. ClosureRules exige cierre bajo negación
+normalizada, argumentos, y las dos continuaciones next de cada G/U
+positivo. La parte positiva de una modalidad negativa se recupera por
+negación normalizada, dado que el signo está integrado en Form.
+
+DeclarativeClosure root es la intersección de TODOS los conjuntos que
+contienen root y cumplen ClosureRules. Esta definición no utiliza
+closureCandidates y expresa la clausura mínima de def:atl-tree-closure.
+
+candidates_closed demuestra que la enumeración satisface las reglas.
+candidates_subset_of_closed prueba que no introduce fórmulas ajenas a
+ningún conjunto con esas propiedades. declarativeClosure_iff_candidates
+combina ambas direcciones, para toda fórmula normalizada y toda candidata.
+
+FormulaState root es el subtipo de fórmulas pertenecientes a esa clausura.
+formulaProjection lleva cada índice a su fórmula con prueba de pertenencia.
+formulaProjection_surjective prueba que no falta ninguna fórmula del texto.
+formulaState_finite demuestra finitud sin requerir igualdad decidible de
+coaliciones ni eliminar duplicados de la enumeración.
+
+formulaAutomaton tiene estados FormulaState, raíz root, transiciones
+tomadas de deltaSpec y aceptación buchiSpec. formulaTarget convierte
+destinos a ese subtipo; su valor por defecto no se necesita en destinos
+reales, como certifica formulaProjection_stateIndex y el cierre de destinos.
+
+formulaAutomaton_initial, formulaAutomaton_transition y
+formulaAutomaton_buchi demuestran que proyectar el autómata indexado
+conserva exactamente raíz, fórmulas de transición y aceptación.
+La proyección puede identificar índices distintos con la misma fórmula.
+
+ALCANCE: se cierra la identificación de la clausura y la correspondencia
+estructural entre los dos autómatas. Aún no se ha demostrado el teorema
+global de proyección y levantamiento de ejecuciones entre ellos; no se
+da por concluido solo por las identidades locales. El teorema semántico
+ya verificado sigue enunciado sobre finiteAutomaton/compile.
+
+Siguiente paso: transportar ejecuciones aceptantes en ambas direcciones,
+duplicando ramas cuando varias obligaciones indexadas correspondan al
+mismo hijo de fórmulas. Después enunciar corrección para formulaAutomaton.
+La alineación de pruebas del LaTeX y el constructor efectivo con coste
+seguirán como tareas posteriores.
+
+Validación: commit a3f4e9091ae4c35d58542c5be21005b8407c143e.
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34597318496
+Trabajo 103256005468: lake build correcto (748 tareas).
+Las nueve auditorías nuevas #print axioms no contienen sorryAx ni
+axiomas matemáticos heredados. Las tres primeras (cierre, minimalidad
+y equivalencia de clausura) solo usan propext; las seis restantes
+usan propext, Classical.choice y Quot.sound.
+Los ajustes de compilación explicitaron la elección clásica al convertir
+destinos y la colocación sintáctica del comentario correspondiente.
+No cambiaron los enunciados ni sus hipótesis.
