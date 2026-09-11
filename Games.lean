@@ -847,6 +847,7 @@ theorem stage_mono {V : Type} {A : Arena V} {W F : V → Prop}
     {n m : Nat} {v : V} (hnm : n ≤ m) (h : Stage A W F n v) :
     Stage A W F m v := by
   obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hnm
+  clear hnm
   induction k with
   | zero => exact h
   | succ k ih => exact stage_succ ih
@@ -1029,7 +1030,7 @@ theorem outside_play {V : Type} {A : Arena V} {F : V → Prop}
     | zero => exact hx
     | succ n ih =>
       change ((node n).next hf).history = _
-      rw [(node n).next_spec hf |>.1, ih, List.range_succ, List.map_append]
+      rw [((node n).next_spec hf).1, ih, List.range_succ, List.map_append]
       rfl
   refine ⟨rho, rfl, ⟨?_, ?_⟩, ?_⟩
   · intro n
