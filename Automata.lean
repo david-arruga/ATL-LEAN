@@ -357,3 +357,87 @@ theorem evalPosBool_finite_support {X : Type} (H : X → Prop) (f : PosBool X)
       exact ⟨xs, hs, Or.inr he⟩
 
 #print axioms evalPosBool_finite_support
+
+
+/- Unfold an arbitrary finitely branching system into a Nat-indexed run tree. -/
+namespace FiniteUnfold
+
+def walk {X : Type} (arity : X → Nat) (next : (x : X) → Fin (arity x) → X)
+    (x : X) : List Nat → Option X
+  | [] => some x
+  | i :: xs => if hi : i < arity x then walk arity next (next x ⟨i, hi⟩) xs else none
+
+theorem walk_append {X : Type} (arity : X → Nat) (next : (x : X) → Fin (arity x) → X)
+    (x : X) (xs ys : List Nat) :
+    walk arity next x (xs ++ ys) =
+      (walk arity next x xs).bind (fun y => walk arity next y ys) := by
+  induction xs generalizing x with
+  | nil => rfl
+  | cons i xs ih =>
+    by_cases hi : i < arity x
+    · simp only [List.cons_append, walk, dif_pos hi, ih]
+    · simp only [List.cons_append, walk, dif_neg hi, Option.bind_none]
+
+theorem walk_snoc {X : Type} (arity : X → Nat) (next : (x : X) → Fin (arity x) → X)
+    (x : X) (xs : List Nat) (i : Nat) :
+    walk arity next x (xs ++ [i]) =
+      (walk arity next x xs).bind
+        (fun y => if hi : i < arity y then some (next y ⟨i, hi⟩) else none) := by
+  rw [walk_append]
+  rfl
+
+theorem child_exists_iff {X : Type} (arity : X → Nat) (next : (x : X) → Fin (arity x) → X)
+    (x : X) (xs : List Nat) (i : Nat) :
+    (∃ z, walk arity next x (xs ++ [i]) = some z) ↔
+      ∃ y, walk arity next x xs = some y ∧ i < arity y := by
+  rw [walk_snoc]
+  cases hp : walk arity next x xs with
+  | none => simp
+  | some y =>
+    by_cases hi : i < arity y
+    · simp [hi]
+    · simp [hi]
+
+def tree {X L : Type} (arity : X → Nat) (next : (x : X) → Fin (arity x) → X)
+    (label : X → L) (initial : X) : RunTree L where
+  nodes xs := ∃ x, walk arity next initial xs = some x
+  root := ⟨initial, rfl⟩
+  parent_closed xs i hi := by
+    obtain ⟨x, hx, _⟩ := (child_exists_iff arity next initial xs i).mp hi
+    exact ⟨x, hx⟩
+  sibling_closed xs i j hji hi := by
+    obtain ⟨x, hx, hix⟩ := (child_exists_iff arity next initial xs i).mp hi
+    exact (child_exists_iff arity next initial xs j).mpr ⟨x, hx, Nat.lt_trans hji hix⟩
+  label xs := label ((walk arity next initial xs).getD initial)
+
+theorem label_at {X L : Type} (arity : X → Nat) (next : (x : X) → Fin (arity x) → X)
+    (label : X → L) (initial : X) (xs : List Nat) (x : X)
+    (hx : walk arity next initial xs = some x) :
+    (tree arity next label initial).label xs = label x := by
+  simp only [tree, hx, Option.getD_some]
+
+theorem child_labels {X L : Type} (arity : X → Nat) (next : (x : X) → Fin (arity x) → X)
+    (label : X → L) (initial : X) (xs : List Nat) (x : X)
+    (hx : walk arity next initial xs = some x) (z : L) :
+    runChildLabels (tree arity next label initial) xs z ↔
+      ∃ i : Fin (arity x), label (next x i) = z := by
+  constructor
+  · rintro ⟨i, hi, hz⟩
+    obtain ⟨y, hy, hiy⟩ := (child_exists_iff arity next initial xs i).mp hi
+    have heq : y = x := Option.some.inj (hy.symm.trans hx)
+    subst y
+    have hc : walk arity next initial (xs ++ [i]) = some (next x ⟨i, hiy⟩) := by
+      rw [walk_snoc, hx]
+      simp only [Option.bind_some, dif_pos hiy]
+    exact ⟨⟨i, hiy⟩, (label_at arity next label initial _ _ hc).symm.trans hz⟩
+  · rintro ⟨i, hi⟩
+    have hc : walk arity next initial (xs ++ [i.val]) = some (next x i) := by
+      rw [walk_snoc, hx]
+      simp only [Option.bind_some, dif_pos i.isLt]
+    exact ⟨i.val, ⟨next x i, hc⟩, (label_at arity next label initial _ _ hc).trans hi⟩
+
+#print axioms walk_append
+#print axioms child_exists_iff
+#print axioms child_labels
+
+end FiniteUnfold
