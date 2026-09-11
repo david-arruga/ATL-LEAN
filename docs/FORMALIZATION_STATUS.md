@@ -1,43 +1,40 @@
 # Estado de la formalización
 
-## Situación actual: equivalencia histórica y avance del enlace posicional
+## Situación actual: equivalencia semántica por ejecuciones y por juegos históricos y posicionales
 
 compile_correct demuestra Correct f (compile f) para toda fórmula ATL,
 sin restricción de anidamiento temporal, en los CGS del alcance acordado.
-finite_correct establece la equivalencia en cualquier índice del autómata.
 La cota lineal de estados también está probada.
 
-ACGHistoryRun.history_iff_run demuestra la equivalencia GLOBAL entre
-ejecuciones aceptantes y estrategias históricas ganadoras para cualquier
-ACG con agentes finitos, sin exigir finitud de estados del CGS ni del
-autómata. Se han construido el árbol y la partida común de cada rama,
-y se ha demostrado la condición Büchi, además de las transiciones.
+ACGHistoryRun.history_iff_run establece ejecución aceptante <->
+victoria histórica para ACG con agentes finitos, sin exigir finitud de
+estados del CGS ni del autómata.
+acg_history_iff_positional_from y acg_positional_iff_run_from añaden el
+enlace POSICIONAL cuando el autómata tiene finitos estados. Los estados
+del CGS pueden seguir siendo infinitos.
 
-ATLCompilation.compile_history_correct demuestra, para toda fórmula ATL
-y CGS del alcance:
-aceptación del ACG compilado en el juego con historia <-> satisfacción ATL.
-Por tanto, soundness y completeness están verificadas tanto por ejecuciones
-como por juegos históricos. compile_history_complete conserva la dirección
-de satisfacción a victoria como corolario previo.
+ATLCompilation.compile_positional_correct demuestra la equivalencia
+con satisfacción ATL desde cualquier estado.
+ATLCompilation.compile_accepts_iff cierra, para el predicado original:
+AcceptsCGS C (compile f).automaton <-> models C C.s0 f.
+Por tanto, la parte semántica del teorema principal está demostrada en
+Lean para el compilador y las definiciones del repositorio, con el alcance
+de CGS explícito. AcceptsCGS conserva su definición POSICIONAL original.
 
-compile_positional_sound y compile_positional_sound_initial demuestran también
-aceptación POSICIONAL del autómata compilado -> satisfacción ATL.
-BuchiProgress.Certificate proporciona un criterio suficiente demostrado para
-construir una estrategia posicional ganadora. La existencia del certificado
-para toda posición históricamente ganadora sigue pendiente.
+El paso nuevo construye un certificado de progreso desde la región
+históricamente ganadora en una arena de ramificación finita. Su existencia
+ya NO se deja como hipótesis. No se usa un axioma de determinación posicional.
+No se afirma aquí la determinación uniforme de ambos jugadores en toda arena.
 
-Pendientes: completar la dirección histórica -> posicional donde lo requiera la
-presentación de la tesis; cotejo final con el LaTeX revisado; tratamiento
-de los axiomas/material heredados fuera de las pruebas auditadas; y
-demostración algorítmica del tiempo de construcción O(|f|).
+Pendientes: cotejo final de enunciados y construcción con MAIN_REVISADO.tex;
+tratamiento del material y axiomas heredados fuera de las pruebas auditadas;
+y demostración algorítmica del tiempo de construcción O(|f|).
 La cota lineal de estados no sustituye esa demostración temporal.
-AcceptsCGS conserva su definición original POSICIONAL; no debe
-confundirse con AcceptsCGSByHistoryFrom ni darse por equivalente sin prueba.
+Tampoco la compilación satisfactoria acredita por sí sola la fidelidad
+del modelo Lean al texto de la tesis.
 
-Las secciones siguientes conservan el historial de etapas: las menciones
-a pendientes locales deben leerse junto con las etapas posteriores que
-los resuelven. Las últimas secciones documentan el cierre de Büchi, la
-equivalencia global histórica y el avance del enlace posicional.
+Las secciones siguientes conservan el historial: sus pendientes locales
+deben leerse junto con las etapas posteriores que los resuelven.
 
 ## Referencia y alcance
 
@@ -2117,3 +2114,83 @@ correctamente (748 tareas). Las 13 auditorías nuevas mediante #print axioms
 solo muestran propext, elección clásica y Quot.sound; ninguna depende de
 sorryAx ni de axiomas matemáticos heredados. Esto certifica las proposiciones
 enunciadas, no la existencia aún pendiente del certificado ni el tiempo O(|f|).
+
+
+## Cierre del enlace histórico-posicional mediante etapas finitas (11 de septiembre)
+
+BuchiProgress.HistoricalRegion es el conjunto de vértices desde los que
+existe una estrategia histórica ganadora de Büchi. historical_acc_closed
+prueba que Accept puede mantenerse en esa región y historical_rej_closed
+que todos los sucesores de Reject permanecen en ella.
+
+Stage A W F n v describe alcance de F en a lo sumo n pasos permaneciendo
+en W. La etapa cero es W intersección F; las siguientes añaden predecesores
+existenciales de Accept y universales de Reject. stage_region, stage_succ
+y stage_mono justifican pertenencia y monotonía.
+
+certificateOfStages construye el rango como el mínimo índice de etapa
+de cada vértice de W. Fuera de F ese rango disminuye bajo una elección de
+Accept y ante todos los movimientos de Reject. Dentro de F se conserva W
+sin imponer descenso. La prueba permite rangos no acotados globalmente.
+
+successors_stage_bound usa ramificación finita para convertir un índice
+de etapa por sucesor en una cota común para los sucesores de UN vértice.
+No impone una cota global ni finitud del conjunto de vértices.
+
+outside_successor demuestra que, si una posición históricamente ganadora
+no pertenece a ninguna etapa, existe un sucesor compatible con la misma
+estrategia que tampoco pertenece a ninguna. En Accept se usa exactamente
+su movimiento prescrito. En Reject se aplica el argumento de cota finita.
+
+OutsideNode conserva la historia completa, el vértice actual, la victoria
+de la estrategia residual original y la ausencia de etapa. OutsideNode.next
+prolonga esa historia por una arista compatible. outsideChain y outside_play
+construyen UNA partida infinita de la estrategia inicial, verificando que
+cada consulta recibe el prefijo correcto. Esta partida evita F en todos
+sus vértices, pues un vértice ganador de F pertenece a la etapa cero.
+
+historical_has_stage contradice esa partida usando la victoria Büchi.
+Así demuestra existencia de un índice finito para todo vértice ganador.
+historicalCertificate instancia el certificado, y
+historical_implies_positional / historical_iff_positional cierran el enlace
+en cualquier arena de ramificación finita.
+
+acg_history_iff_positional_from aplica el resultado a los juegos ACG con
+agentes y estados del autómata finitos. acg_positional_iff_run_from lo une
+a la correspondencia por ejecuciones ya demostrada. No se exige finitud
+de estados del CGS ni se modifica el juego o su condición de aceptación.
+
+compile_positional_correct y compile_accepts_iff conectan finalmente el
+compilador ATL con el predicado posicional original AcceptsCGS. Todas las
+fórmulas ATL están incluidas, con cualquier anidamiento y desde cualquier
+estado (o desde C.s0 en la versión inicial). La finitud del autómata viene
+de sus índices Fin stateCount; la finitud de agentes de C.InThesisScope.
+
+Alcance: se cierra la equivalencia semántica posicional del compilador Lean.
+No se demuestra todavía tiempo de construcción O(|f|), no se convierte
+el compilador no computable en un algoritmo ejecutable y no se elimina
+el pendiente de cotejo final con el LaTeX. El teorema de ambos jugadores
+BuchiPositionalDeterminacy sigue siendo una obligación distinta y más amplia.
+
+Validación completa:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34589956035
+Commit verificado: c35340abdef33511fea84322d31b47fc22047f3e.
+Trabajo: 103232716348. lake build completado correctamente (748 tareas).
+
+Las 16 auditorías nuevas mediante #print axioms muestran:
+- stage_mono: propext.
+- Las otras 15: propext, elección clásica y Quot.sound.
+No contienen sorryAx ni axiomas matemáticos heredados del proyecto.
+compile_accepts_iff y compile_positional_correct están incluidos en esas
+auditorías. Persisten advertencias de estilo del repositorio.
+
+Las correcciones de elaboración eliminaron una hipótesis de desigualdad
+redundante antes de la inducción y explicitaron la proyección del sucesor
+elegido antes de simplificar la concatenación de la historia. No se
+cambiaron los enunciados ni se añadieron hipótesis para compilar.
+
+Siguiente bloque recomendado: cotejar el contrato semántico ya cerrado
+(semántica ATL, alcance CGS, delta y aceptación Büchi, índices y estados
+auxiliares) con MAIN_REVISADO.tex. Mantener como trabajo separado la
+especificación de un algoritmo efectivo y su modelo de coste para O(|f|).
+
