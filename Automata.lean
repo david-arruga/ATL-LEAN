@@ -327,3 +327,33 @@ theorem out_paths_legal {P Agt S : Type} (C : CGS P Agt S) (A : Agt → Prop)
 
 #print axioms evalPosBool_mono
 #print axioms no_recurrent_state_in_nat_sequence
+
+
+/-- Every satisfying positive model has a finite submodel.
+The original model itself need not be finite. -/
+theorem evalPosBool_finite_support {X : Type} (H : X → Prop) (f : PosBool X)
+    (h : evalPosBool H f) :
+    ∃ xs : List X, (∀ x, x ∈ xs → H x) ∧ evalPosBool (fun x => x ∈ xs) f := by
+  induction f with
+  | top => exact ⟨[], by simp, trivial⟩
+  | bot => exact False.elim h
+  | var x =>
+    refine ⟨[x], ?_, ?_⟩
+    · simpa only [List.mem_singleton, forall_eq] using h
+    · simp [evalPosBool]
+  | and f g ihf ihg =>
+    obtain ⟨xs, hxs, hf⟩ := ihf h.1
+    obtain ⟨ys, hys, hg⟩ := ihg h.2
+    refine ⟨xs ++ ys, ?_, ?_⟩
+    · intro x hx
+      exact (List.mem_append.mp hx).elim (hxs x) (hys x)
+    · exact ⟨evalPosBool_mono (fun x hx => List.mem_append.mpr (Or.inl hx)) f hf,
+        evalPosBool_mono (fun x hx => List.mem_append.mpr (Or.inr hx)) g hg⟩
+  | or f g ihf ihg =>
+    rcases h with hf | hg
+    · obtain ⟨xs, hs, he⟩ := ihf hf
+      exact ⟨xs, hs, Or.inl he⟩
+    · obtain ⟨xs, hs, he⟩ := ihg hg
+      exact ⟨xs, hs, Or.inr he⟩
+
+#print axioms evalPosBool_finite_support
