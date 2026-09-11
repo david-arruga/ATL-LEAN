@@ -794,3 +794,22 @@ theorem Certificate.winning_region {V : Type} {A : Arena V} {F : V → Prop}
 #print axioms Certificate.winning_region
 
 end BuchiProgress
+
+
+/-- Local finiteness of successors; this does not assert a finite vertex set. -/
+def Arena.FinitelyBranching {V : Type} (A : Arena V) : Prop :=
+  ∀ v, Finite {w : V // A.E v w}
+
+/-- A predicate covered by the image of a finite type has finitely many witnesses. -/
+theorem finite_subtype_of_cover {I V : Type} [Finite I] (P : V → Prop)
+    (f : I → V) (hc : ∀ v, P v → ∃ i, f i = v) : Finite {v : V // P v} := by
+  classical
+  let index (v : {v : V // P v}) : I := Classical.choose (hc v.val v.property)
+  have hs (v : {v : V // P v}) : f (index v) = v.val :=
+    Classical.choose_spec (hc v.val v.property)
+  apply Finite.of_injective index
+  intro v w h
+  apply Subtype.ext
+  exact (hs v).symm.trans ((congrArg f h).trans (hs w))
+
+#print axioms finite_subtype_of_cover
