@@ -1587,7 +1587,7 @@ theorem winning_atom_segments {P Agt S Q : Type} (C : CGS P Agt S)
   | silent q =>
     refine ⟨[.atomPos s (.silent q)],
       GameHistory.Segment.cons
-        (show acgE C M (.atomPos s (.silent q)) (.statePos q s) from ⟨rfl, rfl⟩) (fun ho => False.elim ho)
+        (show (acgArena C M).E (.atomPos s (.silent q)) (.statePos q s) from ⟨rfl, rfl⟩) (fun ho => False.elim ho)
         (GameHistory.Segment.nil _ _), Or.inl rfl, ?_⟩
     intro v hv
     rcases List.mem_singleton.mp hv with rfl
@@ -1600,9 +1600,9 @@ theorem winning_atom_segments {P Agt S Q : Type} (C : CGS P Agt S)
       intro nu
       refine ⟨[.atomPos s (.box q A), .boxChoice s q A mu],
         GameHistory.Segment.cons
-          (show acgE C M (.atomPos s (.box q A)) (.boxChoice s q A mu) from ⟨rfl, rfl, rfl⟩) (fun _ => hmu.symm)
+          (show (acgArena C M).E (.atomPos s (.box q A)) (.boxChoice s q A mu) from ⟨rfl, rfl, rfl⟩) (fun _ => hmu.symm)
           (GameHistory.Segment.cons
-            (show acgE C M (.boxChoice s q A mu)
+            (show (acgArena C M).E (.boxChoice s q A mu)
               (.statePos q (C.tau s (combineMoves C A s mu nu))) from ⟨rfl, nu, rfl⟩) (fun ho => False.elim ho)
             (GameHistory.Segment.nil _ _)), Or.inr rfl, ?_⟩
       intro v hv
@@ -1621,7 +1621,7 @@ theorem winning_atom_segments {P Agt S Q : Type} (C : CGS P Agt S)
     · refine ⟨mu, [.atomPos s (.diamond q A), d],
         GameHistory.Segment.cons hd (fun ho => False.elim ho)
           (GameHistory.Segment.cons
-            (show acgE C M d (.statePos q (C.tau s (combineMoves C A s mu nu)))
+            (show (acgArena C M).E d (.statePos q (C.tau s (combineMoves C A s mu nu)))
               from ⟨rfl, mu, rfl⟩) (fun _ => hmu.symm)
             (GameHistory.Segment.nil _ _)), Or.inr rfl, ?_⟩
       intro v hv
@@ -1695,9 +1695,9 @@ theorem state_round_support {P Agt S Q : Type} (C : CGS P Agt S)
     rintro z ⟨xs, hs, hlen, hb⟩
     refine ⟨v :: m :: xs,
       GameHistory.Segment.cons
-        (show acgE C M v m from ⟨rfl, hd⟩) (fun _ => hmodel.symm)
+        (show (acgArena C M).E v m from ⟨rfl, hd⟩) (fun _ => hmodel.symm)
         (GameHistory.Segment.cons
-          (show acgE C M m (.atomPos x.cgsState a) from ⟨rfl, hsub a ha⟩) (fun ho => False.elim ho) hs),
+          (show (acgArena C M).E m (.atomPos x.cgsState a) from ⟨rfl, hsub a ha⟩) (fun ho => False.elim ho) hs),
       ?_, m :: xs, rfl, ?_⟩
     · simp only [List.length_cons]
       rcases hlen with hlen | hlen
