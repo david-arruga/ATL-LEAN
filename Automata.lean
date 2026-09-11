@@ -482,6 +482,7 @@ theorem branchState_step {X L : Type} (arity : X → Nat)
   subst y
   have hs := branchState_spec arity next label initial b hb (n + 1)
   rw [hi, walk_snoc, hx] at hs
+  change i < arity (branchState arity next label initial b hb n) at hiy
   simp only [Option.bind_some, dif_pos hiy] at hs
   exact ⟨⟨i, hiy⟩, (Option.some.inj hs).symm⟩
 
