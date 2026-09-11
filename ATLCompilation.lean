@@ -3325,4 +3325,25 @@ theorem compile_history_correct {P Agt S : Type} (f : ATLForm P Agt)
 
 #print axioms compile_history_correct
 
+
+/-- Soundness for the positional acceptance game, at any CGS state.
+Completeness for positional strategies is a separate obligation. -/
+theorem compile_positional_sound {P Agt S : Type} (f : ATLForm P Agt)
+    (C : CGS P Agt S) (hscope : C.InThesisScope) (s : S)
+    (h : WinningRegionAcc (acgAcceptanceGame C (compile f).automaton)
+      (.statePos (compile f).automaton.q0 s)) : models C s f := by
+  letI : Finite Agt := hscope.2.1
+  exact (compile_correct f S C hscope s).mp
+    (acg_positional_implies_run_from C (compile f).automaton
+      (compile f).automaton.q0 s h)
+
+/-- Soundness for the repository's original AcceptsCGS predicate. -/
+theorem compile_positional_sound_initial {P Agt S : Type} (f : ATLForm P Agt)
+    (C : CGS P Agt S) (hscope : C.InThesisScope)
+    (h : AcceptsCGS C (compile f).automaton) : models C C.s0 f :=
+  compile_positional_sound f C hscope C.s0 h
+
+#print axioms compile_positional_sound
+#print axioms compile_positional_sound_initial
+
 end ATLCompilation
