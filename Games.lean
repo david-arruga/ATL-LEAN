@@ -539,3 +539,83 @@ theorem Segment.append {V : Type} {A : Arena V} {sigma : HistoryStrategy V}
 #print axioms Segment.append
 
 end GameHistory
+
+
+namespace GameHistory
+
+def prependList {V : Type} : List V → GamePlay V → GamePlay V
+  | [], rho => rho
+  | v :: xs, rho => prepend v (prependList xs rho)
+
+theorem prependList_prefix {V : Type} (xs : List V) (rho : GamePlay V) :
+    (List.range xs.length).map (prependList xs rho) = xs := by
+  induction xs with
+  | nil => rfl
+  | cons v xs ih =>
+    rw [List.length_cons, prependList, prepend_prefix, ih]
+
+theorem prependList_buchi_iff {V : Type} (F : V → Prop)
+    (xs : List V) (rho : GamePlay V) :
+    buchiCondition F (prependList xs rho) ↔ buchiCondition F rho := by
+  induction xs with
+  | nil => rfl
+  | cons v xs ih =>
+    rw [prependList, prepend_buchi_iff, ih]
+
+theorem Reach.to_segment {V : Type} {A : Arena V} {sigma : HistoryStrategy V}
+    {start v : V} {h : List V} (hr : Reach A sigma start h v) :
+    Segment A sigma [] start h v := by
+  induction hr with
+  | root => exact Segment.nil _ _
+  | step hr he hc ih =>
+    exact ih.append (Segment.cons he hc (Segment.nil _ _))
+
+/-- Attach a compatible infinite suffix to a finite segment, preserving all
+absolute histories in the strategy consulted along the resulting play. -/
+theorem Segment.prepend_consistent {V : Type} {A : Arena V} {sigma : HistoryStrategy V}
+    {h : List V} {v w : V} {xs : List V}
+    (hs : Segment A sigma h v xs w) (rho : GamePlay V)
+    (hz : rho 0 = w)
+    (hc : historyPlayConsistent A A.V_acc (afterHistory sigma (h ++ xs)) rho) :
+    (prependList xs rho) 0 = v ∧
+      historyPlayConsistent A A.V_acc (afterHistory sigma h) (prependList xs rho) := by
+  induction hs with
+  | nil h v =>
+    exact ⟨hz, by simpa only [List.append_nil] using hc⟩
+  | @cons h v u xs w he hchoice hs ih =>
+    have htail := ih hz (by
+      simpa only [List.append_assoc, List.singleton_append] using hc)
+    have hafter : after (afterHistory sigma h) v = afterHistory sigma (h ++ [v]) := by
+      funext rest z
+      simp only [after, afterHistory, List.append_assoc, List.singleton_append]
+    refine ⟨rfl, ?_⟩
+    apply GameHistory.prepend_consistent A (afterHistory sigma h) v u he
+      (by simpa only [afterHistory, List.append_nil] using hchoice)
+      (prependList xs rho) htail.1
+    rw [hafter]
+    exact htail.2
+
+/-- Every compatible finite history of a legal strategy has a compatible
+infinite extension whose prefix is exactly that history. -/
+theorem Reach.infinite_extension {V : Type} {A : Arena V} {sigma : HistoryStrategy V}
+    {start v : V} {h : List V} (hr : Reach A sigma start h v)
+    (hl : validHistoryStrategy A A.V_acc sigma) :
+    ∃ rho : GamePlay V, rho 0 = start ∧ historyPlayConsistent A A.V_acc sigma rho ∧
+      (List.range h.length).map rho = h := by
+  have hlegal : validHistoryStrategy A A.V_acc (afterHistory sigma h) :=
+    fun rest z ho => hl (h ++ rest) z ho
+  obtain ⟨rho, hz, hc⟩ := consistent_play_exists A (afterHistory sigma h) v hlegal
+  have hfull := hr.to_segment.prepend_consistent rho hz hc
+  have heq : afterHistory sigma [] = sigma := by
+    funext rest z
+    rfl
+  rw [heq] at hfull
+  exact ⟨prependList h rho, hfull.1, hfull.2, prependList_prefix h rho⟩
+
+#print axioms prependList_prefix
+#print axioms prependList_buchi_iff
+#print axioms Reach.to_segment
+#print axioms Segment.prepend_consistent
+#print axioms Reach.infinite_extension
+
+end GameHistory
