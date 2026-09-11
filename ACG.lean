@@ -1806,7 +1806,7 @@ structure ChildFamily {P Agt S Q : Type} (C : CGS P Agt S)
   child : Fin arity → StateHistory C M sigma start
   chunk : Fin arity → List (ACGGamePos C Q)
   round : ∀ i, Round C M sigma x (chunk i) (child i).state (child i).cgsState
-  prefix : ∀ i, (child i).history = x.history ++ chunk i
+  history_eq : ∀ i, (child i).history = x.history ++ chunk i
   coverage : evalPosBool (acgAtomCoverage C (fun z =>
     ∃ i, ((child i).state, (child i).cgsState) = z) x.cgsState)
     (M.delta x.state (C.labeling x.cgsState))
