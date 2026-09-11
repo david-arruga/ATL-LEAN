@@ -1802,3 +1802,73 @@ Siguiente bloque: construir nodos con prefijos compatibles de la estrategia
 original, enumerar las continuaciones de cada ronda y desplegar el árbol.
 La demostración de Büchi deberá convertir cada rama en una partida de
 esa misma estrategia, conservando todos los vértices intermedios.
+
+
+### Rondas completas con la historia original y nodos del futuro árbol
+
+GameHistory.Segment representa un segmento finito legal y compatible con
+sigma, conservando la historia ABSOLUTA en cada consulta. Su lista
+contiene los vértices de salida y excluye el destino final.
+Segment.reach permite prolongar un prefijo Reach; Segment.append permite
+concatenar segmentos sin cambiar ni reiniciar la estrategia.
+
+ACGHistoryRun.StateHistory almacena la historia completa, la etiqueta
+(q, s) y la prueba de alcanzabilidad desde el inicio de una misma sigma.
+rootStateHistory construye la raíz. Round certifica un segmento completo
+de tres o cuatro aristas, incluyendo su estado de origen y excluyendo
+el destino. Todos los vértices interiores quedan fuera del conjunto
+Büchi del juego. extendStateHistory construye un nuevo nodo conservando
+el prefijo completo; round_progress demuestra que su longitud crece.
+
+reachable_not_bot excluye bot en cualquier prefijo compatible de una
+estrategia ganadora. winning_atom_segments resuelve silent en una
+arista y box/diamond en dos, con el orden exacto de movimientos:
+box fija el movimiento elegido por sigma antes de toda respuesta;
+diamond consulta sigma después de registrar el movimiento recibido.
+Se conservan también los vértices modelPos y de elección de movimientos.
+
+state_round_support prueba que cada StateHistory alcanzable bajo una
+sigma ganadora dispone de una lista finita de átomos que satisface delta
+y cuya cobertura está respaldada por rondas completas de ESA sigma.
+La lista finita se extrae del modelo H original; el historial continúa
+incluyendo modelPos s H, sin sustituirlo por el modelo podado.
+
+ALCANCE: están construidos los nodos con historia y certificados de
+extensión por rondas. Todavía NO hay un RunTree global ni un teorema
+AcceptsCGSByHistoryFrom → AcceptsCGSByRunFrom. La finitud de la lista de
+átomos no equivale por sí sola a finitud de hijos: queda seleccionar y
+enumerar las respuestas a movimientos (usando finitud de agentes donde
+corresponda), desplegar el dominio del árbol y demostrar que cada rama
+genera una partida infinita compatible con sigma. La ausencia de visitas
+Büchi intermedias y el crecimiento de los prefijos preparan ese último
+argumento, pero no lo sustituyen.
+
+No se han añadido hipótesis de finitud para estos lemas de segmentos y
+rondas. No se afirma determinación posicional ni tiempo O(n).
+compile_correct y compile_history_complete conservan su alcance previo.
+
+
+Validación completa:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34573531578
+Commit verificado: 3b4f3e913784c210d819c74dc1e3c789f2d25fcf.
+Segmentos introducidos en 5931b435da06b122a824395cc14255da8735e11a;
+rondas y nodos introducidos en 80d8d189bc61954a305639540d2643dbe4eb18e2.
+Se explicitó el parámetro de vértice inicial, se ajustó la eliminación
+de pertenencia a listas y se tiparon las aristas mediante la proyección
+E de la arena para que Lean pudiera inferir sus destinos al componer
+segmentos. No se cambiaron los enunciados ni se añadieron hipótesis
+matemáticas para resolver los errores de elaboración.
+lake build terminó correctamente (746 trabajos).
+
+Las seis consultas nuevas #print axioms:
+- GameHistory.Segment.reach y Segment.append: propext.
+- ACGHistoryRun.reachable_not_bot, winning_atom_segments, round_progress
+  y state_round_support: propext, Classical.choice, Quot.sound.
+Ninguna contiene sorryAx ni axiomas propios del proyecto.
+compile_correct y compile_history_complete mantienen su auditoría
+con los tres axiomas estándar. Persisten advertencias de estilo.
+
+Siguiente bloque: seleccionar familias finitas de hijos con sus
+certificados Round, enumerarlas y desplegar el RunTree. A continuación,
+concatenar los segmentos de cada rama y transferir Büchi desde la
+partida de la estrategia original.
