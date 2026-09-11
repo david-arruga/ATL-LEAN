@@ -3529,8 +3529,8 @@ theorem declarativeClosure_root {P Agt : Type} (root : Form P Agt) :
     DeclarativeClosure root root :=
   fun _ _ hr => hr
 
-/-- Total target conversion. Its default case is unused on transition targets. -/
 open Classical in
+/-- Total target conversion. Its default case is unused on transition targets. -/
 noncomputable def formulaTarget {P Agt : Type} (root q : Form P Agt) :
     FormulaState root :=
   if h : DeclarativeClosure root q then ⟨q, h⟩
