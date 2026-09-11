@@ -1007,7 +1007,9 @@ theorem OutsideNode.next_spec {V : Type} {A : Arena V} {F : V → Prop}
       x.current x.winning x.outside)
   refine ⟨rfl, hs.1, ?_⟩
   intro ha
-  simpa only [GameHistory.afterHistory, List.append_nil] using hs.2.1 ha
+  have he := hs.2.1 ha
+  change (x.next hf).current = sigma (x.history ++ []) x.current at he
+  simpa only [List.append_nil] using he
 
 noncomputable def outsideChain {V : Type} {A : Arena V} {F : V → Prop}
     {sigma : HistoryStrategy V} (hf : A.FinitelyBranching)
