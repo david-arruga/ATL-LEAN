@@ -581,7 +581,7 @@ theorem Segment.prepend_consistent {V : Type} {A : Arena V} {sigma : HistoryStra
       historyPlayConsistent A A.V_acc (afterHistory sigma h) (prependList xs rho) := by
   induction hs with
   | nil h v =>
-    exact ⟨hz, by simpa only [List.append_nil] using hc⟩
+    exact ⟨hz, by simpa only [List.append_nil, prependList] using hc⟩
   | @cons h v u xs w he hchoice hs ih =>
     have htail := ih hz (by
       simpa only [List.append_assoc, List.singleton_append] using hc)
