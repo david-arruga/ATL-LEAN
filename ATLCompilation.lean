@@ -3346,4 +3346,25 @@ theorem compile_positional_sound_initial {P Agt S : Type} (f : ATLForm P Agt)
 #print axioms compile_positional_sound
 #print axioms compile_positional_sound_initial
 
+
+/-- Full ATL correctness for the original positional acceptance-game notion,
+at any starting state. The CGS state space may be infinite. -/
+theorem compile_positional_correct {P Agt S : Type} (f : ATLForm P Agt)
+    (C : CGS P Agt S) (hscope : C.InThesisScope) (s : S) :
+    WinningRegionAcc (acgAcceptanceGame C (compile f).automaton)
+      (.statePos (compile f).automaton.q0 s) ↔ models C s f := by
+  letI : Finite Agt := hscope.2.1
+  exact (acg_history_iff_positional_from C (compile f).automaton
+    (compile f).automaton.q0 s).symm.trans (compile_history_correct f C hscope s)
+
+/-- The semantic main theorem uses the repository's original AcceptsCGS
+predicate. This theorem does not assert a runtime bound. -/
+theorem compile_accepts_iff {P Agt S : Type} (f : ATLForm P Agt)
+    (C : CGS P Agt S) (hscope : C.InThesisScope) :
+    AcceptsCGS C (compile f).automaton ↔ models C C.s0 f :=
+  compile_positional_correct f C hscope C.s0
+
+#print axioms compile_positional_correct
+#print axioms compile_accepts_iff
+
 end ATLCompilation
