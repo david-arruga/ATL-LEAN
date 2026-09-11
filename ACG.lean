@@ -2300,3 +2300,27 @@ theorem acg_arena_finitely_branching {P Agt S Q : Type} [Finite Agt] [Finite Q]
 
 #print axioms finite_strategic_atoms
 #print axioms acg_arena_finitely_branching
+
+
+/-- Historical and positional acceptance coincide for finite-state ACGs
+with finite agents, without requiring a finite CGS state space. -/
+theorem acg_history_iff_positional_from {P Agt S Q : Type}
+    [Finite Agt] [Finite Q] (C : CGS P Agt S) (M : ACG (P → Prop) Agt Q)
+    (q : Q) (s : S) :
+    AcceptsCGSByHistoryFrom C M q s ↔
+      WinningRegionAcc (acgAcceptanceGame C M) (.statePos q s) :=
+  BuchiProgress.historical_iff_positional (acgArena C M) (acgBuchiSet M)
+    (acg_arena_finitely_branching C M) (.statePos q s)
+
+/-- Positional acceptance is equivalent to accepting runs under these
+finiteness hypotheses; no positional-determinacy axiom is used. -/
+theorem acg_positional_iff_run_from {P Agt S Q : Type}
+    [Finite Agt] [Finite Q] (C : CGS P Agt S) (M : ACG (P → Prop) Agt Q)
+    (q : Q) (s : S) :
+    WinningRegionAcc (acgAcceptanceGame C M) (.statePos q s) ↔
+      AcceptsCGSByRunFrom C M q s :=
+  (acg_history_iff_positional_from C M q s).symm.trans
+    (ACGHistoryRun.history_iff_run C M q s)
+
+#print axioms acg_history_iff_positional_from
+#print axioms acg_positional_iff_run_from
