@@ -1586,7 +1586,7 @@ theorem winning_atom_segments {P Agt S Q : Type} (C : CGS P Agt S)
   cases a with
   | silent q =>
     refine ⟨[.atomPos s (.silent q)],
-      GameHistory.Segment.cons ⟨rfl, rfl⟩ (fun ho => False.elim ho)
+      GameHistory.Segment.cons (w := .statePos q s) ⟨rfl, rfl⟩ (fun ho => False.elim ho)
         (GameHistory.Segment.nil _ _), Or.inl rfl, ?_⟩
     intro v hv
     rcases List.mem_singleton.mp hv with rfl
@@ -1598,11 +1598,11 @@ theorem winning_atom_segments {P Agt S Q : Type} (C : CGS P Agt S)
     · refine ⟨mu, ?_⟩
       intro nu
       refine ⟨[.atomPos s (.box q A), .boxChoice s q A mu],
-        GameHistory.Segment.cons ⟨rfl, rfl, rfl⟩ (fun _ => hmu.symm)
-          (GameHistory.Segment.cons ⟨rfl, nu, rfl⟩ (fun ho => False.elim ho)
+        GameHistory.Segment.cons (w := .boxChoice s q A mu) ⟨rfl, rfl, rfl⟩ (fun _ => hmu.symm)
+          (GameHistory.Segment.cons (w := .statePos q (C.tau s (combineMoves C A s mu nu))) ⟨rfl, nu, rfl⟩ (fun ho => False.elim ho)
             (GameHistory.Segment.nil _ _)), Or.inr rfl, ?_⟩
       intro v hv
-      simp only [List.mem_cons, List.mem_singleton] at hv
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hv
       rcases hv with rfl | rfl <;> exact fun hf => hf
     · rw [hb] at hn
       exact False.elim (reachable_not_bot C M sigma start hw _ hn)
@@ -1616,10 +1616,10 @@ theorem winning_atom_segments {P Agt S Q : Type} (C : CGS P Agt S)
     rcases dia_response_inv C M s q A nu _ he with ⟨mu, hmu⟩ | hb
     · refine ⟨mu, [.atomPos s (.diamond q A), d],
         GameHistory.Segment.cons hd (fun ho => False.elim ho)
-          (GameHistory.Segment.cons ⟨rfl, mu, rfl⟩ (fun _ => hmu.symm)
+          (GameHistory.Segment.cons (w := .statePos q (C.tau s (combineMoves C A s mu nu))) ⟨rfl, mu, rfl⟩ (fun _ => hmu.symm)
             (GameHistory.Segment.nil _ _)), Or.inr rfl, ?_⟩
       intro v hv
-      simp only [List.mem_cons, List.mem_singleton] at hv
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hv
       rcases hv with rfl | rfl <;> exact fun hf => hf
     · rw [hb] at hn
       exact False.elim (reachable_not_bot C M sigma start hw _ hn)
@@ -1628,7 +1628,7 @@ theorem winning_atom_segments {P Agt S Q : Type} (C : CGS P Agt S)
 The source state is included in the chunk; the destination is excluded. -/
 def Round {P Agt S Q : Type} (C : CGS P Agt S)
     (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
-    (x : StateHistory C M sigma start) (xs : List (ACGGamePos C Q))
+    {start : ACGGamePos C Q} (x : StateHistory C M sigma start) (xs : List (ACGGamePos C Q))
     (q : Q) (s : S) : Prop :=
   GameHistory.Segment (acgArena C M) sigma x.history
     (.statePos x.state x.cgsState) xs (.statePos q s) ∧
@@ -1638,14 +1638,14 @@ def Round {P Agt S Q : Type} (C : CGS P Agt S)
 
 def extendStateHistory {P Agt S Q : Type} (C : CGS P Agt S)
     (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
-    (x : StateHistory C M sigma start) (xs : List (ACGGamePos C Q))
+    {start : ACGGamePos C Q} (x : StateHistory C M sigma start) (xs : List (ACGGamePos C Q))
     (q : Q) (s : S) (hr : Round C M sigma x xs q s) :
     StateHistory C M sigma start :=
   ⟨x.history ++ xs, q, s, hr.1.reach x.reachable⟩
 
 theorem round_progress {P Agt S Q : Type} (C : CGS P Agt S)
     (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
-    (x : StateHistory C M sigma start) (xs : List (ACGGamePos C Q))
+    {start : ACGGamePos C Q} (x : StateHistory C M sigma start) (xs : List (ACGGamePos C Q))
     (q : Q) (s : S) (hr : Round C M sigma x xs q s) :
     x.history.length < (extendStateHistory C M sigma x xs q s hr).history.length := by
   change x.history.length < (x.history ++ xs).length
@@ -1688,8 +1688,8 @@ theorem state_round_support {P Agt S Q : Type} (C : CGS P Agt S)
       ∃ xs, Round C M sigma x xs z.1 z.2 := by
     rintro z ⟨xs, hs, hlen, hb⟩
     refine ⟨v :: m :: xs,
-      GameHistory.Segment.cons ⟨rfl, hd⟩ (fun _ => hmodel.symm)
-        (GameHistory.Segment.cons ⟨rfl, hsub a ha⟩ (fun ho => False.elim ho) hs),
+      GameHistory.Segment.cons (w := m) ⟨rfl, hd⟩ (fun _ => hmodel.symm)
+        (GameHistory.Segment.cons (w := .atomPos x.cgsState a) ⟨rfl, hsub a ha⟩ (fun ho => False.elim ho) hs),
       ?_, m :: xs, rfl, ?_⟩
     · simp only [List.length_cons]
       rcases hlen with hlen | hlen
