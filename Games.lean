@@ -694,3 +694,103 @@ theorem coherent_limit {V : Type} (A : Arena V) (sigma : HistoryStrategy V)
 #print axioms coherent_limit
 
 end GameHistory
+
+
+/- Natural-valued progress certificates for positional Buchi strategies.
+Existence of a certificate is a separate mathematical obligation. -/
+namespace BuchiProgress
+
+/-- Descent outside F forces infinitely many visits to F. No finite arena
+or global upper bound on the natural-valued rank is required. -/
+theorem buchi_of_descent {V : Type} (F : V → Prop) (rank : V → Nat)
+    (rho : GamePlay V)
+    (hstep : ∀ n, ¬ F (rho n) → rank (rho (n + 1)) < rank (rho n)) :
+    buchiCondition F rho := by
+  classical
+  intro n
+  by_contra hfail
+  have hbad (k : Nat) : ¬ F (rho (n + k)) :=
+    fun hF => hfail ⟨n + k, by omega, hF⟩
+  have bound : ∀ k, rank (rho (n + k)) + k ≤ rank (rho n) := by
+    intro k
+    induction k with
+    | zero => simp only [Nat.add_zero, Nat.le_refl]
+    | succ k ih =>
+      have hd := hstep (n + k) (hbad k)
+      change rank (rho ((n + k) + 1)) + (k + 1) ≤ rank (rho n)
+      omega
+  have impossible := bound (rank (rho n) + 1)
+  omega
+
+/-- A region closed under the prescribed Accept moves and ALL Reject moves,
+with strict natural-rank descent at non-Buchi source vertices. -/
+structure Certificate {V : Type} (A : Arena V) (F : V → Prop) where
+  region : V → Prop
+  rank : V → Nat
+  acc_step : ∀ v, region v → A.V_acc v →
+    ∃ w, A.E v w ∧ region w ∧ (¬ F v → rank w < rank v)
+  rej_step : ∀ v w, region v → A.V_rej v → A.E v w →
+    region w ∧ (¬ F v → rank w < rank v)
+
+noncomputable def Certificate.strategy {V : Type} {A : Arena V} {F : V → Prop}
+    (c : Certificate A F) : MemorylessStrategy V :=
+  fun v => if h : c.region v ∧ A.V_acc v then
+    Classical.choose (c.acc_step v h.1 h.2)
+  else defaultGameMove A v
+
+theorem Certificate.strategy_spec {V : Type} {A : Arena V} {F : V → Prop}
+    (c : Certificate A F) (v : V) (hr : c.region v) (ha : A.V_acc v) :
+    A.E v (c.strategy v) ∧ c.region (c.strategy v) ∧
+      (¬ F v → c.rank (c.strategy v) < c.rank v) := by
+  simp only [Certificate.strategy, dif_pos (And.intro hr ha)]
+  exact Classical.choose_spec (c.acc_step v hr ha)
+
+theorem Certificate.strategy_valid {V : Type} {A : Arena V} {F : V → Prop}
+    (c : Certificate A F) : validMemorylessStrategy A A.V_acc c.strategy := by
+  intro v ha
+  by_cases hr : c.region v
+  · exact (c.strategy_spec v hr ha).1
+  · have hn : ¬ (c.region v ∧ A.V_acc v) := fun h => hr h.1
+    simp only [Certificate.strategy, dif_neg hn]
+    exact defaultGameMove_valid A A.V_acc v ha
+
+theorem Certificate.invariant {V : Type} {A : Arena V} {F : V → Prop}
+    (c : Certificate A F) (start : V) (hs : c.region start)
+    (rho : GamePlay V) (hz : rho 0 = start)
+    (hc : playConsistentAcc A c.strategy rho) : ∀ n, c.region (rho n) := by
+  intro n
+  induction n with
+  | zero => simpa only [hz] using hs
+  | succ n ih =>
+    rcases arena_owner_cases A (rho n) with ha | hr
+    · rw [hc.2 n ha]
+      exact (c.strategy_spec (rho n) ih ha).2.1
+    · exact (c.rej_step (rho n) (rho (n + 1)) ih hr (hc.1 n)).1
+
+/-- ONE positional strategy wins from EVERY vertex of the certified region. -/
+theorem Certificate.wins {V : Type} {A : Arena V} {F : V → Prop}
+    (c : Certificate A F) (start : V) (hs : c.region start) :
+    WinningStrategyAcc (buchiGame A F) c.strategy start := by
+  refine ⟨c.strategy_valid, ?_⟩
+  rintro rho ⟨hz, hc⟩
+  apply buchi_of_descent F c.rank rho
+  intro n hF
+  have hi := c.invariant start hs rho hz hc n
+  rcases arena_owner_cases A (rho n) with ha | hr
+  · rw [hc.2 n ha]
+    exact (c.strategy_spec (rho n) hi ha).2.2 hF
+  · exact (c.rej_step (rho n) (rho (n + 1)) hi hr (hc.1 n)).2 hF
+
+theorem Certificate.winning_region {V : Type} {A : Arena V} {F : V → Prop}
+    (c : Certificate A F) (start : V) (hs : c.region start) :
+    WinningRegionAcc (buchiGame A F) start :=
+  ⟨c.strategy, c.wins start hs⟩
+
+#print axioms buchi_of_descent
+#print axioms Certificate.strategy_spec
+#print axioms Certificate.strategy_valid
+#print axioms Certificate.invariant
+#print axioms Certificate.wins
+#print axioms Certificate.winning_region
+
+end BuchiProgress
