@@ -3304,12 +3304,25 @@ theorem compile_correct {P Agt : Type} (f : ATLForm P Agt) :
 
 
 /-- Satisfaction of any ATL formula yields a history-winning acceptance-game strategy.
-The converse game-to-run correspondence remains a separate obligation. -/
+The full equivalence with historical game acceptance is stated below. -/
 theorem compile_history_complete {P Agt S : Type} (f : ATLForm P Agt)
     (C : CGS P Agt S) (hscope : C.InThesisScope) (s : S) (h : models C s f) :
     AcceptsCGSByHistoryFrom C (compile f).automaton (compile f).automaton.q0 s :=
   ACGRunGame.run_implies_history C _ _ _ ((compile_correct f S C hscope s).mpr h)
 
 #print axioms compile_history_complete
+
+
+/-- Full semantic correctness of ATL compilation for the acceptance game with
+historical strategies. This does not assert positional determinacy or runtime. -/
+theorem compile_history_correct {P Agt S : Type} (f : ATLForm P Agt)
+    (C : CGS P Agt S) (hscope : C.InThesisScope) (s : S) :
+    AcceptsCGSByHistoryFrom C (compile f).automaton (compile f).automaton.q0 s ↔
+      models C s f := by
+  letI : Finite Agt := hscope.2.1
+  exact (ACGHistoryRun.history_iff_run C (compile f).automaton
+    (compile f).automaton.q0 s).trans (compile_correct f S C hscope s)
+
+#print axioms compile_history_correct
 
 end ATLCompilation
