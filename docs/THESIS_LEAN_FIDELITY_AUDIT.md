@@ -224,3 +224,30 @@ ATL*, la determinación uniforme de ambos jugadores en toda arena, la
 novedad histórica o la fidelidad de todas las exposiciones bibliográficas.
 Las afirmaciones generales del abstract y las conclusiones sobre esos
 temas no deben presentarse como certificadas por Lean.
+
+
+## Actualización posterior: clausura identificada formalmente
+
+Se ha resuelto el pendiente de clausura descrito en esta auditoría:
+DeclarativeClosure, definida independientemente de la enumeración como
+intersección de todos los conjuntos que cumplen ClosureRules, coincide
+con pertenencia a closureCandidates. formulaProjection_surjective
+identifica su imagen completa, y formulaState_finite demuestra finitud.
+
+También existe ya formulaAutomaton sobre el subtipo FormulaState de esa
+clausura. formulaAutomaton_initial, formulaAutomaton_transition y
+formulaAutomaton_buchi prueban la correspondencia estructural con
+finiteAutomaton. Sigue pendiente el transporte global de ejecuciones
+aceptantes en ambas direcciones. Las diferencias entre pruebas del texto
+y pruebas Lean, y la obligación de coste, conservan su alcance anterior.
+
+Validación: commit a3f4e9091ae4c35d58542c5be21005b8407c143e.
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34597318496
+Trabajo 103256005468: lake build correcto (748 tareas).
+Las nueve auditorías nuevas #print axioms no contienen sorryAx ni
+axiomas matemáticos heredados. Las tres primeras (cierre, minimalidad
+y equivalencia de clausura) solo usan propext; las seis restantes
+usan propext, Classical.choice y Quot.sound.
+Los ajustes de compilación explicitaron la elección clásica al convertir
+destinos y la colocación sintáctica del comentario correspondiente.
+No cambiaron los enunciados ni sus hipótesis.
