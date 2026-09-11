@@ -3591,4 +3591,95 @@ theorem formulaAutomaton_buchi {P Agt : Type} (root : Form P Agt)
 #print axioms formulaAutomaton_transition
 #print axioms formulaAutomaton_buchi
 
+
+
+/- Global transport of runs under a transition-preserving state map. -/
+def relabelRun {Q R S : Type} (m : Q → R) (r : ACGRun Q S) : ACGRun R S where
+  nodes := r.nodes
+  root := r.root
+  parent_closed := r.parent_closed
+  sibling_closed := r.sibling_closed
+  label n := (m (r.label n).1, (r.label n).2)
+
+theorem eval_map_image {X Y : Type} (m : X → Y) (H : X → Prop)
+    (d : PosBool X) (hd : evalPosBool H d) :
+    evalPosBool (fun y => ∃ x, H x ∧ m x = y) (mapPosBool m d) := by
+  induction d with
+  | top => trivial
+  | bot => exact hd
+  | var x => exact ⟨x, hd, rfl⟩
+  | and f g ihf ihg => exact ⟨ihf hd.1, ihg hd.2⟩
+  | or f g ihf ihg => exact hd.elim (fun h => Or.inl (ihf h)) (fun h => Or.inr (ihg h))
+
+theorem relabelRun_child {Q R S : Type} (m : Q → R) (r : ACGRun Q S)
+    (n : List Nat) (q : Q) (s : S) (h : runChildLabels r n (q,s)) :
+    runChildLabels (relabelRun m r) n (m q,s) := by
+  obtain ⟨i, hi, he⟩ := h
+  refine ⟨i, hi, ?_⟩
+  change (m (r.label (n ++ [i])).1, (r.label (n ++ [i])).2) = _
+  rw [he]
+
+theorem relabelRun_coverage {P Agt S Q R : Type} (C : CGS P Agt S)
+    (m : Q → R) (r : ACGRun Q S) (n : List Nat) (s : S)
+    (a : StrategicAtom Q Agt) (h : acgAtomCoverage C (runChildLabels r n) s a) :
+    acgAtomCoverage C (runChildLabels (relabelRun m r) n) s (mapAtom m a) := by
+  cases a with
+  | silent q => exact relabelRun_child m r n q s h
+  | box q A =>
+    obtain ⟨mu, hm⟩ := h
+    exact ⟨mu, fun nu => relabelRun_child m r n q _ (hm nu)⟩
+  | diamond q A =>
+    intro nu
+    obtain ⟨mu, hm⟩ := h nu
+    exact ⟨mu, relabelRun_child m r n q _ hm⟩
+
+theorem relabelRun_valid {P Agt S Q R : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (N : ACG (P → Prop) Agt R) (m : Q → R)
+    (hd : ∀ q sigma, mapPosBool (mapAtom m) (M.delta q sigma) = N.delta (m q) sigma)
+    (q : Q) (s : S) (r : ACGRun Q S) (hr : validACGRunFrom C M q s r) :
+    validACGRunFrom C N (m q) s (relabelRun m r) := by
+  constructor
+  · change (m (r.label []).1, (r.label []).2) = _
+    rw [hr.1]
+  · intro n hn
+    obtain ⟨H, hH, hc⟩ := hr.2 n hn
+    refine ⟨(fun b => ∃ a, H a ∧ mapAtom m a = b), ?_, ?_⟩
+    · change evalPosBool _ (N.delta (m (r.label n).1) (C.labeling (r.label n).2))
+      rw [← hd]
+      exact eval_map_image (mapAtom m) H _ hH
+    · rintro b ⟨a, ha, rfl⟩
+      exact relabelRun_coverage C m r n _ a (hc a ha)
+
+theorem relabelRun_accepting {P Agt S Q R : Type}
+    (M : ACG (P → Prop) Agt Q) (N : ACG (P → Prop) Agt R) (m : Q → R)
+    (hB : ∀ q, M.B q → N.B (m q))
+    (r : ACGRun Q S) (hr : acceptingACGRun M r) :
+    acceptingACGRun N (relabelRun m r) := by
+  intro b hb n
+  obtain ⟨k, hk, hBk⟩ := hr b hb n
+  exact ⟨k, hk, hB _ hBk⟩
+
+theorem accepts_map {P Agt S Q R : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (N : ACG (P → Prop) Agt R) (m : Q → R)
+    (hd : ∀ q sigma, mapPosBool (mapAtom m) (M.delta q sigma) = N.delta (m q) sigma)
+    (hB : ∀ q, M.B q → N.B (m q)) (q : Q) (s : S)
+    (h : AcceptsCGSByRunFrom C M q s) : AcceptsCGSByRunFrom C N (m q) s := by
+  obtain ⟨r, hv, ha⟩ := h
+  exact ⟨relabelRun m r, relabelRun_valid C M N m hd q s r hv,
+    relabelRun_accepting M N m hB r ha⟩
+
+/-- Projection preserves the full execution tree and all its infinite branches.
+Injectivity of the state map is not required. -/
+theorem indexed_run_implies_formula_run {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (i : CandidateIndex root) (s : S)
+    (h : AcceptsCGSByRunFrom C (finiteAutomaton root) i s) :
+    AcceptsCGSByRunFrom C (formulaAutomaton root) (formulaProjection root i) s :=
+  accepts_map C _ _ (formulaProjection root) (formulaAutomaton_transition root)
+    (fun q hq => (formulaAutomaton_buchi root q).mp hq) i s h
+
+#print axioms relabelRun_valid
+#print axioms relabelRun_accepting
+#print axioms accepts_map
+#print axioms indexed_run_implies_formula_run
+
 end ATLCompilation
