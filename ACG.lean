@@ -1586,7 +1586,8 @@ theorem winning_atom_segments {P Agt S Q : Type} (C : CGS P Agt S)
   cases a with
   | silent q =>
     refine ⟨[.atomPos s (.silent q)],
-      GameHistory.Segment.cons (w := .statePos q s) ⟨rfl, rfl⟩ (fun ho => False.elim ho)
+      GameHistory.Segment.cons
+        (show acgE C M (.atomPos s (.silent q)) (.statePos q s) from ⟨rfl, rfl⟩) (fun ho => False.elim ho)
         (GameHistory.Segment.nil _ _), Or.inl rfl, ?_⟩
     intro v hv
     rcases List.mem_singleton.mp hv with rfl
@@ -1598,8 +1599,11 @@ theorem winning_atom_segments {P Agt S Q : Type} (C : CGS P Agt S)
     · refine ⟨mu, ?_⟩
       intro nu
       refine ⟨[.atomPos s (.box q A), .boxChoice s q A mu],
-        GameHistory.Segment.cons (w := .boxChoice s q A mu) ⟨rfl, rfl, rfl⟩ (fun _ => hmu.symm)
-          (GameHistory.Segment.cons (w := .statePos q (C.tau s (combineMoves C A s mu nu))) ⟨rfl, nu, rfl⟩ (fun ho => False.elim ho)
+        GameHistory.Segment.cons
+          (show acgE C M (.atomPos s (.box q A)) (.boxChoice s q A mu) from ⟨rfl, rfl, rfl⟩) (fun _ => hmu.symm)
+          (GameHistory.Segment.cons
+            (show acgE C M (.boxChoice s q A mu)
+              (.statePos q (C.tau s (combineMoves C A s mu nu))) from ⟨rfl, nu, rfl⟩) (fun ho => False.elim ho)
             (GameHistory.Segment.nil _ _)), Or.inr rfl, ?_⟩
       intro v hv
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hv
@@ -1616,7 +1620,9 @@ theorem winning_atom_segments {P Agt S Q : Type} (C : CGS P Agt S)
     rcases dia_response_inv C M s q A nu _ he with ⟨mu, hmu⟩ | hb
     · refine ⟨mu, [.atomPos s (.diamond q A), d],
         GameHistory.Segment.cons hd (fun ho => False.elim ho)
-          (GameHistory.Segment.cons (w := .statePos q (C.tau s (combineMoves C A s mu nu))) ⟨rfl, mu, rfl⟩ (fun _ => hmu.symm)
+          (GameHistory.Segment.cons
+            (show acgE C M d (.statePos q (C.tau s (combineMoves C A s mu nu)))
+              from ⟨rfl, mu, rfl⟩) (fun _ => hmu.symm)
             (GameHistory.Segment.nil _ _)), Or.inr rfl, ?_⟩
       intro v hv
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hv
@@ -1688,8 +1694,10 @@ theorem state_round_support {P Agt S Q : Type} (C : CGS P Agt S)
       ∃ xs, Round C M sigma x xs z.1 z.2 := by
     rintro z ⟨xs, hs, hlen, hb⟩
     refine ⟨v :: m :: xs,
-      GameHistory.Segment.cons (w := m) ⟨rfl, hd⟩ (fun _ => hmodel.symm)
-        (GameHistory.Segment.cons (w := .atomPos x.cgsState a) ⟨rfl, hsub a ha⟩ (fun ho => False.elim ho) hs),
+      GameHistory.Segment.cons
+        (show acgE C M v m from ⟨rfl, hd⟩) (fun _ => hmodel.symm)
+        (GameHistory.Segment.cons
+          (show acgE C M m (.atomPos x.cgsState a) from ⟨rfl, hsub a ha⟩) (fun ho => False.elim ho) hs),
       ?_, m :: xs, rfl, ?_⟩
     · simp only [List.length_cons]
       rcases hlen with hlen | hlen
