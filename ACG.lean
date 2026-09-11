@@ -1589,8 +1589,8 @@ theorem winning_atom_segments {P Agt S Q : Type} (C : CGS P Agt S)
       GameHistory.Segment.cons ⟨rfl, rfl⟩ (fun ho => False.elim ho)
         (GameHistory.Segment.nil _ _), Or.inl rfl, ?_⟩
     intro v hv
-    simpa only [List.mem_singleton] using hv ▸ (show ¬ acgBuchiSet M
-      (.atomPos s (.silent q)) from fun hf => hf)
+    rcases List.mem_singleton.mp hv with rfl
+    exact fun hf => hf
   | box q A =>
     have he := hw.1 h (.atomPos s (.box q A)) trivial
     have hn := GameHistory.Reach.step hr he (fun _ => rfl)
