@@ -1872,3 +1872,83 @@ Siguiente bloque: seleccionar familias finitas de hijos con sus
 certificados Round, enumerarlas y desplegar el RunTree. A continuación,
 concatenar los segmentos de cada rama y transferir Büchi desde la
 partida de la estrategia original.
+
+
+### Familias finitas de hijos y despliegue de una ejecución válida
+
+ACGHistoryRun.atom_finite_labels demuestra que la cobertura de un átomo
+por etiquetas permitidas admite una lista finita de esas etiquetas,
+suponiendo Finite Agt. Se usa finite_coalition_moves y una enumeración
+por Fin n de los movimientos complementarios. En box se mantiene un
+único movimiento ante todas las respuestas; en diamond la respuesta
+puede depender del movimiento recibido. No se impone finitud de S, Q
+ni del predicado de etiquetas permitidas.
+
+transition_finite_labels extiende el resultado por inducción a cualquier
+fórmula booleana positiva: top permite una lista vacía; la conjunción
+concatena listas y la disyunción selecciona un lado satisfecho.
+Las listas pueden contener duplicados. No se afirma minimalidad,
+decidibilidad ni una cota temporal para esta selección clásica.
+
+ChildFamily almacena una aridad natural, hijos indexados por Fin arity,
+un segmento chunk por hijo, su certificado Round, la igualdad history_eq
+que prolonga el historial del padre y la cobertura de la transición por
+las etiquetas de esos hijos. child_family_exists obtiene esa familia
+desde una estrategia histórica ganadora y un StateHistory alcanzable.
+chosenChildFamily fija una elección para cada nodo. Todas las rondas
+siguen perteneciendo a la MISMA estrategia original; no se escogen
+estrategias ganadoras nuevas para los hijos. Se admite aridad cero.
+
+FiniteUnfold, en Automata.lean, despliega cualquier sistema con familias
+finitas de hijos en un RunTree indexado por listas de naturales.
+walk reconoce las direcciones válidas. walk_append y walk_snoc describen
+la concatenación de direcciones; child_exists_iff justifica el cierre
+por padres y hermanos. label_at y child_labels identifican exactamente
+las etiquetas del nodo y de sus hijos. No se necesita finitud global
+del espacio de nodos ni de etiquetas para este constructor.
+
+unfoldedRun instancia el constructor con los StateHistory y las
+chosenChildFamily de sigma. unfoldedRun_valid demuestra:
+validACGRunFrom C M q s (unfoldedRun C M sigma q s hw).
+Es decir: ya existe un árbol completo, con raíz correcta, dominio de
+árbol correcto y TODAS las transiciones ACG satisfechas.
+
+ALCANCE: se cierra la construcción de una EJECUCIÓN VÁLIDA a partir de
+una estrategia histórica ganadora, con Finite Agt. Todavía NO se afirma
+que la ejecución sea aceptante: falta concatenar los segmentos de cada
+rama infinita, demostrar que definen una partida infinita compatible con
+sigma y transferir Büchi. Por tanto, la implicación global
+AcceptsCGSByHistoryFrom → AcceptsCGSByRunFrom sigue pendiente hasta ese
+último argumento. El enlace posicional, el cotejo final con LaTeX y el
+tiempo lineal mantienen su estado pendiente.
+
+
+Validación completa:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34575161862
+Commit verificado: 43bebef6e7e6db7f43331e7bf44b20df3857d516.
+Familias finitas introducidas en 7e14f89c7e59fdf71ef38ac5628bf394f169b47d;
+constructor general en f4f985448de0da57c00cc17c9b6a5677c3a16e04;
+instancia ACG y validez en c5c1f9cbcd51a4df8c70f144af6f7d7b820a56c9.
+Se explicitó la reducción de cobertura silent y se renombró el campo
+prefix como history_eq porque prefix es una palabra reservada de Lean.
+No se cambiaron los enunciados matemáticos ni se añadieron hipótesis
+para solventar los errores de compilación.
+lake build terminó correctamente (746 trabajos).
+
+Las siete consultas nuevas #print axioms:
+- FiniteUnfold.walk_append: propext.
+- FiniteUnfold.child_exists_iff y child_labels: propext, Quot.sound.
+- ACGHistoryRun.atom_finite_labels, transition_finite_labels,
+  child_family_exists y unfoldedRun_valid: propext, Classical.choice,
+  Quot.sound.
+Ninguna contiene sorryAx ni axiomas propios del proyecto.
+compile_correct y compile_history_complete mantienen su auditoría
+con los tres axiomas estándar. Persisten advertencias de estilo.
+
+Siguiente bloque: demostrar acceptingACGRun M (unfoldedRun ...).
+Para ello, reconstruir a partir de cada RunBranch la sucesión de
+StateHistory; usar ChildFamily.history_eq, Round y round_progress para
+concatenar los segmentos en una partida infinita de sigma; relacionar
+las visitas Büchi de esa partida con las etiquetas de la rama.
+Una vez probado, unirlo a unfoldedRun_valid para cerrar la dirección
+estrategia histórica ganadora => ejecución aceptante.
