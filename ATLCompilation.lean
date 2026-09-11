@@ -3523,4 +3523,71 @@ theorem formulaState_finite {P Agt : Type} (root : Form P Agt) :
 #print axioms formulaProjection_surjective
 #print axioms formulaState_finite
 
+
+
+theorem declarativeClosure_root {P Agt : Type} (root : Form P Agt) :
+    DeclarativeClosure root root :=
+  fun _ _ hr => hr
+
+/-- Total target conversion. Its default case is unused on transition targets. -/
+noncomputable def formulaTarget {P Agt : Type} (root q : Form P Agt) :
+    FormulaState root :=
+  if h : DeclarativeClosure root q then ⟨q, h⟩
+  else ⟨root, declarativeClosure_root root⟩
+
+/-- The thesis presentation: states are formulas in the declarative closure.
+The transitions and Buchi set come directly from the formula rules. -/
+noncomputable def formulaAutomaton {P Agt : Type} (root : Form P Agt) :
+    ACG (P → Prop) Agt (FormulaState root) where
+  q0 := ⟨root, declarativeClosure_root root⟩
+  delta q sigma := mapPosBool (mapAtom (formulaTarget root)) (deltaSpec q.val sigma)
+  B q := buchiSpec q.val
+
+theorem formulaProjection_stateIndex {P Agt : Type} (root q : Form P Agt)
+    (hq : q ∈ closureCandidates root) :
+    formulaProjection root (stateIndex root q) = formulaTarget root q := by
+  apply Subtype.ext
+  change candidateLabel root (stateIndex root q) = (formulaTarget root q).val
+  rw [stateIndex_label root q hq]
+  simp only [formulaTarget, dif_pos ((declarativeClosure_iff_candidates root q).mpr hq)]
+
+theorem formula_transition_projection {P Agt : Type} (root : Form P Agt)
+    (d : PosBool (StrategicAtom (Form P Agt) Agt))
+    (hd : AllTargets (fun q => q ∈ closureCandidates root) d) :
+    mapPosBool (mapAtom (formulaProjection root))
+      (mapPosBool (mapAtom (stateIndex root)) d) =
+      mapPosBool (mapAtom (formulaTarget root)) d := by
+  induction d with
+  | top => rfl
+  | bot => rfl
+  | var a =>
+    cases a <;> simp_all only [AllTargets, atomTarget, mapPosBool, mapAtom,
+      formulaProjection_stateIndex]
+  | and f g ihf ihg =>
+    exact congrArg₂ PosBool.and (ihf hd.1) (ihg hd.2)
+  | or f g ihf ihg =>
+    exact congrArg₂ PosBool.or (ihf hd.1) (ihg hd.2)
+
+theorem formulaAutomaton_initial {P Agt : Type} (root : Form P Agt) :
+    formulaProjection root (finiteAutomaton root).q0 = (formulaAutomaton root).q0 := by
+  apply Subtype.ext
+  exact finite_initial_label root
+
+theorem formulaAutomaton_transition {P Agt : Type} (root : Form P Agt)
+    (i : CandidateIndex root) (sigma : P → Prop) :
+    mapPosBool (mapAtom (formulaProjection root))
+      ((finiteAutomaton root).delta i sigma) =
+      (formulaAutomaton root).delta (formulaProjection root i) sigma :=
+  formula_transition_projection root _ (delta_targets_closed root _ (candidateLabel_mem root i) sigma)
+
+theorem formulaAutomaton_buchi {P Agt : Type} (root : Form P Agt)
+    (i : CandidateIndex root) :
+    (finiteAutomaton root).B i ↔
+      (formulaAutomaton root).B (formulaProjection root i) := Iff.rfl
+
+#print axioms formulaProjection_stateIndex
+#print axioms formulaAutomaton_initial
+#print axioms formulaAutomaton_transition
+#print axioms formulaAutomaton_buchi
+
 end ATLCompilation
