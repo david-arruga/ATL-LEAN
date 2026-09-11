@@ -619,3 +619,78 @@ theorem Reach.infinite_extension {V : Type} {A : Arena V} {sigma : HistoryStrate
 #print axioms Reach.infinite_extension
 
 end GameHistory
+
+
+namespace GameHistory
+
+theorem map_prefix_agree {I V : Type} (xs : List I) (f g : I → V)
+    (ys zs : List V) (h : xs.map f ++ ys = xs.map g ++ zs) :
+    ∀ i, i ∈ xs → f i = g i := by
+  induction xs with
+  | nil => intro i hi; exact False.elim (List.not_mem_nil hi)
+  | cons a xs ih =>
+    have hh := List.cons.inj h
+    intro i hi
+    rcases List.mem_cons.mp hi with rfl | hi
+    · exact hh.1
+    · exact ih hh.2 i hi
+
+theorem range_tail (m n : Nat) (hmn : m ≤ n) :
+    ∃ xs : List Nat, List.range n = List.range m ++ xs ∧
+      ∀ k, k ∈ xs ↔ m ≤ k ∧ k < n := by
+  have aux : ∀ d, ∃ xs : List Nat, List.range (m + d) = List.range m ++ xs ∧
+      ∀ k, k ∈ xs ↔ m ≤ k ∧ k < m + d := by
+    intro d
+    induction d with
+    | zero =>
+      refine ⟨[], by simp, ?_⟩
+      intro k
+      simp only [List.not_mem_nil, Nat.add_zero, false_iff]
+      omega
+    | succ d ih =>
+      obtain ⟨xs, hx, hmem⟩ := ih
+      refine ⟨xs ++ [m + d], ?_, ?_⟩
+      · change List.range ((m + d) + 1) = _
+        rw [List.range_succ, hx, List.append_assoc]
+      · intro k
+        simp only [List.mem_append, List.mem_singleton, hmem]
+        omega
+  obtain ⟨d, hd⟩ : ∃ d, n = m + d := ⟨n - m, by omega⟩
+  rw [hd]
+  exact aux d
+
+/-- Compatible plays that agree on growing initial intervals have a single
+compatible limit play retaining every one of those intervals. -/
+theorem coherent_limit {V : Type} (A : Arena V) (sigma : HistoryStrategy V)
+    (start : V) (p : Nat → GamePlay V) (len : Nat → Nat)
+    (hlarge : ∀ n, n < len n)
+    (hzero : ∀ n, p n 0 = start)
+    (hcons : ∀ n, historyPlayConsistent A A.V_acc sigma (p n))
+    (hagree : ∀ n m k, k < len n → k < len m → p n k = p m k) :
+    ∃ rho : GamePlay V, rho 0 = start ∧ historyPlayConsistent A A.V_acc sigma rho ∧
+      ∀ n, (List.range (len n)).map rho = (List.range (len n)).map (p n) := by
+  let rho : GamePlay V := fun k => p k k
+  have hmatch (n k : Nat) (hk : k < len n) : rho k = p n k :=
+    hagree k n k (hlarge k) hk
+  have hpref (n k : Nat) (hk : k ≤ len n) :
+      (List.range k).map rho = (List.range k).map (p n) := by
+    apply List.map_congr_left
+    intro i hi
+    exact hmatch n i (by have := List.mem_range.mp hi; omega)
+  refine ⟨rho, hzero 0, ⟨?_, ?_⟩, fun n => hpref n (len n) (Nat.le_refl _)⟩
+  · intro k
+    have hk : k < len (k + 1) := by have := hlarge (k + 1); omega
+    rw [hmatch (k + 1) k hk, hmatch (k + 1) (k + 1) (hlarge (k + 1))]
+    exact (hcons (k + 1)).1 k
+  · intro k ho
+    have hk : k < len (k + 1) := by have := hlarge (k + 1); omega
+    rw [hmatch (k + 1) k hk] at ho
+    rw [hmatch (k + 1) (k + 1) (hlarge (k + 1)),
+      hmatch (k + 1) k hk, hpref (k + 1) k (Nat.le_of_lt hk)]
+    exact (hcons (k + 1)).2 k ho
+
+#print axioms map_prefix_agree
+#print axioms range_tail
+#print axioms coherent_limit
+
+end GameHistory
