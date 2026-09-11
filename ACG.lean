@@ -2146,3 +2146,26 @@ theorem history_iff_run {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
 #print axioms history_iff_run
 
 end ACGHistoryRun
+
+
+/-- Positional acceptance already implies accepting-run acceptance.
+The reverse requires a separate positional-strategy construction. -/
+theorem acg_positional_implies_run_from {P Agt S Q : Type} [Finite Agt]
+    (C : CGS P Agt S) (M : ACG (P → Prop) Agt Q) (q : Q) (s : S)
+    (h : WinningRegionAcc (acgAcceptanceGame C M) (.statePos q s)) :
+    AcceptsCGSByRunFrom C M q s := by
+  obtain ⟨sigma, hs⟩ := h
+  apply ACGHistoryRun.history_implies_run C M q s
+  exact ⟨historyOfMemoryless sigma,
+    positional_win_is_history_win_acc (acgAcceptanceGame C M) sigma (.statePos q s) hs⟩
+
+/-- A fully proved progress certificate is sufficient for the original
+positional acceptance predicate. Its existence is not assumed as an axiom. -/
+theorem acg_accepts_of_progress_certificate {P Agt S Q : Type}
+    (C : CGS P Agt S) (M : ACG (P → Prop) Agt Q)
+    (c : BuchiProgress.Certificate (acgArena C M) (acgBuchiSet M))
+    (h : c.region (.statePos M.q0 C.s0)) : AcceptsCGS C M :=
+  c.winning_region (.statePos M.q0 C.s0) h
+
+#print axioms acg_positional_implies_run_from
+#print axioms acg_accepts_of_progress_certificate
