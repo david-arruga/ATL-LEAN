@@ -438,11 +438,20 @@ theorem winning_after_history {V : Type} (A : Arena V) (F : V → Prop)
     (h : List V) (v : V) (hr : Reach A sigma start h v) :
     HistoryWinningStrategyAcc (buchiGame A F) (afterHistory sigma h) v := by
   induction hr with
-  | root => simpa only [afterHistory, List.nil_append] using hw
+  | root =>
+    have heq : afterHistory sigma [] = sigma := by
+      funext rest w
+      rfl
+    rw [heq]
+    exact hw
   | @step h v w hr he hc ih =>
     have ht := winning_after_edge A F (afterHistory sigma h) v w ih he
       (by simpa only [afterHistory, List.append_nil] using hc)
-    simpa only [after, afterHistory, List.append_assoc, List.singleton_append] using ht
+    have heq : after (afterHistory sigma h) v = afterHistory sigma (h ++ [v]) := by
+      funext rest z
+      simp only [after, afterHistory, List.append_assoc, List.singleton_append]
+    rw [← heq]
+    exact ht
 
 noncomputable def next {V : Type} (A : Arena V) (sigma : HistoryStrategy V)
     (h : List V) (v : V) : V :=
