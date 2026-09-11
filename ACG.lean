@@ -1541,3 +1541,177 @@ theorem history_acceptance_root_condition {P Agt S Q : Type} (C : CGS P Agt S)
 #print axioms history_acceptance_root_condition
 
 end ACGHistoryRun
+
+
+namespace ACGHistoryRun
+
+/-- A prospective run node keeps the full prefix of one fixed game strategy. -/
+structure StateHistory {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (start : ACGGamePos C Q) where
+  history : List (ACGGamePos C Q)
+  state : Q
+  cgsState : S
+  reachable : GameHistory.Reach (acgArena C M) sigma start history
+    (.statePos state cgsState)
+
+def rootStateHistory {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (q : Q) (s : S) : StateHistory C M sigma (.statePos q s) :=
+  ⟨[], q, s, GameHistory.Reach.root⟩
+
+theorem reachable_not_bot {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (start : ACGGamePos C Q)
+    (hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma start)
+    (h : List (ACGGamePos C Q)) :
+    ¬ GameHistory.Reach (acgArena C M) sigma start h .botPos := by
+  intro hr
+  exact bot_not_winning C M _ (GameHistory.winning_after_history
+    (acgArena C M) (acgBuchiSet M) sigma start hw h .botPos hr)
+
+/-- An atom is resolved in one or two edges of the ORIGINAL strategy.
+No intermediate vertex contributes a Büchi visit. -/
+theorem winning_atom_segments {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (start : ACGGamePos C Q)
+    (hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma start)
+    (h : List (ACGGamePos C Q)) (s : S) (a : StrategicAtom Q Agt)
+    (hr : GameHistory.Reach (acgArena C M) sigma start h (.atomPos s a)) :
+    acgAtomCoverage C (fun z => ∃ xs,
+      GameHistory.Segment (acgArena C M) sigma h (.atomPos s a) xs
+        (.statePos z.1 z.2) ∧
+      (xs.length = 1 ∨ xs.length = 2) ∧
+      ∀ v, v ∈ xs → ¬ acgBuchiSet M v) s a := by
+  cases a with
+  | silent q =>
+    refine ⟨[.atomPos s (.silent q)],
+      GameHistory.Segment.cons ⟨rfl, rfl⟩ (fun ho => False.elim ho)
+        (GameHistory.Segment.nil _ _), Or.inl rfl, ?_⟩
+    intro v hv
+    simpa only [List.mem_singleton] using hv ▸ (show ¬ acgBuchiSet M
+      (.atomPos s (.silent q)) from fun hf => hf)
+  | box q A =>
+    have he := hw.1 h (.atomPos s (.box q A)) trivial
+    have hn := GameHistory.Reach.step hr he (fun _ => rfl)
+    rcases acgE_box_inv he with ⟨mu, hmu⟩ | hb
+    · refine ⟨mu, ?_⟩
+      intro nu
+      refine ⟨[.atomPos s (.box q A), .boxChoice s q A mu],
+        GameHistory.Segment.cons ⟨rfl, rfl, rfl⟩ (fun _ => hmu.symm)
+          (GameHistory.Segment.cons ⟨rfl, nu, rfl⟩ (fun ho => False.elim ho)
+            (GameHistory.Segment.nil _ _)), Or.inr rfl, ?_⟩
+      intro v hv
+      simp only [List.mem_cons, List.mem_singleton] at hv
+      rcases hv with rfl | rfl <;> exact fun hf => hf
+    · rw [hb] at hn
+      exact False.elim (reachable_not_bot C M sigma start hw _ hn)
+  | diamond q A =>
+    intro nu
+    let d : ACGGamePos C Q := .diaChoice s q A nu
+    have hd : (acgArena C M).E (.atomPos s (.diamond q A)) d := ⟨rfl, rfl, rfl⟩
+    have hr' := GameHistory.Reach.step hr hd (fun ho => False.elim ho)
+    have he := hw.1 (h ++ [.atomPos s (.diamond q A)]) d trivial
+    have hn := GameHistory.Reach.step hr' he (fun _ => rfl)
+    rcases dia_response_inv C M s q A nu _ he with ⟨mu, hmu⟩ | hb
+    · refine ⟨mu, [.atomPos s (.diamond q A), d],
+        GameHistory.Segment.cons hd (fun ho => False.elim ho)
+          (GameHistory.Segment.cons ⟨rfl, mu, rfl⟩ (fun _ => hmu.symm)
+            (GameHistory.Segment.nil _ _)), Or.inr rfl, ?_⟩
+      intro v hv
+      simp only [List.mem_cons, List.mem_singleton] at hv
+      rcases hv with rfl | rfl <;> exact fun hf => hf
+    · rw [hb] at hn
+      exact False.elim (reachable_not_bot C M sigma start hw _ hn)
+
+/-- A full round, with its exact game prefix and no intermediate Büchi visits.
+The source state is included in the chunk; the destination is excluded. -/
+def Round {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (x : StateHistory C M sigma start) (xs : List (ACGGamePos C Q))
+    (q : Q) (s : S) : Prop :=
+  GameHistory.Segment (acgArena C M) sigma x.history
+    (.statePos x.state x.cgsState) xs (.statePos q s) ∧
+  (xs.length = 3 ∨ xs.length = 4) ∧
+  ∃ tail, xs = .statePos x.state x.cgsState :: tail ∧
+    ∀ v, v ∈ tail → ¬ acgBuchiSet M v
+
+def extendStateHistory {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (x : StateHistory C M sigma start) (xs : List (ACGGamePos C Q))
+    (q : Q) (s : S) (hr : Round C M sigma x xs q s) :
+    StateHistory C M sigma start :=
+  ⟨x.history ++ xs, q, s, hr.1.reach x.reachable⟩
+
+theorem round_progress {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (x : StateHistory C M sigma start) (xs : List (ACGGamePos C Q))
+    (q : Q) (s : S) (hr : Round C M sigma x xs q s) :
+    x.history.length < (extendStateHistory C M sigma x xs q s hr).history.length := by
+  change x.history.length < (x.history ++ xs).length
+  rw [List.length_append]
+  rcases hr.2.1 with h | h <;> omega
+
+/-- Every reachable state has a finite satisfying atom support covered by
+complete rounds of the same strategy. This is not yet an accepting run. -/
+theorem state_round_support {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (start : ACGGamePos C Q)
+    (hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma start)
+    (x : StateHistory C M sigma start) :
+    ∃ atoms : List (StrategicAtom Q Agt),
+      evalPosBool (fun a => a ∈ atoms) (M.delta x.state (C.labeling x.cgsState)) ∧
+      ∀ a, a ∈ atoms → acgAtomCoverage C (fun z =>
+        ∃ xs, Round C M sigma x xs z.1 z.2) x.cgsState a := by
+  have hx := GameHistory.winning_after_history (acgArena C M) (acgBuchiSet M)
+    sigma start hw x.history (.statePos x.state x.cgsState) x.reachable
+  obtain ⟨H, hH, hd, _⟩ := winning_state_model C M x.state x.cgsState _ hx
+  have hmodel : sigma x.history (.statePos x.state x.cgsState) =
+      .modelPos x.cgsState H := by
+    simpa only [GameHistory.afterHistory, List.append_nil] using hH
+  obtain ⟨atoms, hsub, hsat⟩ := evalPosBool_finite_support H _ hd
+  refine ⟨atoms, hsat, ?_⟩
+  intro a ha
+  let v : ACGGamePos C Q := .statePos x.state x.cgsState
+  let m : ACGGamePos C Q := .modelPos x.cgsState H
+  let h := (x.history ++ [v]) ++ [m]
+  have hrm : GameHistory.Reach (acgArena C M) sigma start (x.history ++ [v]) m :=
+    GameHistory.Reach.step x.reachable ⟨rfl, hd⟩ (fun _ => hmodel.symm)
+  have hra : GameHistory.Reach (acgArena C M) sigma start h (.atomPos x.cgsState a) :=
+    GameHistory.Reach.step hrm ⟨rfl, hsub a ha⟩ (fun ho => False.elim ho)
+  have hc := winning_atom_segments C M sigma start hw h x.cgsState a hra
+  have lift : ∀ z : Q × S, (∃ xs,
+      GameHistory.Segment (acgArena C M) sigma h (.atomPos x.cgsState a) xs
+        (.statePos z.1 z.2) ∧
+      (xs.length = 1 ∨ xs.length = 2) ∧
+      ∀ w, w ∈ xs → ¬ acgBuchiSet M w) →
+      ∃ xs, Round C M sigma x xs z.1 z.2 := by
+    rintro z ⟨xs, hs, hlen, hb⟩
+    refine ⟨v :: m :: xs,
+      GameHistory.Segment.cons ⟨rfl, hd⟩ (fun _ => hmodel.symm)
+        (GameHistory.Segment.cons ⟨rfl, hsub a ha⟩ (fun ho => False.elim ho) hs),
+      ?_, m :: xs, rfl, ?_⟩
+    · simp only [List.length_cons]
+      rcases hlen with hlen | hlen
+      · exact Or.inl (by omega)
+      · exact Or.inr (by omega)
+    · intro w hw
+      rcases List.mem_cons.mp hw with rfl | hw
+      · exact fun hf => hf
+      · exact hb w hw
+  cases a with
+  | silent q => exact lift _ hc
+  | box q A =>
+    obtain ⟨mu, hmu⟩ := hc
+    exact ⟨mu, fun nu => lift _ (hmu nu)⟩
+  | diamond q A =>
+    intro nu
+    obtain ⟨mu, hmu⟩ := hc nu
+    exact ⟨mu, lift _ hmu⟩
+
+#print axioms reachable_not_bot
+#print axioms winning_atom_segments
+#print axioms round_progress
+#print axioms state_round_support
+
+end ACGHistoryRun
