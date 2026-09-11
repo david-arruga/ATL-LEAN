@@ -1,6 +1,6 @@
 # Estado de la formalización
 
-## Situación actual: equivalencia semántica por ejecuciones y juegos históricos
+## Situación actual: equivalencia histórica y avance del enlace posicional
 
 compile_correct demuestra Correct f (compile f) para toda fórmula ATL,
 sin restricción de anidamiento temporal, en los CGS del alcance acordado.
@@ -20,18 +20,24 @@ Por tanto, soundness y completeness están verificadas tanto por ejecuciones
 como por juegos históricos. compile_history_complete conserva la dirección
 de satisfacción a victoria como corolario previo.
 
-Pendientes: enlace con estrategias posicionales donde lo requiera la
+compile_positional_sound y compile_positional_sound_initial demuestran también
+aceptación POSICIONAL del autómata compilado -> satisfacción ATL.
+BuchiProgress.Certificate proporciona un criterio suficiente demostrado para
+construir una estrategia posicional ganadora. La existencia del certificado
+para toda posición históricamente ganadora sigue pendiente.
+
+Pendientes: completar la dirección histórica -> posicional donde lo requiera la
 presentación de la tesis; cotejo final con el LaTeX revisado; tratamiento
 de los axiomas/material heredados fuera de las pruebas auditadas; y
 demostración algorítmica del tiempo de construcción O(|f|).
 La cota lineal de estados no sustituye esa demostración temporal.
-AcceptsCGS conserva su significado histórico POSICIONAL; no debe
+AcceptsCGS conserva su definición original POSICIONAL; no debe
 confundirse con AcceptsCGSByHistoryFrom ni darse por equivalente sin prueba.
 
 Las secciones siguientes conservan el historial de etapas: las menciones
 a pendientes locales deben leerse junto con las etapas posteriores que
-los resuelven. La última sección documenta el cierre de Büchi y la
-equivalencia global con estrategias históricas.
+los resuelven. Las últimas secciones documentan el cierre de Büchi, la
+equivalencia global histórica y el avance del enlace posicional.
 
 ## Referencia y alcance
 
@@ -2065,3 +2071,49 @@ Siguiente decisión de alcance: contrastar la noción histórica ya
 verificada con la noción posicional utilizada en la presentación final
 de la tesis y completar el enlace que corresponda. El tiempo lineal y
 el cotejo final de enunciados Lean/LaTeX siguen como obligaciones separadas.
+
+
+## Estrategias posicionales: soundness, rangos y ramificación finita (11 de septiembre)
+
+Se han añadido tres piezas sin alterar las definiciones de aceptación:
+
+- Games.lean: BuchiProgress.buchi_of_descent demuestra que un rango natural
+  estrictamente decreciente en cada paso cuyo origen está fuera de Büchi
+  obliga a visitar Büchi infinitamente a menudo. No requiere arena finita
+  ni cota global del rango.
+- BuchiProgress.Certificate contiene una región, un rango y pruebas de
+  cierre/progreso: en vértices de Accept existe un sucesor adecuado; en
+  vértices de Reject todos los sucesores son adecuados.
+  Certificate.strategy, strategy_spec, strategy_valid, invariant, wins y
+  winning_region construyen y justifican una única estrategia posicional
+  ganadora desde toda posición de la región. En Büchi no se exige descenso,
+  pero sí permanencia en la región.
+- ACG.lean: acg_positional_implies_run_from deriva aceptación por ejecuciones
+  a partir de victoria posicional; acg_accepts_of_progress_certificate
+  conecta el certificado con AcceptsCGS.
+- ATLCompilation.lean: compile_positional_sound y
+  compile_positional_sound_initial cierran la dirección de soundness para
+  el predicado posicional original y cualquier fórmula ATL del alcance.
+
+Arena.FinitelyBranching distingue finitud de sucesores y finitud de la arena.
+finite_subtype_of_cover demuestra un auxiliar de cobertura finita.
+finite_strategic_atoms y acg_arena_finitely_branching prueban que, con agentes
+y estados del autómata finitos, cada vértice del juego ACG tiene finitos
+sucesores. No se exige finitud de estados del CGS. Los modelos booleanos
+siguen siendo los predicados originales sobre átomos; no se modifica el juego.
+
+Posicional significa depender del vértice completo del juego (por ejemplo,
+(q,s), o un vértice intermedio con su movimiento), no solamente de s.
+
+Obligación pendiente concreta: construir un certificado de progreso a partir
+de victoria histórica en las arenas pertinentes y deducir histórica ->
+posicional. La ramificación finita es una herramienta para ese paso, no su
+demostración. No se ha añadido un axioma de existencia de certificados ni
+se presenta compile_positional_sound como una equivalencia.
+
+Validación: commit de código 983280c7481d95976cfbc687cb73e6f73c4b535b,
+GitHub Actions 34583154978, trabajo 103211161219: lake build completado
+correctamente (748 tareas). Las 13 auditorías nuevas mediante #print axioms
+solo muestran propext, elección clásica y Quot.sound; ninguna depende de
+sorryAx ni de axiomas matemáticos heredados. Esto certifica las proposiciones
+enunciadas, no la existencia aún pendiente del certificado ni el tiempo O(|f|).
