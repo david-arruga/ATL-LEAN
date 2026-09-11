@@ -34,10 +34,13 @@ cada lema del texto: hay pruebas alternativas y diferencias de índices.
 La clausura declarativa ya está identificada con la imagen de los índices:
 declarativeClosure_iff_candidates y formulaProjection_surjective.
 Se ha construido formulaAutomaton con estados FormulaState y probado
-la proyección de raíz, transición y Büchi. Falta el enlace global de ejecuciones.
+la proyección de raíz, transición y Büchi. El enlace GLOBAL de ejecuciones
+está cerrado por formula_indexed_run_iff, mediante transporte en ambas
+direcciones. formula_compile_accepts_iff enuncia el teorema directamente
+sobre el autómata de fórmulas de la clausura declarativa.
 
-Pendientes: demostrar equivalencia de ejecuciones entre formulaAutomaton
-y finiteAutomaton y trasladar el teorema principal a la presentación del texto;
+Pendientes: alinear las demostraciones escritas del LaTeX con los argumentos
+verificados y decidir el tratamiento de los lemas adicionales que estos evitan;
 tratamiento del material y axiomas heredados fuera de las pruebas auditadas;
 y demostración algorítmica del tiempo de construcción O(|f|).
 La cota lineal de estados no sustituye esa demostración temporal.
@@ -2284,3 +2287,67 @@ usan propext, Classical.choice y Quot.sound.
 Los ajustes de compilación explicitaron la elección clásica al convertir
 destinos y la colocación sintáctica del comentario correspondiente.
 No cambiaron los enunciados ni sus hipótesis.
+
+
+## Equivalencia global de ejecuciones y teorema sobre fórmulas
+
+relabelRun conserva exactamente el dominio de un árbol y reemplaza la
+componente de autómata de cada etiqueta. eval_map_image demuestra que
+la imagen de un soporte satisface la transición proyectada, incluso si
+el mapa identifica átomos; utiliza positividad y no exige inyectividad.
+relabelRun_child y relabelRun_coverage conservan hijos y testigos de
+silent, box y diamond. relabelRun_valid prueba todas las transiciones.
+relabelRun_accepting mantiene las mismas ramas infinitas y transfiere
+cada visita Büchi. accepts_map reúne el transporte global.
+
+indexed_run_implies_formula_run aplica este transporte a formulaProjection.
+No se descartan ramas adicionales de la ejecución original ni se introduce
+una restricción nueva sobre los árboles.
+
+La dirección inversa aprovecha una propiedad específica del compilador:
+todos sus destinos usan stateIndex root q, un representante fijo de q.
+formulaEmbedding selecciona ese representante para cada FormulaState.
+formulaProjection_embedding prueba que la proyección lo recupera.
+formulaEmbedding_transition prueba que esta elección preserva EXACTAMENTE
+las transiciones en la dirección contraria; no basta la sobreyectividad
+de formulaProjection. formulaEmbedding_initial y formulaEmbedding_buchi
+resuelven raíz y aceptación.
+
+formula_run_implies_indexed_run aplica el mismo transporte global a
+formulaEmbedding. Por esa propiedad especial no es necesario duplicar
+ramas: se conserva el árbol. Esto actualiza la previsión anterior de
+usar el levantamiento general con copias; esa previsión no era una
+obligación para este compilador con representantes fijos.
+No se concluye que el constructor eficiente por ocurrencias, aún no
+formalizado, tenga automáticamente esta misma propiedad.
+
+formula_indexed_run_iff demuestra equivalencia de aceptación por
+ejecuciones desde las raíces declaradas y cualquier estado del CGS.
+Su prueba usa SOLO los dos transportes, no la semántica ATL ni
+finite_correct. Tampoco necesita finitud de agentes.
+Por tanto, no se ha sustituido el transporte solicitado por una
+comparación indirecta de dos teoremas semánticos.
+
+formulaAutomaton_correct transfiere soundness/completeness a cualquier
+estado-fórmula de la clausura, bajo Finite Agt.
+formula_compile_run_correct incorpora normalize_correct para toda
+entrada ATL y cualquier estado CGS.
+formula_compile_accepts_iff conecta el resultado con AcceptsCGS
+posicional mediante la equivalencia juego/ejecución ya demostrada.
+La finitud de FormulaState se obtiene de la clausura; S puede ser infinito.
+
+Se cierra así el pendiente de representación semántica entre fórmulas
+de la clausura e índices del compilador. Quedan la alineación editorial
+de las pruebas del LaTeX con los argumentos Lean, los lemas adicionales
+del texto que no se usaron, el material heredado y el constructor
+efectivo con su prueba de coste. El LaTeX todavía no se ha reescrito en
+esta etapa y no se afirma que todos sus lemas estén formalizados.
+
+Validación: commit 66749836d5e0e52604077b787358ac27c4e5a897.
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34599115794
+Trabajo 103261832581: lake build correcto (748 tareas).
+Las 13 auditorías nuevas #print axioms no incluyen sorryAx ni axiomas
+matemáticos heredados. relabelRun_accepting no depende de axiomas;
+las otras 12 usan propext, Classical.choice y Quot.sound.
+El único ajuste de elaboración explicitó los índices de la raíz antes
+de simplificar stateIndex; no se modificaron los enunciados ni hipótesis.
