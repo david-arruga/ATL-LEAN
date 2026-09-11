@@ -1,3 +1,4 @@
+import Mathlib.Data.Fintype.Option
 import Games
 
 open Classical
