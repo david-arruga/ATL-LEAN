@@ -1414,3 +1414,130 @@ theorem run_implies_history {P Agt S Q : Type} (C : CGS P Agt S)
 #print axioms run_implies_history
 
 end ACGRunGame
+
+
+namespace ACGHistoryRun
+
+theorem bot_not_winning {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q)) :
+    ¬ HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma .botPos := by
+  intro hw
+  obtain ⟨rho, hz, hc⟩ := GameHistory.consistent_play_exists (acgArena C M) sigma .botPos hw.1
+  exact ACGRunGame.bot_play_loses C M rho hc.1 0 hz (hw.2 rho ⟨hz, hc⟩)
+
+/-- The actual model chosen by the strategy, with its actual residual strategy. -/
+theorem winning_state_model {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q : Q) (s : S)
+    (sigma : HistoryStrategy (ACGGamePos C Q))
+    (hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma (.statePos q s)) :
+    ∃ H : StrategicAtom Q Agt → Prop,
+      sigma [] (.statePos q s) = .modelPos s H ∧
+      evalPosBool H (M.delta q (C.labeling s)) ∧
+      HistoryWinningStrategyAcc (acgAcceptanceGame C M)
+        (GameHistory.after sigma (.statePos q s)) (.modelPos s H) := by
+  have he := hw.1 [] (.statePos q s) trivial
+  have hn := GameHistory.winning_chosen_successor (acgArena C M) (acgBuchiSet M)
+    sigma (.statePos q s) hw trivial
+  rcases acgE_state_inv he with ⟨H, hH, hd⟩ | hb
+  · rw [hH] at hn
+    exact ⟨H, hH, hd, hn⟩
+  · rw [hb] at hn
+    exact False.elim (bot_not_winning C M _ hn)
+
+/-- Finite pruning retains the ORIGINAL model vertex in every residual history. -/
+theorem winning_state_finite_model {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q : Q) (s : S)
+    (sigma : HistoryStrategy (ACGGamePos C Q))
+    (hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma (.statePos q s)) :
+    ∃ (H : StrategicAtom Q Agt → Prop) (xs : List (StrategicAtom Q Agt)),
+      sigma [] (.statePos q s) = .modelPos s H ∧
+      evalPosBool (fun a => a ∈ xs) (M.delta q (C.labeling s)) ∧
+      ∀ a, a ∈ xs → H a ∧
+        HistoryWinningStrategyAcc (acgAcceptanceGame C M)
+          (GameHistory.after (GameHistory.after sigma (.statePos q s)) (.modelPos s H))
+          (.atomPos s a) := by
+  obtain ⟨H, hH, hd, hwin⟩ := winning_state_model C M q s sigma hw
+  obtain ⟨xs, hsub, hxs⟩ := evalPosBool_finite_support H (M.delta q (C.labeling s)) hd
+  refine ⟨H, xs, hH, hxs, ?_⟩
+  intro a ha
+  exact ⟨hsub a ha, GameHistory.winning_reject_successor (acgArena C M) (acgBuchiSet M)
+    (GameHistory.after sigma (.statePos q s)) (.modelPos s H) (.atomPos s a)
+    hwin trivial ⟨rfl, hsub a ha⟩⟩
+
+theorem dia_response_inv {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (s : S) (q : Q) (A : Agt → Prop)
+    (nu : CoalitionMove C (complement A) s) (v : ACGGamePos C Q)
+    (he : acgE C M (.diaChoice s q A nu) v) :
+    (∃ mu : CoalitionMove C A s,
+      v = .statePos q (C.tau s (combineMoves C A s mu nu))) ∨ v = .botPos := by
+  cases v with
+  | statePos q' s' =>
+    obtain ⟨rfl, mu, rfl⟩ := he
+    exact Or.inl ⟨mu, rfl⟩
+  | botPos => exact Or.inr rfl
+  | modelPos _ _ => exact False.elim he
+  | atomPos _ _ => exact False.elim he
+  | boxChoice _ _ _ _ => exact False.elim he
+  | diaChoice _ _ _ _ => exact False.elim he
+  | topPos => exact False.elim he
+
+/-- Necessary coverage by history-accepted successor configurations.
+The proofs of winning continuations retain the preceding game vertices. -/
+theorem winning_atom_coverage {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (s : S) (a : StrategicAtom Q Agt)
+    (sigma : HistoryStrategy (ACGGamePos C Q))
+    (hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma (.atomPos s a)) :
+    acgAtomCoverage C (fun z => AcceptsCGSByHistoryFrom C M z.1 z.2) s a := by
+  cases a with
+  | silent q =>
+    exact ⟨GameHistory.after sigma (.atomPos s (.silent q)),
+      GameHistory.winning_reject_successor (acgArena C M) (acgBuchiSet M) sigma
+        (.atomPos s (.silent q)) (.statePos q s) hw trivial ⟨rfl, rfl⟩⟩
+  | box q A =>
+    have he := hw.1 [] (.atomPos s (.box q A)) trivial
+    have hn := GameHistory.winning_chosen_successor (acgArena C M) (acgBuchiSet M)
+      sigma (.atomPos s (.box q A)) hw trivial
+    rcases acgE_box_inv he with ⟨mu, hmu⟩ | hb
+    · rw [hmu] at hn
+      refine ⟨mu, ?_⟩
+      intro nu
+      exact ⟨GameHistory.after (GameHistory.after sigma (.atomPos s (.box q A)))
+          (.boxChoice s q A mu),
+        GameHistory.winning_reject_successor (acgArena C M) (acgBuchiSet M)
+          (GameHistory.after sigma (.atomPos s (.box q A))) (.boxChoice s q A mu)
+          (.statePos q (C.tau s (combineMoves C A s mu nu)))
+          hn trivial ⟨rfl, nu, rfl⟩⟩
+    · rw [hb] at hn
+      exact False.elim (bot_not_winning C M _ hn)
+  | diamond q A =>
+    intro nu
+    let tau := GameHistory.after sigma (.atomPos s (.diamond q A))
+    have ht : HistoryWinningStrategyAcc (acgAcceptanceGame C M) tau (.diaChoice s q A nu) :=
+      GameHistory.winning_reject_successor (acgArena C M) (acgBuchiSet M) sigma
+        (.atomPos s (.diamond q A)) (.diaChoice s q A nu) hw trivial ⟨rfl, rfl, rfl⟩
+    have he := ht.1 [] (.diaChoice s q A nu) trivial
+    have hn := GameHistory.winning_chosen_successor (acgArena C M) (acgBuchiSet M)
+      tau (.diaChoice s q A nu) ht trivial
+    rcases dia_response_inv C M s q A nu _ he with ⟨mu, hmu⟩ | hb
+    · rw [hmu] at hn
+      exact ⟨mu, GameHistory.after tau (.diaChoice s q A nu), hn⟩
+    · rw [hb] at hn
+      exact False.elim (bot_not_winning C M _ hn)
+
+theorem history_acceptance_root_condition {P Agt S Q : Type} (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q : Q) (s : S)
+    (h : AcceptsCGSByHistoryFrom C M q s) :
+    evalPosBool (acgAtomCoverage C (fun z => AcceptsCGSByHistoryFrom C M z.1 z.2) s)
+      (M.delta q (C.labeling s)) := by
+  obtain ⟨sigma, hw⟩ := h
+  obtain ⟨H, xs, _, hd, hc⟩ := winning_state_finite_model C M q s sigma hw
+  exact evalPosBool_mono (fun a ha =>
+    winning_atom_coverage C M s a _ (hc a ha).2) _ hd
+
+#print axioms bot_not_winning
+#print axioms winning_state_model
+#print axioms winning_state_finite_model
+#print axioms winning_atom_coverage
+#print axioms history_acceptance_root_condition
+
+end ACGHistoryRun
