@@ -26,7 +26,13 @@ históricamente ganadora en una arena de ramificación finita. Su existencia
 ya NO se deja como hipótesis. No se usa un axioma de determinación posicional.
 No se afirma aquí la determinación uniforme de ambos jugadores en toda arena.
 
-Pendientes: cotejo final de enunciados y construcción con MAIN_REVISADO.tex;
+Cotejo manual del núcleo con MAIN_REVISADO.tex v0.19 realizado:
+ver THESIS_LEAN_FIDELITY_AUDIT.md. No se detectó discrepancia en alcance,
+semántica ATL, delta ni Büchi. Esto no es una certificación literal de
+cada lema del texto: hay pruebas alternativas y diferencias de índices.
+
+Pendientes: cerrar la identificación formal con la clausura declarativa
+y el autómata sobre fórmulas del LaTeX;
 tratamiento del material y axiomas heredados fuera de las pruebas auditadas;
 y demostración algorítmica del tiempo de construcción O(|f|).
 La cota lineal de estados no sustituye esa demostración temporal.
@@ -2194,3 +2200,25 @@ Siguiente bloque recomendado: cotejar el contrato semántico ya cerrado
 auxiliares) con MAIN_REVISADO.tex. Mantener como trabajo separado la
 especificación de un algoritmo efectivo y su modelo de coste para O(|f|).
 
+
+
+## Cotejo de fidelidad con la tesis revisada
+
+Informe: [THESIS_LEAN_FIDELITY_AUDIT.md](THESIS_LEAN_FIDELITY_AUDIT.md).
+
+Se recuperó MAIN_REVISADO.tex v0.19 del ZIP revisado y se comparó con el
+commit c35340abdef33511fea84322d31b47fc22047f3e. El informe fija hashes
+de las fuentes y documenta las definiciones, todas las reglas delta,
+Büchi, los estados y las diferencias en las pruebas.
+
+El resultado semántico coincide con el objetivo de la tesis. No se
+modificaron el LaTeX ni el código Lean. La auditoría es de correspondencia
+y no sustituye las pruebas del núcleo ni certifica cada lema auxiliar.
+
+Se concreta el siguiente trabajo: clausura declarativa mínima y
+equivalencia por ejecuciones del autómata de fórmulas con finiteAutomaton.
+Ya están demostradas finite_initial_label, finite_delta_labels y
+finite_buchi_label. El algoritmo efectivo por ocurrencias y su coste
+continúan pendientes; el compilador no computable actual no es ese
+algoritmo. También se documentan las opciones de rendición de la arena
+y las pruebas alternativas de completeness para U positivo y G negativo.
