@@ -1726,3 +1726,79 @@ Siguiente bloque: demostrar estrategia histórica ganadora => ejecución
 aceptante, conservando el historial consultado por la estrategia y
 justificando el dominio y la ramificación del árbol construido. No basta
 con volver a utilizar las equivalencias locales sin esa construcción.
+
+
+### Preparación de la dirección estrategia histórica → ejecución
+
+GameHistory.after y afterHistory conservan los vértices previos en cada
+consulta a la MISMA estrategia. prepend_consistent conecta partidas
+sufijo con partidas completas; prepend_buchi_iff prueba que un prefijo
+de un vértice no altera Büchi. winning_after_edge y winning_after_history
+demuestran que la estrategia residual sigue siendo ganadora tras una
+arista compatible y tras cualquier historia finita Reach, respectivamente.
+
+consistent_play_exists construye una partida infinita compatible para
+cualquier estrategia histórica legal desde cualquier vértice. Evita
+usar victoria vacuamente por ausencia de partidas; no requiere finitud
+de la arena. ACGHistoryRun.bot_not_winning usa esa existencia y
+bot_play_loses para excluir el sumidero perdedor.
+
+evalPosBool_finite_support prueba que cada modelo que satisface una
+fórmula booleana positiva contiene una lista FINITA de átomos suficiente
+para satisfacerla. No se presupone que el modelo original ni el conjunto
+de átomos sean finitos. La lista puede contener repeticiones; no se
+afirma minimalidad ni una cota temporal de su construcción.
+
+winning_state_model identifica el modelo H realmente escogido por sigma
+y la estrategia residual que gana desde ese vértice modelPos.
+winning_state_finite_model extrae una lista xs contenida en H que sigue
+satisfaciendo delta y obtiene las estrategias ganadoras residuales en
+cada átomo seleccionado. IMPORTANTE: esas estrategias retienen el
+vértice modelPos s H ORIGINAL en su historia. La selección finita para
+el árbol no sustituye H en el historial observado por sigma.
+
+winning_atom_coverage demuestra la cobertura necesaria por configuraciones
+aceptadas con historia, para silent, box y diamond. Cada continuación usa
+la estrategia residual que conserva los vértices anteriores. En box se
+mantiene un movimiento para todas las respuestas; en diamond la respuesta
+depende del movimiento recibido. La opción bot queda excluida por su
+imposibilidad de victoria. history_acceptance_root_condition reúne esta
+información en la condición booleana de la transición.
+
+ALCANCE: se han demostrado continuaciones ganadoras y extracción local
+finita para la construcción inversa. Todavía NO se afirma
+AcceptsCGSByHistoryFrom → AcceptsCGSByRunFrom. Falta desplegar todas las
+rondas en un único árbol, enumerar sus hijos donde corresponda y probar
+que cada rama infinita corresponde a una partida compatible con la
+estrategia original. La condición local por sí sola no acredita Büchi
+global, ni autoriza a escoger estrategias ganadoras inconexas en cada
+nuevo nodo reiniciando sus obligaciones temporales.
+
+La dirección ejecución → estrategia histórica, compile_correct y
+compile_history_complete siguen siendo resultados verificados previos.
+
+Validación completa:
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34571876793
+Commit verificado: bd84279fd9632141864640f03f9319deb609b62a.
+Continuaciones introducidas en 24ab3cb47759beae27a9d577abe08f113ad3b913;
+selección finita en ae8fe5de19a21f07c901bb2548f6d19fe15f1406;
+extracción ACG en fa23a45c8a8be580ef58ec46d60f9e4417148b34.
+Se explicitó la evaluación de un átomo y se probaron por extensionalidad
+las igualdades de estrategias residuales al concatenar historias.
+No se modificaron los enunciados ni se añadieron hipótesis.
+lake build terminó correctamente (746 trabajos).
+
+Las once consultas nuevas #print axioms:
+- evalPosBool_finite_support: propext, Quot.sound.
+- GameHistory.prepend_consistent: propext.
+- prepend_buchi_iff, winning_after_edge, winning_after_history,
+  consistent_play_exists y los cinco resultados nuevos ACGHistoryRun:
+  propext, Classical.choice, Quot.sound.
+Ninguna contiene sorryAx ni axiomas propios del proyecto.
+compile_correct y compile_history_complete mantienen la auditoría
+con los tres axiomas estándar. Persisten advertencias de estilo.
+
+Siguiente bloque: construir nodos con prefijos compatibles de la estrategia
+original, enumerar las continuaciones de cada ronda y desplegar el árbol.
+La demostración de Büchi deberá convertir cada rama en una partida de
+esa misma estrategia, conservando todos los vértices intermedios.
