@@ -1994,3 +1994,154 @@ theorem BranchHistory.prefix_extension {P Agt S Q : Type} [Finite Agt] {C : CGS 
 #print axioms BranchHistory.prefix_extension
 
 end ACGHistoryRun
+
+
+namespace ACGHistoryRun
+
+/-- One infinite play, not a different continuation for each prefix, realizes
+all the histories carried by the branch. -/
+theorem BranchHistory.common_play {P Agt S Q : Type} [Finite Agt] {C : CGS P Agt S}
+    {M : ACG (P → Prop) Agt Q} {sigma : HistoryStrategy (ACGGamePos C Q)}
+    {q : Q} {s : S}
+    {hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma (.statePos q s)}
+    {b : Nat → List Nat} (R : BranchHistory C M sigma q s hw b) :
+    ∃ rho : GamePlay (ACGGamePos C Q), rho 0 = .statePos q s ∧
+      historyPlayConsistent (acgArena C M) (acgArena C M).V_acc sigma rho ∧
+      ∀ n, (List.range (R.node n).history.length).map rho = (R.node n).history := by
+  classical
+  let p (n : Nat) := Classical.choose (R.prefix_extension (n + 1))
+  have hp (n : Nat) := Classical.choose_spec (R.prefix_extension (n + 1))
+  let len (n : Nat) := (R.node (n + 1)).history.length
+  have hlarge (n : Nat) : n < len n := by
+    have hn := (R.length_bounds (n + 1)).1
+    change n < (R.node (n + 1)).history.length
+    omega
+  have hprefix (n : Nat) : (List.range (len n)).map (p n) = (R.node (n + 1)).history :=
+    (hp n).2.2
+  have ordered (n m : Nat) (hnm : n ≤ m) (k : Nat) (hk : k < len n) : p n k = p m k := by
+    obtain ⟨tail, ht⟩ := R.histories_nested (n + 1) (m + 1) (by omega)
+    have hl : len n ≤ len m := by
+      have he := congrArg List.length ht
+      simp only [List.length_append] at he
+      change (R.node (n + 1)).history.length ≤ (R.node (m + 1)).history.length
+      omega
+    obtain ⟨indices, hi, _⟩ := GameHistory.range_tail (len n) (len m) hl
+    have he : (List.range (len n)).map (p m) ++ indices.map (p m) =
+        (List.range (len n)).map (p n) ++ tail := by
+      calc
+        _ = (List.range (len m)).map (p m) := by rw [hi, List.map_append]
+        _ = (R.node (m + 1)).history := hprefix m
+        _ = (R.node (n + 1)).history ++ tail := ht
+        _ = _ := by rw [hprefix n]
+    exact (GameHistory.map_prefix_agree _ (p m) (p n) _ _ he k
+      (List.mem_range.mpr hk)).symm
+  have hagree (n m k : Nat) (hn : k < len n) (hm : k < len m) : p n k = p m k := by
+    rcases Nat.le_total n m with h | h
+    · exact ordered n m h k hn
+    · exact (ordered m n h k hm).symm
+  obtain ⟨rho, hz, hc, hr⟩ := GameHistory.coherent_limit (acgArena C M) sigma
+    (.statePos q s) p len hlarge (fun n => (hp n).1) (fun n => (hp n).2.1) hagree
+  refine ⟨rho, hz, hc, ?_⟩
+  intro n
+  cases n with
+  | zero => simp only [R.root_eq, rootStateHistory, List.length_nil, List.range_zero, List.map_nil]
+  | succ n => exact (hr n).trans (hprefix n)
+
+/-- Büchi is inherited from the single winning play realizing the entire branch. -/
+theorem BranchHistory.buchi {P Agt S Q : Type} [Finite Agt] {C : CGS P Agt S}
+    {M : ACG (P → Prop) Agt Q} {sigma : HistoryStrategy (ACGGamePos C Q)}
+    {q : Q} {s : S}
+    {hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma (.statePos q s)}
+    {b : Nat → List Nat} (R : BranchHistory C M sigma q s hw b) :
+    buchiCondition M.B (fun n => (R.node n).state) := by
+  classical
+  obtain ⟨rho, hz, hc, hprefix⟩ := R.common_play
+  have hwin := hw.2 rho ⟨hz, hc⟩
+  intro n
+  by_contra hfail
+  have hbad (j : Nat) (hj : n ≤ j) : ¬ M.B (R.node j).state :=
+    fun hB => hfail ⟨j, hj, hB⟩
+  have chunks_bad (j : Nat) (hj : n ≤ j) :
+      ∀ v, v ∈ R.chunk j → ¬ acgBuchiSet M v := by
+    obtain ⟨tail, ht, hb⟩ := (R.round j).2.2
+    intro v hv
+    rw [ht] at hv
+    rcases List.mem_cons.mp hv with rfl | hv
+    · exact hbad j hj
+    · exact hb v hv
+  have tails_bad : ∀ d, ∃ tail,
+      (R.node (n + d)).history = (R.node n).history ++ tail ∧
+      ∀ v, v ∈ tail → ¬ acgBuchiSet M v := by
+    intro d
+    induction d with
+    | zero => exact ⟨[], by simp, fun v hv => False.elim (List.not_mem_nil hv)⟩
+    | succ d ih =>
+      obtain ⟨tail, ht, hb⟩ := ih
+      refine ⟨tail ++ R.chunk (n + d), ?_, ?_⟩
+      · change (R.node ((n + d) + 1)).history = _
+        rw [R.history_eq, ht, List.append_assoc]
+      · intro v hv
+        exact (List.mem_append.mp hv).elim (hb v) (chunks_bad (n + d) (by omega) v)
+  obtain ⟨k, hk, hB⟩ := hwin (R.node n).history.length
+  have hnk : n ≤ k + 1 := by
+    have hn := (R.length_bounds n).1
+    omega
+  obtain ⟨tail, ht, hb⟩ := tails_bad (k + 1 - n)
+  have heq : n + (k + 1 - n) = k + 1 := by omega
+  rw [heq] at ht
+  have hlen : k < (R.node (k + 1)).history.length := by
+    have hl := (R.length_bounds (k + 1)).1
+    omega
+  obtain ⟨indices, hi, hmem⟩ := GameHistory.range_tail
+    (R.node n).history.length (R.node (k + 1)).history.length (by omega)
+  have he : (R.node n).history ++ indices.map rho = (R.node n).history ++ tail := by
+    calc
+      _ = (List.range (R.node n).history.length).map rho ++ indices.map rho := by rw [hprefix n]
+      _ = (List.range (R.node (k + 1)).history.length).map rho := by rw [hi, List.map_append]
+      _ = (R.node (k + 1)).history := hprefix (k + 1)
+      _ = _ := ht
+  have cancel : ∀ (xs ys zs : List (ACGGamePos C Q)), xs ++ ys = xs ++ zs → ys = zs := by
+    intro xs
+    induction xs with
+    | nil => intro ys zs h; exact h
+    | cons v xs ih => intro ys zs h; exact ih ys zs (List.cons.inj h).2
+  have he' : indices.map rho = tail := cancel _ _ _ he
+  have hmember : rho k ∈ tail := by
+    rw [← he']
+    exact List.mem_map.mpr ⟨k, (hmem k).mpr ⟨hk, hlen⟩, rfl⟩
+  exact hb (rho k) hmember hB
+
+theorem unfoldedRun_accepting {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (sigma : HistoryStrategy (ACGGamePos C Q))
+    (q : Q) (s : S)
+    (hw : HistoryWinningStrategyAcc (acgAcceptanceGame C M) sigma (.statePos q s)) :
+    acceptingACGRun M (unfoldedRun C M sigma q s hw) := by
+  intro b hb
+  obtain ⟨R⟩ := branch_history_exists C M sigma q s hw b hb
+  intro n
+  obtain ⟨j, hj, hB⟩ := R.buchi n
+  refine ⟨j, hj, ?_⟩
+  rw [R.label_eq j]
+  exact hB
+
+/-- Global reverse correspondence, with finite agents but no finiteness
+assumption on CGS states or automaton states. -/
+theorem history_implies_run {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q : Q) (s : S)
+    (h : AcceptsCGSByHistoryFrom C M q s) : AcceptsCGSByRunFrom C M q s := by
+  obtain ⟨sigma, hw⟩ := h
+  exact ⟨unfoldedRun C M sigma q s hw, unfoldedRun_valid C M sigma q s hw,
+    unfoldedRun_accepting C M sigma q s hw⟩
+
+theorem history_iff_run {P Agt S Q : Type} [Finite Agt] (C : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (q : Q) (s : S) :
+    AcceptsCGSByHistoryFrom C M q s ↔ AcceptsCGSByRunFrom C M q s :=
+  ⟨history_implies_run C M q s, ACGRunGame.run_implies_history C M q s⟩
+
+#print axioms BranchHistory.common_play
+#print axioms BranchHistory.buchi
+#print axioms unfoldedRun_accepting
+#print axioms history_implies_run
+#print axioms history_iff_run
+
+end ACGHistoryRun
