@@ -3682,4 +3682,136 @@ theorem indexed_run_implies_formula_run {P Agt S : Type} (C : CGS P Agt S)
 #print axioms accepts_map
 #print axioms indexed_run_implies_formula_run
 
+
+
+/-- A fixed representative for each formula state. The compiled transitions
+already use this representative for every destination formula. -/
+noncomputable def formulaEmbedding {P Agt : Type} (root : Form P Agt)
+    (q : FormulaState root) : CandidateIndex root :=
+  stateIndex root q.val
+
+theorem formulaEmbedding_label {P Agt : Type} (root : Form P Agt)
+    (q : FormulaState root) : candidateLabel root (formulaEmbedding root q) = q.val :=
+  stateIndex_label root q.val ((declarativeClosure_iff_candidates root q.val).mp q.property)
+
+theorem formulaProjection_embedding {P Agt : Type} (root : Form P Agt)
+    (q : FormulaState root) : formulaProjection root (formulaEmbedding root q) = q := by
+  apply Subtype.ext
+  exact formulaEmbedding_label root q
+
+theorem formulaEmbedding_target {P Agt : Type} (root q : Form P Agt)
+    (hq : q ∈ closureCandidates root) :
+    formulaEmbedding root (formulaTarget root q) = stateIndex root q := by
+  simp only [formulaEmbedding, formulaTarget,
+    dif_pos ((declarativeClosure_iff_candidates root q).mpr hq)]
+
+theorem formula_transition_embedding {P Agt : Type} (root : Form P Agt)
+    (d : PosBool (StrategicAtom (Form P Agt) Agt))
+    (hd : AllTargets (fun q => q ∈ closureCandidates root) d) :
+    mapPosBool (mapAtom (formulaEmbedding root))
+      (mapPosBool (mapAtom (formulaTarget root)) d) =
+      mapPosBool (mapAtom (stateIndex root)) d := by
+  induction d with
+  | top => rfl
+  | bot => rfl
+  | var a =>
+    cases a <;> simp_all only [AllTargets, atomTarget, mapPosBool, mapAtom,
+      formulaEmbedding_target]
+  | and f g ihf ihg => exact congrArg₂ PosBool.and (ihf hd.1) (ihg hd.2)
+  | or f g ihf ihg => exact congrArg₂ PosBool.or (ihf hd.1) (ihg hd.2)
+
+theorem formulaEmbedding_initial {P Agt : Type} (root : Form P Agt) :
+    formulaEmbedding root (formulaAutomaton root).q0 = (finiteAutomaton root).q0 := by
+  simp only [formulaEmbedding, formulaAutomaton, stateIndex,
+    dif_pos (self_mem_candidates root), finiteAutomaton]
+
+theorem formulaEmbedding_transition {P Agt : Type} (root : Form P Agt)
+    (q : FormulaState root) (sigma : P → Prop) :
+    mapPosBool (mapAtom (formulaEmbedding root)) ((formulaAutomaton root).delta q sigma) =
+      (finiteAutomaton root).delta (formulaEmbedding root q) sigma := by
+  change mapPosBool _ (mapPosBool _ (deltaSpec q.val sigma)) =
+    mapPosBool _ (deltaSpec (candidateLabel root (formulaEmbedding root q)) sigma)
+  rw [formulaEmbedding_label]
+  exact formula_transition_embedding root _
+    (delta_targets_closed root q.val
+      ((declarativeClosure_iff_candidates root q.val).mp q.property) sigma)
+
+theorem formulaEmbedding_buchi {P Agt : Type} (root : Form P Agt)
+    (q : FormulaState root) :
+    (formulaAutomaton root).B q ↔ (finiteAutomaton root).B (formulaEmbedding root q) := by
+  change buchiSpec q.val ↔ buchiSpec (candidateLabel root (formulaEmbedding root q))
+  rw [formulaEmbedding_label]
+
+/-- Reverse transport keeps the entire tree. No claim is made for an arbitrary
+surjective map: formulaEmbedding_transition is the additional crucial fact. -/
+theorem formula_run_implies_indexed_run {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (q : FormulaState root) (s : S)
+    (h : AcceptsCGSByRunFrom C (formulaAutomaton root) q s) :
+    AcceptsCGSByRunFrom C (finiteAutomaton root) (formulaEmbedding root q) s :=
+  accepts_map C _ _ (formulaEmbedding root) (formulaEmbedding_transition root)
+    (fun q hq => (formulaEmbedding_buchi root q).mp hq) q s h
+
+/-- Equivalence of languages from the declared roots, proved by run transport
+alone, independently of ATL satisfaction and without finite-agent assumptions. -/
+theorem formula_indexed_run_iff {P Agt S : Type} (C : CGS P Agt S)
+    (root : Form P Agt) (s : S) :
+    AcceptsCGSByRunFrom C (formulaAutomaton root) (formulaAutomaton root).q0 s ↔
+      AcceptsCGSByRunFrom C (finiteAutomaton root) (finiteAutomaton root).q0 s := by
+  constructor
+  · intro h
+    have hi := formula_run_implies_indexed_run C root _ s h
+    rw [formulaEmbedding_initial] at hi
+    exact hi
+  · intro h
+    have hf := indexed_run_implies_formula_run C root _ s h
+    rw [formulaAutomaton_initial] at hf
+    exact hf
+
+/-- Soundness and completeness directly on the thesis's formula-state ACG. -/
+theorem formulaAutomaton_correct {P Agt S : Type} [Finite Agt]
+    (C : CGS P Agt S) (root : Form P Agt) (q : FormulaState root) (s : S) :
+    AcceptsCGSByRunFrom C (formulaAutomaton root) q s ↔ Holds C s q.val := by
+  constructor
+  · intro h
+    have hi := formula_run_implies_indexed_run C root q s h
+    have ht := (finite_correct C root (formulaEmbedding root q) s).mp hi
+    simpa only [formulaEmbedding_label] using ht
+  · intro h
+    have hi : AcceptsCGSByRunFrom C (finiteAutomaton root) (formulaEmbedding root q) s :=
+      (finite_correct C root (formulaEmbedding root q) s).mpr
+        (by simpa only [formulaEmbedding_label] using h)
+    have hf := indexed_run_implies_formula_run C root (formulaEmbedding root q) s hi
+    rw [formulaProjection_embedding] at hf
+    exact hf
+
+theorem formula_compile_run_correct {P Agt S : Type} (f : ATLForm P Agt)
+    (C : CGS P Agt S) (hscope : C.InThesisScope) (s : S) :
+    AcceptsCGSByRunFrom C (formulaAutomaton (normalize f false))
+      (formulaAutomaton (normalize f false)).q0 s ↔ models C s f := by
+  letI : Finite Agt := hscope.2.1
+  have h := formulaAutomaton_correct C (normalize f false)
+    (formulaAutomaton (normalize f false)).q0 s
+  change _ ↔ Holds C s (normalize f false) at h
+  exact h.trans (by simpa only [signedTruth, Bool.false_eq_true, ↓reduceIte] using
+    normalize_correct C f false s)
+
+theorem formula_compile_accepts_iff {P Agt S : Type} (f : ATLForm P Agt)
+    (C : CGS P Agt S) (hscope : C.InThesisScope) :
+    AcceptsCGS C (formulaAutomaton (normalize f false)) ↔ models C C.s0 f := by
+  letI : Finite Agt := hscope.2.1
+  letI : Finite (FormulaState (normalize f false)) := formulaState_finite _
+  exact (acg_positional_iff_run_from C (formulaAutomaton (normalize f false))
+    (formulaAutomaton (normalize f false)).q0 C.s0).trans
+      (formula_compile_run_correct f C hscope C.s0)
+
+#print axioms formulaProjection_embedding
+#print axioms formulaEmbedding_initial
+#print axioms formulaEmbedding_transition
+#print axioms formulaEmbedding_buchi
+#print axioms formula_run_implies_indexed_run
+#print axioms formula_indexed_run_iff
+#print axioms formulaAutomaton_correct
+#print axioms formula_compile_run_correct
+#print axioms formula_compile_accepts_iff
+
 end ATLCompilation
