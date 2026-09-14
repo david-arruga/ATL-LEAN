@@ -328,4 +328,117 @@ theorem build_linear_states {P C : Type} (f : Syntax P C) :
 #print axioms build_count
 #print axioms build_linear_states
 
+
+/-- Mathematical denotation of parsed syntax. This is not executed by build. -/
+def syntaxMeaning {P C Agt : Type} (coal : C → Agt → Prop) :
+    Syntax P C → Form P Agt
+  | .truth b => .truth b
+  | .lit b p => .lit b p
+  | .conj f g => .conj (syntaxMeaning coal f) (syntaxMeaning coal g)
+  | .disj f g => .disj (syntaxMeaning coal f) (syntaxMeaning coal g)
+  | .next b A f => .next b (coal A) (syntaxMeaning coal f)
+  | .globally b A f => .globally b (coal A) (syntaxMeaning coal f)
+  | .until b A f g => .until b (coal A) (syntaxMeaning coal f) (syntaxMeaning coal g)
+
+/-- Interpret a signed reference from the denotations of its base records. -/
+def signedLabel {P Agt : Type} (base : Nat → Form P Agt) (r : Ref) : Form P Agt :=
+  if r.negative then negate (base r.index) else base r.index
+
+theorem signedLabel_negRef {P Agt : Type} (base : Nat → Form P Agt) (r : Ref) :
+    signedLabel base (negRef r) = negate (signedLabel base r) := by
+  cases r with
+  | mk i b => cases b <;> simp [signedLabel, negRef, negate_involutive]
+
+/-- Interpret newest-first records using only the denotations of earlier records.
+The default on absent indices is arbitrary; correctness lemmas require bounds.
+This specification function is not part of the executable allocator's cost. -/
+def rowMeaning {P C Agt : Type} (coal : C → Agt → Prop) :
+    List (Node P C Ref) → Nat → Form P Agt
+  | [] => fun _ => .truth false
+  | n :: rows => fun i =>
+      if i = rows.length then meaning coal (signedLabel (rowMeaning coal rows)) n
+      else rowMeaning coal rows i
+
+def storeLabel {P C Agt : Type} (coal : C → Agt → Prop) (s : Store P C) :
+    Ref → Form P Agt := signedLabel (rowMeaning coal s.rows)
+
+theorem storeLabel_negRef {P C Agt : Type} (coal : C → Agt → Prop)
+    (s : Store P C) (r : Ref) :
+    storeLabel coal s (negRef r) = negate (storeLabel coal s r) :=
+  signedLabel_negRef _ r
+
+/-- A node's denotation depends only on references that actually occur in it. -/
+theorem meaning_agrees_below {P C Agt : Type} (coal : C → Agt → Prop)
+    (l₁ l₂ : Ref → Form P Agt) (bound : Nat)
+    (h : ∀ r, r.index < bound → l₁ r = l₂ r)
+    (n : Node P C Ref) (hn : refsBelow bound n) :
+    meaning coal l₁ n = meaning coal l₂ n := by
+  cases n <;> simp_all [refsBelow, meaning]
+
+/-- Allocating a fresh record preserves the meaning of every old valid reference. -/
+theorem pushNode_label_old {P C Agt : Type} (coal : C → Agt → Prop)
+    (s : Store P C) (n : Node P C Ref) (hn : refsBelow s.next n)
+    (r : Ref) (hr : r.index < s.next) :
+    storeLabel coal (pushNode s n hn).store r = storeLabel coal s r := by
+  have hi : r.index ≠ s.rows.length := by rw [s.size_ok]; omega
+  simp [storeLabel, signedLabel, pushNode, rowMeaning, hi]
+
+/-- The newly allocated root denotes precisely its node, interpreted in the
+final store. This also checks that child meanings survive allocation. -/
+theorem pushNode_label_root {P C Agt : Type} (coal : C → Agt → Prop)
+    (s : Store P C) (n : Node P C Ref) (hn : refsBelow s.next n) :
+    storeLabel coal (pushNode s n hn).store (pushNode s n hn).root =
+      meaning coal (storeLabel coal (pushNode s n hn).store) n := by
+  have he : meaning coal (storeLabel coal (pushNode s n hn).store) n =
+      meaning coal (storeLabel coal s) n :=
+    meaning_agrees_below coal _ _ s.next
+      (fun r hr => pushNode_label_old coal s n hn r hr) n hn
+  rw [he]
+  simp [storeLabel, signedLabel, pushNode, rowMeaning, s.size_ok]
+
+/-- Both polarities of an allocated record have the intended denotation. -/
+theorem pushNode_label_dual {P C Agt : Type} (coal : C → Agt → Prop)
+    (s : Store P C) (n : Node P C Ref) (hn : refsBelow s.next n) :
+    storeLabel coal (pushNode s n hn).store (negRef (pushNode s n hn).root) =
+      meaning coal (storeLabel coal (pushNode s n hn).store) (dualNode n) := by
+  rw [storeLabel_negRef, pushNode_label_root,
+    dualNode_meaning coal _ (storeLabel_negRef coal _)]
+
+/-- The local emitter's semantic contract is now discharged for an actual
+allocation, rather than assumed for an abstract labelling. -/
+theorem pushNode_emit_correct {P C Agt : Type}
+    (coal : C → Agt → Prop) (flip : C → C)
+    (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (s : Store P C) (n : Node P C Ref) (hn : refsBelow s.next n)
+    (sigma : P → Prop) :
+    interpret coal (storeLabel coal (pushNode s n hn).store) sigma
+        (emit flip negRef (pushNode s n hn).root n) =
+      deltaSpec (storeLabel coal (pushNode s n hn).store (pushNode s n hn).root)
+        sigma := by
+  rw [pushNode_label_root coal s n hn]
+  exact emit_correct coal flip negRef _ hflip (storeLabel_negRef coal _)
+    _ n (pushNode_label_root coal s n hn) sigma
+
+theorem pushNode_accepting_correct {P C Agt : Type}
+    (coal : C → Agt → Prop) (s : Store P C)
+    (n : Node P C Ref) (hn : refsBelow s.next n) :
+    acceptingBit n = true ↔
+      buchiSpec (storeLabel coal (pushNode s n hn).store (pushNode s n hn).root) := by
+  rw [pushNode_label_root coal s n hn]
+  exact acceptingBit_correct coal _ n
+
+/-- All roots returned by build select the stored (unflipped) member of a pair.
+A signed temporal constructor may itself denote a negative formula. -/
+theorem build_root_polarity {P C : Type} (f : Syntax P C) (s : Store P C) :
+    (build f s).root.negative = false := by
+  cases f <;> rfl
+
+#print axioms signedLabel_negRef
+#print axioms pushNode_label_old
+#print axioms pushNode_label_root
+#print axioms pushNode_label_dual
+#print axioms pushNode_emit_correct
+#print axioms pushNode_accepting_correct
+#print axioms build_root_polarity
+
 end ATLExecutable
