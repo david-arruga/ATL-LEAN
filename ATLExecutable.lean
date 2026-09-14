@@ -557,4 +557,163 @@ theorem build_label_neg_root {P C Agt : Type} (coal : C → Agt → Prop)
 #print axioms build_label_root
 #print axioms build_label_neg_root
 
+
+/-- Every syntax child points to an earlier pair, not merely somewhere in
+the final store. Self-continuations are supplied separately by emit. -/
+def RowsWellFormed {P C : Type} : List (Node P C Ref) → Prop
+  | [] => True
+  | n :: rows => refsBelow rows.length n ∧ RowsWellFormed rows
+
+theorem pushNode_wellFormed {P C : Type} (s : Store P C)
+    (n : Node P C Ref) (hn : refsBelow s.next n) (hs : RowsWellFormed s.rows) :
+    RowsWellFormed (pushNode s n hn).store.rows := by
+  change refsBelow s.rows.length n ∧ RowsWellFormed s.rows
+  exact ⟨by simpa only [s.size_ok] using hn, hs⟩
+
+theorem addAuxiliary_wellFormed {P C : Type} {lower : Nat}
+    (a : Built P C lower) (b : Bool) (A : C)
+    (hs : RowsWellFormed a.store.rows) :
+    RowsWellFormed (addAuxiliary a b A).store.rows :=
+  pushNode_wellFormed a.store (.next false A ⟨a.root.index, b⟩) a.root_bound hs
+
+theorem build_wellFormed {P C : Type} (f : Syntax P C) (s : Store P C)
+    (hs : RowsWellFormed s.rows) : RowsWellFormed (build f s).store.rows := by
+  induction f generalizing s with
+  | truth b => exact pushNode_wellFormed s _ _ hs
+  | lit b p => exact pushNode_wellFormed s _ _ hs
+  | conj f g ihf ihg =>
+      simp only [build, rebase]
+      exact pushNode_wellFormed _ _ _ (ihg _ (ihf s hs))
+  | disj f g ihf ihg =>
+      simp only [build, rebase]
+      exact pushNode_wellFormed _ _ _ (ihg _ (ihf s hs))
+  | next b A f ihf =>
+      simp only [build, rebase]
+      exact pushNode_wellFormed _ _ _ (ihf s hs)
+  | globally b A f ihf =>
+      simp only [build, rebase]
+      exact addAuxiliary_wellFormed _ _ _ (pushNode_wellFormed _ _ _ (ihf s hs))
+  | «until» b A f g ihf ihg =>
+      simp only [build, rebase]
+      exact addAuxiliary_wellFormed _ _ _
+        (pushNode_wellFormed _ _ _ (ihg _ (ihf s hs)))
+
+/-- Lookup in the current newest-first list representation. No constant-time
+claim is made for this function; indexed output remains a separate step. -/
+def lookupRow {P C : Type} : List (Node P C Ref) → Nat → Option (Node P C Ref)
+  | [], _ => none
+  | n :: rows, i => if i = rows.length then some n else lookupRow rows i
+
+theorem lookupRow_bound {P C : Type} (rows : List (Node P C Ref))
+    (i : Nat) (n : Node P C Ref) (h : lookupRow rows i = some n) :
+    i < rows.length := by
+  induction rows with
+  | nil => simp [lookupRow] at h
+  | cons m rows ih =>
+      by_cases hi : i = rows.length
+      · simp only [List.length_cons]; omega
+      · have ht : lookupRow rows i = some n := by simpa [lookupRow, hi] using h
+        have hb := ih ht
+        simp only [List.length_cons]; omega
+
+theorem lookupRow_refsBelow {P C : Type} (rows : List (Node P C Ref))
+    (hw : RowsWellFormed rows) (i : Nat) (n : Node P C Ref)
+    (h : lookupRow rows i = some n) : refsBelow i n := by
+  induction rows with
+  | nil => simp [lookupRow] at h
+  | cons m rows ih =>
+      by_cases hi : i = rows.length
+      · have he : m = n := by simpa [lookupRow, hi] using h
+        subst n
+        simpa only [hi] using hw.1
+      · have ht : lookupRow rows i = some n := by simpa [lookupRow, hi] using h
+        exact ih hw.2 ht
+
+theorem signedLabel_cons_old {P C Agt : Type} (coal : C → Agt → Prop)
+    (n : Node P C Ref) (rows : List (Node P C Ref)) (r : Ref)
+    (hr : r.index < rows.length) :
+    signedLabel (rowMeaning coal (n :: rows)) r =
+      signedLabel (rowMeaning coal rows) r := by
+  have hi : r.index ≠ rows.length := by omega
+  simp [signedLabel, rowMeaning, hi]
+
+/-- Each actual row denotes its node using the labels of the entire final
+list. The backwards-reference invariant rules out stale child denotations. -/
+theorem lookupRow_meaning {P C Agt : Type} (coal : C → Agt → Prop)
+    (rows : List (Node P C Ref)) (hw : RowsWellFormed rows)
+    (i : Nat) (n : Node P C Ref) (h : lookupRow rows i = some n) :
+    signedLabel (rowMeaning coal rows) ⟨i, false⟩ =
+      meaning coal (signedLabel (rowMeaning coal rows)) n := by
+  induction rows with
+  | nil => simp [lookupRow] at h
+  | cons m rows ih =>
+      by_cases hi : i = rows.length
+      · have he : m = n := by simpa [lookupRow, hi] using h
+        subst n
+        have hm := meaning_agrees_below coal
+          (signedLabel (rowMeaning coal (m :: rows)))
+          (signedLabel (rowMeaning coal rows)) rows.length
+          (fun r hr => signedLabel_cons_old coal m rows r hr) m hw.1
+        rw [hm]
+        simp [signedLabel, rowMeaning, hi]
+      · have ht : lookupRow rows i = some n := by simpa [lookupRow, hi] using h
+        have hb := lookupRow_bound rows i n ht
+        have hn := lookupRow_refsBelow rows hw.2 i n ht
+        have hn' := refsBelow_mono (Nat.le_of_lt hb) n hn
+        rw [signedLabel_cons_old coal m rows ⟨i, false⟩ hb, ih hw.2 ht]
+        exact (meaning_agrees_below coal _ _ rows.length
+          (fun r hr => signedLabel_cons_old coal m rows r hr) n hn').symm
+
+/-- Select the actual node for either polarity of an allocated pair. -/
+def signedNode {P C : Type} (negative : Bool) (n : Node P C Ref) : Node P C Ref :=
+  if negative then dualNode n else n
+
+theorem store_lookup_meaning {P C Agt : Type} (coal : C → Agt → Prop)
+    (s : Store P C) (hw : RowsWellFormed s.rows) (r : Ref)
+    (n : Node P C Ref) (h : lookupRow s.rows r.index = some n) :
+    storeLabel coal s r = meaning coal (storeLabel coal s) (signedNode r.negative n) := by
+  have hm := lookupRow_meaning coal s.rows hw r.index n h
+  cases r with
+  | mk i b =>
+      cases b
+      · simpa only [storeLabel, signedNode, Bool.false_eq_true, ↓reduceIte] using hm
+      · change negate (signedLabel (rowMeaning coal s.rows) ⟨i, false⟩) =
+          meaning coal (storeLabel coal s) (dualNode n)
+        rw [hm, dualNode_meaning coal _ (storeLabel_negRef coal s)]
+        rfl
+
+/-- Global transition correspondence for any successfully looked-up row
+of a well-formed final store, including either polarity and auxiliaries. -/
+theorem store_emit_correct {P C Agt : Type} (coal : C → Agt → Prop)
+    (flip : C → C) (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (s : Store P C) (hw : RowsWellFormed s.rows) (r : Ref)
+    (n : Node P C Ref) (h : lookupRow s.rows r.index = some n) (sigma : P → Prop) :
+    interpret coal (storeLabel coal s) sigma
+        (emit flip negRef r (signedNode r.negative n)) =
+      deltaSpec (storeLabel coal s r) sigma := by
+  have hm := store_lookup_meaning coal s hw r n h
+  have he := emit_correct coal flip negRef (storeLabel coal s) hflip
+    (storeLabel_negRef coal s) r (signedNode r.negative n) hm sigma
+  exact he.trans (congrArg (fun f => deltaSpec f sigma) hm.symm)
+
+theorem store_accepting_correct {P C Agt : Type} (coal : C → Agt → Prop)
+    (s : Store P C) (hw : RowsWellFormed s.rows) (r : Ref)
+    (n : Node P C Ref) (h : lookupRow s.rows r.index = some n) :
+    acceptingBit (signedNode r.negative n) = true ↔ buchiSpec (storeLabel coal s r) := by
+  rw [store_lookup_meaning coal s hw r n h]
+  exact acceptingBit_correct coal _ _
+
+theorem build_empty_wellFormed {P C : Type} (f : Syntax P C) :
+    RowsWellFormed (build f (emptyStore P C)).store.rows :=
+  build_wellFormed f (emptyStore P C) trivial
+
+#print axioms build_wellFormed
+#print axioms lookupRow_bound
+#print axioms lookupRow_refsBelow
+#print axioms lookupRow_meaning
+#print axioms store_lookup_meaning
+#print axioms store_emit_correct
+#print axioms store_accepting_correct
+#print axioms build_empty_wellFormed
+
 end ATLExecutable
