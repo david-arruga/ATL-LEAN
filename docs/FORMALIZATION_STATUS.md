@@ -2604,3 +2604,35 @@ Trabajo 103919599437: lake build correcto (750 tareas).
 Las siete auditorías nuevas no contienen sorryAx ni axiomas matemáticos
 adicionales. Usan como máximo propext, Classical.choice y Quot.sound;
 resolveRef_correct usa solo propext.
+
+## Constructor ejecutable: proyección efectiva de ejecuciones a fórmulas
+
+ruleACG presenta deltaSpec y buchiSpec sobre el tipo completo Form.
+Es un destino intermedio de transporte: no se afirma que su tipo de estados
+sea finito ni que su corrección semántica global esté ya demostrada.
+Su q0 convencional no interviene en estos teoremas: se usa siempre
+AcceptsCGSByRunFrom con la fórmula inicial indicada explícitamente.
+
+program_run_projects aplica accepts_map a programLabel usando las
+correspondencias de transiciones y Büchi demostradas. No requiere
+inyectividad de etiquetas: distintas ocurrencias pueden representar
+la misma fórmula. Tampoco requiere finitud del estado CGS.
+
+compiled_run_projects fija el inicio de la ejecución proyectada en
+syntaxMeaning de la entrada. program_run_witness_projects muestra el
+testigo concreto relabelRun: preserva validez y aceptación del árbol,
+incluidas todas sus ramas infinitas. No sustituye el transporte por una
+comparación indirecta con satisfacción ATL.
+
+Esta es una proyección en un sentido hacia la presentación no restringida
+de las reglas. Pendiente inmediato: relacionar todas las etiquetas del
+programa con la clausura declarativa de la entrada, conectar con el
+formulaAutomaton finito ya certificado y construir el transporte inverso.
+No se da todavía por cerrada soundness/completeness del nuevo constructor
+ejecutable. La cota temporal O(n) también permanece pendiente.
+
+Validación: commit 84110b8106f444112c44049963d0836f2d37290c,
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34827748425
+Trabajo 103923690250: lake build correcto (750 tareas).
+Las tres auditorías nuevas usan propext, Classical.choice y Quot.sound,
+sin sorryAx ni axiomas matemáticos adicionales.
