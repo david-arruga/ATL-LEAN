@@ -1556,4 +1556,29 @@ theorem atl_encoded_run_correct {P Agt S : Type} [Finite Agt]
 #print axioms boolean_input_run_correct
 #print axioms atl_encoded_run_correct
 
+theorem boolean_input_accepts_iff {P Agt S : Type} [Finite Agt]
+    (f : Input P (CoalitionCode Agt)) (G : CGS P Agt S) :
+    AcceptsCGS G (programACG decodeCoal flipCoal (compileInput f)) ↔
+      models G G.s0 (inputMeaning decodeCoal f) :=
+  (acg_positional_iff_run_from G _ _ G.s0).trans (boolean_input_run_correct f G G.s0)
+
+theorem atl_encoded_accepts_iff {P Agt S : Type} [Finite Agt]
+    (f : ATLForm P Agt) (G : CGS P Agt S) :
+    AcceptsCGS G
+      (programACG decodeCoal flipCoal (compileInput (encodeInput encodeCoal f))) ↔
+      models G G.s0 f :=
+  (acg_positional_iff_run_from G _ _ G.s0).trans (atl_encoded_run_correct f G G.s0)
+
+theorem encodeInput_size {P C Agt : Type} (enc : (Agt → Prop) → C) (f : ATLForm P Agt) :
+    inputNodeCount (encodeInput enc f) = inputSize f := by
+  induction f <;> simp_all [encodeInput, inputNodeCount, inputSize]
+
+theorem atl_encoded_linear_states {P Agt : Type} (f : ATLForm P Agt) :
+    2 * (compileInput (encodeInput encodeCoal f)).store.next ≤ 4 * inputSize f := by
+  simpa only [encodeInput_size] using compileInput_linear_states (encodeInput encodeCoal f)
+
+#print axioms boolean_input_accepts_iff
+#print axioms atl_encoded_accepts_iff
+#print axioms atl_encoded_linear_states
+
 end ATLExecutable
