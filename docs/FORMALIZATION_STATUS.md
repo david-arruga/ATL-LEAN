@@ -2570,3 +2570,37 @@ Trabajo 103915631551: lake build correcto (750 tareas).
 Las nueve auditorías nuevas no contienen sorryAx ni axiomas matemáticos
 adicionales. Usan como máximo propext, Classical.choice y Quot.sound;
 emit_below y programSchema_size usan únicamente propext.
+
+## Constructor ejecutable: conversión al tipo ACG finito
+
+programACG convierte Program en un valor ACG (P → Prop) Agt (ProgramState p).
+Los destinos de sus átomos estratégicos son estados de Fin(next) × Bool.
+resolveRef resuelve las referencias numéricas; resolveRef_correct demuestra
+la vuelta exacta a la referencia original bajo su límite. Junto con
+programSchema_below, evita el caso de reserva en todos los destinos emitidos.
+
+evalWith evalúa los esquemas simbólicos sobre una letra matemática. Es
+noncomputable porque las letras P → Prop requieren evaluación clásica;
+no cambia el carácter ejecutable del asignador ni de los esquemas.
+evalWith_map y evalWith_agrees_below justifican cambiar sus etiquetas.
+
+- programACG_transition: mapear la transición real por programLabel da
+  exactamente deltaSpec de la fórmula etiquetada.
+- programACG_buchi: el conjunto de aceptación coincide con buchiSpec.
+- programACG_initial: desde compileProgram, la raíz etiqueta syntaxMeaning.
+- programACG_finite: el tipo de estados del nuevo ACG es finito.
+
+Sigue pendiente el transporte de ejecuciones/lenguajes en ambos sentidos
+para este nuevo constructor por ocurrencias, incluida la relación de sus
+etiquetas con la clausura declarativa. No debe identificarse automáticamente
+con el constructor matemático anterior, que empleaba representantes canónicos.
+El contrato de complemento de coaliciones sigue explícito. Tampoco este
+bloque prueba tiempo O(n): la representación de salida y el modelo de costes
+continúan pendientes.
+
+Validación: commit 518e2613d556c618eddeecba7f313ce7f4480433,
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34826443886
+Trabajo 103919599437: lake build correcto (750 tareas).
+Las siete auditorías nuevas no contienen sorryAx ni axiomas matemáticos
+adicionales. Usan como máximo propext, Classical.choice y Quot.sound;
+resolveRef_correct usa solo propext.
