@@ -476,20 +476,20 @@ theorem build_label_old {P C Agt : Type} (coal : C → Agt → Prop)
       have hx := (build f s).grows
       have hy := (build g (build f s).store).grows
       simp only [build, rebase]
-      rw [pushNode_label_old coal _ _ _ r (by omega)]
+      rw [pushNode_label_old coal (build g (build f s).store).store _ _ r (by omega)]
       rw [ihg _ (by omega)]
       exact ihf s hr
   | disj f g ihf ihg =>
       have hx := (build f s).grows
       have hy := (build g (build f s).store).grows
       simp only [build, rebase]
-      rw [pushNode_label_old coal _ _ _ r (by omega)]
+      rw [pushNode_label_old coal (build g (build f s).store).store _ _ r (by omega)]
       rw [ihg _ (by omega)]
       exact ihf s hr
   | next b A f ihf =>
       have hx := (build f s).grows
       simp only [build, rebase]
-      rw [pushNode_label_old coal _ _ _ r (by omega)]
+      rw [pushNode_label_old coal (build f s).store _ _ r (by omega)]
       exact ihf s hr
   | globally b A f ihf =>
       have hx := (build f s).grows
@@ -497,7 +497,7 @@ theorem build_label_old {P C Agt : Type} (coal : C → Agt → Prop)
       rw [addAuxiliary_label_old coal _ _ _ r (by
         change r.index < (build f s).store.next + 1
         omega)]
-      rw [pushNode_label_old coal _ _ _ r (by omega)]
+      rw [pushNode_label_old coal (build f s).store _ _ r (by omega)]
       exact ihf s hr
   | «until» b A f g ihf ihg =>
       have hx := (build f s).grows
@@ -506,7 +506,7 @@ theorem build_label_old {P C Agt : Type} (coal : C → Agt → Prop)
       rw [addAuxiliary_label_old coal _ _ _ r (by
         change r.index < (build g (build f s).store).store.next + 1
         omega)]
-      rw [pushNode_label_old coal _ _ _ r (by omega)]
+      rw [pushNode_label_old coal (build g (build f s).store).store _ _ r (by omega)]
       rw [ihg _ (by omega)]
       exact ihf s hr
 
@@ -519,21 +519,32 @@ theorem build_label_root {P C Agt : Type} (coal : C → Agt → Prop)
   | truth b => exact pushNode_label_input coal s _ _
   | lit b p => exact pushNode_label_input coal s _ _
   | conj f g ihf ihg =>
-      simp only [build, rebase, pushNode_label_input, meaning, syntaxMeaning]
+      simp only [build, rebase]
+      rw [pushNode_label_input coal (build g (build f s).store).store (.conj (build f s).root (build g (build f s).store).root)]
+      simp only [meaning, syntaxMeaning]
       rw [build_label_old coal g _ _ (build f s).root_bound, ihf, ihg]
   | disj f g ihf ihg =>
-      simp only [build, rebase, pushNode_label_input, meaning, syntaxMeaning]
+      simp only [build, rebase]
+      rw [pushNode_label_input coal (build g (build f s).store).store (.disj (build f s).root (build g (build f s).store).root)]
+      simp only [meaning, syntaxMeaning]
       rw [build_label_old coal g _ _ (build f s).root_bound, ihf, ihg]
   | next b A f ihf =>
-      simp only [build, rebase, pushNode_label_input, meaning, syntaxMeaning, ihf]
+      simp only [build, rebase]
+      rw [pushNode_label_input coal (build f s).store (.next b A (build f s).root)]
+      simp only [meaning, syntaxMeaning]
+      rw [ihf]
   | globally b A f ihf =>
-      simp only [build, rebase, addAuxiliary_label_root, pushNode_label_input,
-        meaning, syntaxMeaning, ihf]
+      simp only [build, rebase]
+      rw [addAuxiliary_label_root]
+      rw [pushNode_label_input coal (build f s).store (.globally b A (build f s).root)]
+      simp only [meaning, syntaxMeaning]
+      rw [ihf]
   | «until» b A f g ihf ihg =>
-      simp only [build, rebase, addAuxiliary_label_root, pushNode_label_input,
-        meaning, syntaxMeaning]
+      simp only [build, rebase]
+      rw [addAuxiliary_label_root]
+      rw [pushNode_label_input coal (build g (build f s).store).store (.until b A (build f s).root (build g (build f s).store).root)]
+      simp only [meaning, syntaxMeaning]
       rw [build_label_old coal g _ _ (build f s).root_bound, ihf, ihg]
-
 theorem build_label_neg_root {P C Agt : Type} (coal : C → Agt → Prop)
     (f : Syntax P C) (s : Store P C) :
     storeLabel coal (build f s).store (negRef (build f s).root) =
