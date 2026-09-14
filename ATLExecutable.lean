@@ -132,4 +132,166 @@ example :
 #print axioms emit_correct
 #print axioms acceptingBit_correct
 
+
+/-- A pair identifier and its polarity; toggling polarity never changes bounds. -/
+structure Ref where
+  index : Nat
+  negative : Bool
+  deriving DecidableEq, Repr
+
+def negRef (r : Ref) : Ref := ⟨r.index, !r.negative⟩
+
+theorem negRef_involutive (r : Ref) : negRef (negRef r) = r := by
+  cases r with
+  | mk i b => cases b <;> rfl
+
+def dualNode {P C : Type} : Node P C Ref → Node P C Ref
+  | .truth b => .truth (!b)
+  | .lit b p => .lit (!b) p
+  | .conj f g => .disj (negRef f) (negRef g)
+  | .disj f g => .conj (negRef f) (negRef g)
+  | .next b A f => .next (!b) A f
+  | .globally b A f => .globally (!b) A f
+  | .until b A f g => .until (!b) A f g
+
+theorem dualNode_meaning {P C Agt : Type} (coal : C → Agt → Prop)
+    (label : Ref → Form P Agt)
+    (hn : ∀ r, label (negRef r) = negate (label r)) (n : Node P C Ref) :
+    meaning coal label (dualNode n) = negate (meaning coal label n) := by
+  cases n <;> simp [dualNode, meaning, negate, hn]
+
+def refsBelow {P C : Type} (bound : Nat) : Node P C Ref → Prop
+  | .truth _ | .lit _ _ => True
+  | .conj f g | .disj f g | .until _ _ f g =>
+      f.index < bound ∧ g.index < bound
+  | .next _ _ f | .globally _ _ f => f.index < bound
+
+theorem refsBelow_mono {P C : Type} {a b : Nat} (h : a ≤ b)
+    (n : Node P C Ref) (hn : refsBelow a n) : refsBelow b n := by
+  cases n <;> simp_all [refsBelow] <;> omega
+
+theorem dualNode_refsBelow {P C : Type} (bound : Nat) (n : Node P C Ref) :
+    refsBelow bound (dualNode n) ↔ refsBelow bound n := by
+  cases n <;> simp [dualNode, refsBelow, negRef]
+
+/-- Rows are stored newest first. The cached counter avoids traversing the list
+to allocate a new pair. Proof fields are erased on execution. -/
+structure Store (P C : Type) where
+  next : Nat
+  rows : List (Node P C Ref)
+  size_ok : rows.length = next
+  valid : ∀ n ∈ rows, refsBelow next n
+
+def emptyStore (P C : Type) : Store P C :=
+  ⟨0, [], rfl, by simp⟩
+
+structure Built (P C : Type) (lower : Nat) where
+  store : Store P C
+  root : Ref
+  root_bound : root.index < store.next
+  grows : lower ≤ store.next
+
+def rebase {P C : Type} {a b : Nat} (h : a ≤ b) (r : Built P C b) :
+    Built P C a :=
+  ⟨r.store, r.root, r.root_bound, Nat.le_trans h r.grows⟩
+
+/-- Allocate one pair after its children; the new pair's own continuation
+reference is supplied to emit later, not stored as a syntax child. -/
+def pushNode {P C : Type} (s : Store P C) (n : Node P C Ref)
+    (hn : refsBelow s.next n) : Built P C s.next where
+  store := {
+    next := s.next + 1
+    rows := n :: s.rows
+    size_ok := by simp [s.size_ok]
+    valid := by
+      intro m hm
+      rcases List.mem_cons.mp hm with rfl | hm
+      · exact refsBelow_mono (Nat.le_succ _) n hn
+      · exact refsBelow_mono (Nat.le_succ _) m (s.valid m hm)
+  }
+  root := ⟨s.next, false⟩
+  root_bound := Nat.lt_succ_self _
+  grows := Nat.le_succ _
+
+/-- Retain the historical auxiliary next pair for a temporal obligation.
+If the stored obligation is negative, flip its reference to point to
+the positive globally/until formula required by the closure. -/
+def addAuxiliary {P C : Type} {lower : Nat}
+    (r : Built P C lower) (negative : Bool) (A : C) : Built P C lower := by
+  let target : Ref := ⟨r.root.index, negative⟩
+  let a := pushNode r.store (.next false A target) r.root_bound
+  exact ⟨a.store, r.root, Nat.lt_of_lt_of_le r.root_bound a.grows,
+    Nat.le_trans r.grows a.grows⟩
+
+/-- Concrete parsed signed syntax, with finite coalition codes supplied by C. -/
+inductive Syntax (P C : Type)
+  | truth : Bool → Syntax P C
+  | lit : Bool → P → Syntax P C
+  | conj : Syntax P C → Syntax P C → Syntax P C
+  | disj : Syntax P C → Syntax P C → Syntax P C
+  | next : Bool → C → Syntax P C → Syntax P C
+  | globally : Bool → C → Syntax P C → Syntax P C
+  | until : Bool → C → Syntax P C → Syntax P C → Syntax P C
+
+/-- Postorder allocator. Each occurrence gets a pair; G/U also get a next pair.
+No formula equality, classical selection, list append, or subtree copying. -/
+def build {P C : Type} : Syntax P C → (s : Store P C) → Built P C s.next
+  | .truth b, s => pushNode s (.truth b) trivial
+  | .lit b p, s => pushNode s (.lit b p) trivial
+  | .conj f g, s => by
+      let x := build f s
+      let y := build g x.store
+      let z := pushNode y.store (.conj x.root y.root)
+        ⟨Nat.lt_of_lt_of_le x.root_bound y.grows, y.root_bound⟩
+      exact rebase (Nat.le_trans x.grows y.grows) z
+  | .disj f g, s => by
+      let x := build f s
+      let y := build g x.store
+      let z := pushNode y.store (.disj x.root y.root)
+        ⟨Nat.lt_of_lt_of_le x.root_bound y.grows, y.root_bound⟩
+      exact rebase (Nat.le_trans x.grows y.grows) z
+  | .next b A f, s => by
+      let x := build f s
+      exact rebase x.grows (pushNode x.store (.next b A x.root) x.root_bound)
+  | .globally b A f, s => by
+      let x := build f s
+      let z := pushNode x.store (.globally b A x.root) x.root_bound
+      exact rebase x.grows (addAuxiliary z b A)
+  | .until b A f g, s => by
+      let x := build f s
+      let y := build g x.store
+      let z := pushNode y.store (.until b A x.root y.root)
+        ⟨Nat.lt_of_lt_of_le x.root_bound y.grows, y.root_bound⟩
+      exact rebase (Nat.le_trans x.grows y.grows) (addAuxiliary z b A)
+
+theorem build_root_in_bounds {P C : Type} (f : Syntax P C) (s : Store P C) :
+    (build f s).root.index < (build f s).store.next :=
+  (build f s).root_bound
+
+theorem build_all_refs_in_bounds {P C : Type} (f : Syntax P C) (s : Store P C) :
+    ∀ n ∈ (build f s).store.rows, refsBelow (build f s).store.next n :=
+  (build f s).store.valid
+
+theorem build_counter_exact {P C : Type} (f : Syntax P C) (s : Store P C) :
+    (build f s).store.rows.length = (build f s).store.next :=
+  (build f s).store.size_ok
+
+/-- Executable examples include historical auxiliary pairs and negative G. -/
+example : (build (Syntax.globally true true (.lit false 0))
+    (emptyStore Nat Bool)).store.next = 3 := rfl
+
+example : (build (Syntax.globally true true (.lit false 0))
+    (emptyStore Nat Bool)).root = ⟨1, false⟩ := rfl
+
+example : (build (Syntax.globally true true (.lit false 0))
+    (emptyStore Nat Bool)).store.rows.head? =
+      some (.next false true ⟨1, true⟩) := rfl
+
+#print axioms negRef_involutive
+#print axioms dualNode_meaning
+#print axioms dualNode_refsBelow
+#print axioms build_root_in_bounds
+#print axioms build_all_refs_in_bounds
+#print axioms build_counter_exact
+
 end ATLExecutable
