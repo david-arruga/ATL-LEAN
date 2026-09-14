@@ -1389,4 +1389,171 @@ theorem compiled_run_correct {P C Agt S : Type} [Finite Agt]
 #print axioms compiled_closure_run_iff
 #print axioms compiled_run_correct
 
+
+/-- General ATL input syntax with executable coalition codes. Negation is
+unrestricted; normalization is performed by the compiler front end. -/
+inductive Input (P C : Type)
+  | top : Input P C
+  | bot : Input P C
+  | prop : P → Input P C
+  | neg : Input P C → Input P C
+  | or : Input P C → Input P C → Input P C
+  | ax : C → Input P C → Input P C
+  | ag : C → Input P C → Input P C
+  | au : C → Input P C → Input P C → Input P C
+
+def inputMeaning {P C Agt : Type} (coal : C → Agt → Prop) :
+    Input P C → ATLForm P Agt
+  | .top => .top
+  | .bot => .bot
+  | .prop p => .prop p
+  | .neg f => .neg (inputMeaning coal f)
+  | .or f g => .or (inputMeaning coal f) (inputMeaning coal g)
+  | .ax A f => .ax (coal A) (inputMeaning coal f)
+  | .ag A f => .ag (coal A) (inputMeaning coal f)
+  | .au A f g => .au (coal A) (inputMeaning coal f) (inputMeaning coal g)
+
+def normalizeInput {P C : Type} : Input P C → Bool → Syntax P C
+  | .top, b => .truth (!b)
+  | .bot, b => .truth b
+  | .prop p, b => .lit b p
+  | .neg f, b => normalizeInput f (!b)
+  | .or f g, b =>
+      if b then .conj (normalizeInput f true) (normalizeInput g true)
+      else .disj (normalizeInput f false) (normalizeInput g false)
+  | .ax A f, b => .next b A (normalizeInput f false)
+  | .ag A f, b => .globally b A (normalizeInput f false)
+  | .au A f g, b => .until b A (normalizeInput f false) (normalizeInput g false)
+
+/-- Exact agreement with the normalizer whose ATL semantics is already proved. -/
+theorem normalizeInput_meaning {P C Agt : Type} (coal : C → Agt → Prop)
+    (f : Input P C) (b : Bool) :
+    syntaxMeaning coal (normalizeInput f b) = normalize (inputMeaning coal f) b := by
+  induction f generalizing b with
+  | top => rfl
+  | bot => rfl
+  | prop p => rfl
+  | neg f ih => exact ih (!b)
+  | or f g ihf ihg => cases b <;> simp [normalizeInput, inputMeaning, normalize, syntaxMeaning, ihf, ihg]
+  | ax A f ih => simp only [normalizeInput, inputMeaning, normalize, syntaxMeaning, ih]
+  | ag A f ih => simp only [normalizeInput, inputMeaning, normalize, syntaxMeaning, ih]
+  | au A f g ihf ihg =>
+      simp only [normalizeInput, inputMeaning, normalize, syntaxMeaning, ihf, ihg]
+
+def inputNodeCount {P C : Type} : Input P C → Nat
+  | .top | .bot | .prop _ => 1
+  | .neg f | .ax _ f | .ag _ f => 1 + inputNodeCount f
+  | .or f g | .au _ f g => 1 + inputNodeCount f + inputNodeCount g
+
+theorem inputMeaning_size {P C Agt : Type} (coal : C → Agt → Prop) (f : Input P C) :
+    inputSize (inputMeaning coal f) = inputNodeCount f := by
+  induction f <;> simp_all [inputMeaning, inputSize, inputNodeCount]
+
+theorem syntaxMeaning_size {P C Agt : Type} (coal : C → Agt → Prop) (f : Syntax P C) :
+    nodeCount (syntaxMeaning coal f) = syntaxSize f := by
+  induction f <;> simp_all [syntaxMeaning, nodeCount, syntaxSize]
+
+theorem normalizeInput_size {P C : Type} (f : Input P C) (b : Bool) :
+    syntaxSize (normalizeInput f b) ≤ inputNodeCount f := by
+  let coal : C → Unit → Prop := fun _ _ => False
+  have h := normalize_size_le (inputMeaning coal f) b
+  rw [← normalizeInput_meaning coal f b, syntaxMeaning_size, inputMeaning_size] at h
+  exact h
+
+def compileInput {P C : Type} (f : Input P C) : Program P C :=
+  compileProgram (normalizeInput f false)
+
+theorem input_run_correct {P C Agt S : Type} [Finite Agt]
+    (coal : C → Agt → Prop) (flip : C → C)
+    (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (f : Input P C) (G : CGS P Agt S) (s : S) :
+    AcceptsCGSByRunFrom G (programACG coal flip (compileInput f))
+      (programACG coal flip (compileInput f)).q0 s ↔
+      models G s (inputMeaning coal f) := by
+  change AcceptsCGSByRunFrom G (programACG coal flip (compileProgram (normalizeInput f false)))
+      (programACG coal flip (compileProgram (normalizeInput f false))).q0 s ↔ _
+  rw [compiled_run_correct coal flip hflip, normalizeInput_meaning, normalize_correct]
+  rfl
+
+/-- Output state count, including normalization; still not a runtime theorem. -/
+theorem compileInput_linear_states {P C : Type} (f : Input P C) :
+    2 * (compileInput f).store.next ≤ 4 * inputNodeCount f := by
+  exact (build_linear_states (normalizeInput f false)).trans
+    (Nat.mul_le_mul_left 4 (normalizeInput_size f false))
+
+/-- Boolean membership codes. This interface is executable; it is not yet a
+word-packed implementation or a constant-time cost claim. -/
+abbrev CoalitionCode (Agt : Type) := Agt → Bool
+
+def decodeCoal {Agt : Type} (A : CoalitionCode Agt) : Agt → Prop :=
+  fun a => A a = true
+
+def flipCoal {Agt : Type} (A : CoalitionCode Agt) : CoalitionCode Agt :=
+  fun a => !(A a)
+
+theorem flipCoal_correct {Agt : Type} (A : CoalitionCode Agt) :
+    decodeCoal (flipCoal A) = complement (decodeCoal A) := by
+  funext a
+  cases h : A a <;> simp [decodeCoal, flipCoal, complement, h]
+
+theorem coalitionCode_finite {Agt : Type} [Finite Agt] : Finite (CoalitionCode Agt) := by
+  infer_instance
+
+/-- Encode an abstract mathematical ATL formula, given a coalition encoder. -/
+def encodeInput {P C Agt : Type} (enc : (Agt → Prop) → C) :
+    ATLForm P Agt → Input P C
+  | .top => .top
+  | .bot => .bot
+  | .prop p => .prop p
+  | .neg f => .neg (encodeInput enc f)
+  | .or f g => .or (encodeInput enc f) (encodeInput enc g)
+  | .ax A f => .ax (enc A) (encodeInput enc f)
+  | .ag A f => .ag (enc A) (encodeInput enc f)
+  | .au A f g => .au (enc A) (encodeInput enc f) (encodeInput enc g)
+
+theorem encodeInput_meaning {P C Agt : Type} (coal : C → Agt → Prop)
+    (enc : (Agt → Prop) → C) (he : ∀ A, coal (enc A) = A) (f : ATLForm P Agt) :
+    inputMeaning coal (encodeInput enc f) = f := by
+  induction f <;> simp_all [inputMeaning, encodeInput]
+
+open Classical in
+/-- Logical representability of Prop-valued coalitions. This classical bridge
+is not used to claim an executable decision procedure for arbitrary Prop. -/
+noncomputable def encodeCoal {Agt : Type} (A : Agt → Prop) : CoalitionCode Agt :=
+  fun a => decide (A a)
+
+theorem encodeCoal_correct {Agt : Type} (A : Agt → Prop) :
+    decodeCoal (encodeCoal A) = A := by
+  classical
+  funext a
+  simp [decodeCoal, encodeCoal]
+
+theorem boolean_input_run_correct {P Agt S : Type} [Finite Agt]
+    (f : Input P (CoalitionCode Agt)) (G : CGS P Agt S) (s : S) :
+    AcceptsCGSByRunFrom G (programACG decodeCoal flipCoal (compileInput f))
+      (programACG decodeCoal flipCoal (compileInput f)).q0 s ↔
+      models G s (inputMeaning decodeCoal f) :=
+  input_run_correct decodeCoal flipCoal flipCoal_correct f G s
+
+/-- Every mathematical ATL formula is represented faithfully by the coded
+front end. Actual executable inputs supply coalition codes directly. -/
+theorem atl_encoded_run_correct {P Agt S : Type} [Finite Agt]
+    (f : ATLForm P Agt) (G : CGS P Agt S) (s : S) :
+    AcceptsCGSByRunFrom G
+      (programACG decodeCoal flipCoal (compileInput (encodeInput encodeCoal f)))
+      (programACG decodeCoal flipCoal (compileInput (encodeInput encodeCoal f))).q0 s ↔
+      models G s f := by
+  rw [boolean_input_run_correct, encodeInput_meaning decodeCoal encodeCoal encodeCoal_correct]
+
+#print axioms normalizeInput_meaning
+#print axioms normalizeInput_size
+#print axioms input_run_correct
+#print axioms compileInput_linear_states
+#print axioms flipCoal_correct
+#print axioms coalitionCode_finite
+#print axioms encodeInput_meaning
+#print axioms encodeCoal_correct
+#print axioms boolean_input_run_correct
+#print axioms atl_encoded_run_correct
+
 end ATLExecutable
