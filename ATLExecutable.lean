@@ -1234,4 +1234,155 @@ theorem compiled_run_sound {P C Agt S : Type} [Finite Agt]
 #print axioms compiled_run_to_closure
 #print axioms compiled_run_sound
 
+namespace OccurrenceLift
+
+structure Node {Q R S : Type} (m : Q → R) (r : ACGRun R S) where
+  state : Q
+  path : List Nat
+  valid : r.nodes path
+  mapped : (r.label path).1 = m state
+
+def label {Q R S : Type} {m : Q → R} {r : ACGRun R S}
+    (x : Node m r) : Q × S := (x.state, (r.label x.path).2)
+
+structure Family {P Agt S Q R : Type} (G : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (m : Q → R) (r : ACGRun R S) (x : Node m r) where
+  arity : Nat
+  child : Fin arity → Node m r
+  step : ∀ i, ∃ j, (child i).path = x.path ++ [j]
+  coverage : evalPosBool (acgAtomCoverage G (fun z => ∃ i, label (child i) = z)
+    (r.label x.path).2) (M.delta x.state (G.labeling (r.label x.path).2))
+
+theorem family_exists {P Agt S Q R : Type} [Finite Agt] (G : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (N : ACG (P → Prop) Agt R) (m : Q → R)
+    (hd : ∀ q sigma, mapPosBool (mapAtom m) (M.delta q sigma) = N.delta (m q) sigma)
+    (r : ACGRun R S)
+    (hv : ∀ path, r.nodes path → ∃ H,
+      evalPosBool H (N.delta (r.label path).1 (G.labeling (r.label path).2)) ∧
+      ∀ a, H a → acgAtomCoverage G (runChildLabels r path) (r.label path).2 a)
+    (x : Node m r) : Nonempty (Family G M m r x) := by
+  classical
+  have hN := (covered_model_iff _ _).mp (hv x.path x.valid)
+  rw [x.mapped, ← hd] at hN
+  have hM := (eval_coverage_map G (runChildLabels r x.path)
+    (r.label x.path).2 m (M.delta x.state (G.labeling (r.label x.path).2))).mp hN
+  obtain ⟨zs, hz, hzs⟩ := ACGHistoryRun.transition_finite_labels G _ _ _ hM
+  have witnesses (i : Fin zs.length) :
+      ∃ j, r.nodes (x.path ++ [j]) ∧
+        r.label (x.path ++ [j]) = (m (zs.get i).1, (zs.get i).2) :=
+    hz (zs.get i) (List.get_mem zs i)
+  let idx (i : Fin zs.length) := Classical.choose (witnesses i)
+  have hi (i : Fin zs.length) := Classical.choose_spec (witnesses i)
+  let child (i : Fin zs.length) : Node m r :=
+    ⟨(zs.get i).1, x.path ++ [idx i], (hi i).1, congrArg Prod.fst (hi i).2⟩
+  have hl (i : Fin zs.length) : label (child i) = zs.get i := by
+    apply Prod.ext
+    · rfl
+    · exact congrArg Prod.snd (hi i).2
+  refine ⟨⟨zs.length, child, fun i => ⟨idx i, rfl⟩, ?_⟩⟩
+  apply evalPosBool_mono (fun a ha => ACGRunOps.coverage_mono G _ _ ?_
+    (r.label x.path).2 a ha) _ hzs
+  intro z hz
+  obtain ⟨i, hi⟩ := List.mem_iff_get.mp hz
+  exact ⟨i, (hl i).trans hi⟩
+
+/-- Lift an accepting run through a transition-preserving map. Occurrences
+may duplicate formula labels; children are selected per lifted node.
+The construction uses finite successor support, not a global section of m. -/
+theorem accepts_lift {P Agt S Q R : Type} [Finite Agt] (G : CGS P Agt S)
+    (M : ACG (P → Prop) Agt Q) (N : ACG (P → Prop) Agt R) (m : Q → R)
+    (hd : ∀ q sigma, mapPosBool (mapAtom m) (M.delta q sigma) = N.delta (m q) sigma)
+    (hB : ∀ q, N.B (m q) → M.B q) (q : Q) (s : S)
+    (h : AcceptsCGSByRunFrom G N (m q) s) :
+    AcceptsCGSByRunFrom G M q s := by
+  classical
+  obtain ⟨r, hv, ha⟩ := h
+  let initial : Node m r := ⟨q, [], r.root, congrArg Prod.fst hv.1⟩
+  let family (x : Node m r) : Family G M m r x :=
+    Classical.choice (family_exists G M N m hd r hv.2 x)
+  let arity := fun x => (family x).arity
+  let next := fun x i => (family x).child i
+  let tree := FiniteUnfold.tree arity next label initial
+  refine ⟨tree, ?_, ?_⟩
+  · refine ⟨?_, ?_⟩
+    · change (q, (r.label []).2) = (q, s)
+      rw [hv.1]
+    · intro path hp
+      obtain ⟨x, hx⟩ := hp
+      have hl := FiniteUnfold.label_at arity next label initial path x hx
+      rw [hl]
+      refine ⟨acgAtomCoverage G (runChildLabels tree path) (r.label x.path).2, ?_,
+        fun a ha => ha⟩
+      apply evalPosBool_mono (fun a ha => ACGRunOps.coverage_mono G _ _ ?_
+        (r.label x.path).2 a ha) _ (family x).coverage
+      intro z hz
+      exact (FiniteUnfold.child_labels arity next label initial path x hx z).mpr hz
+  · intro b hb
+    let x := FiniteUnfold.branchState arity next label initial b hb
+    have hx (n : Nat) := FiniteUnfold.branchState_spec arity next label initial b hb n
+    have hroot : x 0 = initial :=
+      FiniteUnfold.branchState_root arity next label initial b hb
+    have hstep (n : Nat) : ∃ i : Fin (arity (x n)), x (n + 1) = next (x n) i :=
+      FiniteUnfold.branchState_step arity next label initial b hb n
+    have hb' : RunBranch r (fun n => (x n).path) := by
+      refine ⟨?_, fun n => (x n).valid, ?_⟩
+      · rw [hroot]; rfl
+      · intro n
+        obtain ⟨i, hi⟩ := hstep n
+        rw [hi]
+        exact (family (x n)).step i
+    intro n
+    obtain ⟨j, hj, hNj⟩ := ha (fun n => (x n).path) hb' n
+    refine ⟨j, hj, ?_⟩
+    have hl := FiniteUnfold.label_at arity next label initial (b j) (x j) (hx j)
+    change M.B (tree.label (b j)).1
+    rw [hl]
+    apply hB
+    rw [← (x j).mapped]
+    exact hNj
+
+end OccurrenceLift
+
+theorem closure_run_to_compiled {P C Agt S : Type} [Finite Agt]
+    (coal : C → Agt → Prop) (flip : C → C)
+    (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (f : Syntax P C) (G : CGS P Agt S)
+    (q : ProgramState (compileProgram f)) (s : S)
+    (h : AcceptsCGSByRunFrom G (formulaAutomaton (syntaxMeaning coal f))
+      (compiledProjection coal f q) s) :
+    AcceptsCGSByRunFrom G (programACG coal flip (compileProgram f)) q s :=
+  OccurrenceLift.accepts_lift G _ _ (compiledProjection coal f)
+    (compiledProjection_transition coal flip hflip f)
+    (fun i hi => (programACG_buchi coal flip (compileProgram f) i).mpr hi) q s h
+
+theorem compiled_closure_run_iff {P C Agt S : Type} [Finite Agt]
+    (coal : C → Agt → Prop) (flip : C → C)
+    (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (f : Syntax P C) (G : CGS P Agt S)
+    (q : ProgramState (compileProgram f)) (s : S) :
+    AcceptsCGSByRunFrom G (programACG coal flip (compileProgram f)) q s ↔
+      AcceptsCGSByRunFrom G (formulaAutomaton (syntaxMeaning coal f))
+        (compiledProjection coal f q) s :=
+  ⟨compiled_run_to_closure coal flip hflip f G q s,
+    closure_run_to_compiled coal flip hflip f G q s⟩
+
+theorem compiled_run_correct {P C Agt S : Type} [Finite Agt]
+    (coal : C → Agt → Prop) (flip : C → C)
+    (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (f : Syntax P C) (G : CGS P Agt S) (s : S) :
+    AcceptsCGSByRunFrom G (programACG coal flip (compileProgram f))
+      (programACG coal flip (compileProgram f)).q0 s ↔
+      Holds G s (syntaxMeaning coal f) := by
+  rw [compiled_closure_run_iff coal flip hflip f G _ s,
+    formulaAutomaton_correct]
+  change Holds G s (programLabel coal (compileProgram f)
+    (programACG coal flip (compileProgram f)).q0) ↔ _
+  rw [programACG_initial]
+
+#print axioms OccurrenceLift.family_exists
+#print axioms OccurrenceLift.accepts_lift
+#print axioms closure_run_to_compiled
+#print axioms compiled_closure_run_iff
+#print axioms compiled_run_correct
+
 end ATLExecutable
