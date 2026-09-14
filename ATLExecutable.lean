@@ -1835,12 +1835,12 @@ theorem buildTimed_value {P C : Type} (f : Syntax P C) (s : Store P C) :
       simp_all [buildTimed, build, rebase, pushNode, addAuxiliary]
       have hs : (buildTimed f s).1.store = (build f s).store :=
         congrArg (fun z : Built P C s.next => z.store) (ihf s)
-      erw [hs]
+      erw [hs] <;> simp
   | disj f g ihf ihg =>
       simp_all [buildTimed, build, rebase, pushNode, addAuxiliary]
       have hs : (buildTimed f s).1.store = (build f s).store :=
         congrArg (fun z : Built P C s.next => z.store) (ihf s)
-      erw [hs]
+      erw [hs] <;> simp
   | next b A f ihf =>
       simp_all [buildTimed, build, rebase, pushNode, addAuxiliary]
   | globally b A f ihf =>
@@ -1849,7 +1849,7 @@ theorem buildTimed_value {P C : Type} (f : Syntax P C) (s : Store P C) :
       simp_all [buildTimed, build, rebase, pushNode, addAuxiliary]
       have hs : (buildTimed f s).1.store = (build f s).store :=
         congrArg (fun z : Built P C s.next => z.store) (ihf s)
-      erw [hs]
+      erw [hs] <;> simp
 
 theorem buildTimed_cost {P C : Type} (f : Syntax P C) (s : Store P C) :
     (buildTimed f s).2 = 2 * syntaxSize f + temporalCount f := by
