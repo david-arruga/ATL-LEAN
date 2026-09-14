@@ -206,7 +206,7 @@ def pushNode {P C : Type} (s : Store P C) (n : Node P C Ref)
     valid := by
       intro m hm
       rcases List.mem_cons.mp hm with rfl | hm
-      · exact refsBelow_mono (Nat.le_succ _) n hn
+      · exact refsBelow_mono (Nat.le_succ _) _ hn
       · exact refsBelow_mono (Nat.le_succ _) m (s.valid m hm)
   }
   root := ⟨s.next, false⟩
