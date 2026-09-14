@@ -716,4 +716,136 @@ theorem build_empty_wellFormed {P C : Type} (f : Syntax P C) :
 #print axioms store_accepting_correct
 #print axioms build_empty_wellFormed
 
+
+/-- Every valid pair index has a row; no default branch is reachable there. -/
+theorem lookupRow_exists {P C : Type} (rows : List (Node P C Ref)) (i : Nat)
+    (hi : i < rows.length) : ∃ n, lookupRow rows i = some n := by
+  induction rows with
+  | nil => simp at hi
+  | cons m rows ih =>
+      by_cases he : i = rows.length
+      · exact ⟨m, by simp [lookupRow, he]⟩
+      · have hb : i < rows.length := by simp only [List.length_cons] at hi; omega
+        obtain ⟨n, hn⟩ := ih hb
+        exact ⟨n, by simp [lookupRow, he, hn]⟩
+
+/-- Executable total lookup. The harmless default is proved unreachable on
+valid indices, so it is not an assumption about missing states. -/
+def baseNode {P C : Type} (s : Store P C) (i : Nat) : Node P C Ref :=
+  (lookupRow s.rows i).getD (.truth false)
+
+theorem baseNode_lookup {P C : Type} (s : Store P C) (i : Nat) (hi : i < s.next) :
+    lookupRow s.rows i = some (baseNode s i) := by
+  obtain ⟨n, hn⟩ := lookupRow_exists s.rows i (by simpa only [s.size_ok] using hi)
+  simp [baseNode, hn]
+
+/-- Bounds on all destinations in a symbolic transition, including self. -/
+def schemaBelow {P C : Type} (bound : Nat) : Schema P C Ref → Prop
+  | .truth _ | .test _ _ => True
+  | .silent r | .box r _ | .diamond r _ => r.index < bound
+  | .conj f g | .disj f g => schemaBelow bound f ∧ schemaBelow bound g
+
+theorem emit_below {P C : Type} (flip : C → C) (bound : Nat)
+    (self : Ref) (hs : self.index < bound) (n : Node P C Ref)
+    (hn : refsBelow bound n) :
+    schemaBelow bound (emit flip negRef self n) := by
+  cases n with
+  | truth b => trivial
+  | lit b p => trivial
+  | conj f g => exact hn
+  | disj f g => exact hn
+  | next b A f => cases b <;> simpa [emit, schemaBelow, refsBelow, negRef] using hn
+  | globally b A f =>
+      cases b <;> simp_all [emit, schemaBelow, refsBelow, negRef]
+  | «until» b A f g =>
+      cases b <;> simp_all [emit, schemaBelow, refsBelow, negRef]
+
+theorem signedNode_refsBelow {P C : Type} (bound : Nat) (b : Bool)
+    (n : Node P C Ref) (hn : refsBelow bound n) :
+    refsBelow bound (signedNode b n) := by
+  cases b
+  · exact hn
+  · exact (dualNode_refsBelow bound n).mpr hn
+
+/-- A symbolic compiled program. Proof fields are erased; stored data are
+exactly the allocator's store and root. -/
+structure Program (P C : Type) where
+  store : Store P C
+  root : Ref
+  root_bound : root.index < store.next
+  wellFormed : RowsWellFormed store.rows
+
+def compileProgram {P C : Type} (f : Syntax P C) : Program P C where
+  store := (build f (emptyStore P C)).store
+  root := (build f (emptyStore P C)).root
+  root_bound := (build f (emptyStore P C)).root_bound
+  wellFormed := build_empty_wellFormed f
+
+/-- Finite state interface: one pair identifier and one polarity. -/
+abbrev ProgramState {P C : Type} (p : Program P C) := Fin p.store.next × Bool
+
+def stateRef {P C : Type} {p : Program P C} (q : ProgramState p) : Ref :=
+  ⟨q.1.val, q.2⟩
+
+def initialState {P C : Type} (p : Program P C) : ProgramState p :=
+  (⟨p.root.index, p.root_bound⟩, p.root.negative)
+
+def programNode {P C : Type} (p : Program P C) (q : ProgramState p) : Node P C Ref :=
+  signedNode q.2 (baseNode p.store q.1.val)
+
+def programSchema {P C : Type} (flip : C → C) (p : Program P C)
+    (q : ProgramState p) : Schema P C Ref :=
+  emit flip negRef (stateRef q) (programNode p q)
+
+def programAccepting {P C : Type} (p : Program P C) (q : ProgramState p) : Bool :=
+  acceptingBit (programNode p q)
+
+theorem programNode_below {P C : Type} (p : Program P C) (q : ProgramState p) :
+    refsBelow p.store.next (programNode p q) := by
+  apply signedNode_refsBelow
+  exact refsBelow_mono (Nat.le_of_lt q.1.isLt) _
+    (lookupRow_refsBelow p.store.rows p.wellFormed q.1.val _
+      (baseNode_lookup p.store q.1.val q.1.isLt))
+
+theorem programSchema_below {P C : Type} (flip : C → C)
+    (p : Program P C) (q : ProgramState p) :
+    schemaBelow p.store.next (programSchema flip p q) :=
+  emit_below flip p.store.next (stateRef q) q.1.isLt _ (programNode_below p q)
+
+theorem programSchema_correct {P C Agt : Type} (coal : C → Agt → Prop)
+    (flip : C → C) (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (p : Program P C) (q : ProgramState p) (sigma : P → Prop) :
+    interpret coal (storeLabel coal p.store) sigma (programSchema flip p q) =
+      deltaSpec (storeLabel coal p.store (stateRef q)) sigma :=
+  store_emit_correct coal flip hflip p.store p.wellFormed (stateRef q) _
+    (baseNode_lookup p.store q.1.val q.1.isLt) sigma
+
+theorem programAccepting_correct {P C Agt : Type} (coal : C → Agt → Prop)
+    (p : Program P C) (q : ProgramState p) :
+    programAccepting p q = true ↔ buchiSpec (storeLabel coal p.store (stateRef q)) :=
+  store_accepting_correct coal p.store p.wellFormed (stateRef q) _
+    (baseNode_lookup p.store q.1.val q.1.isLt)
+
+theorem compileProgram_initial {P C Agt : Type} (coal : C → Agt → Prop)
+    (f : Syntax P C) :
+    storeLabel coal (compileProgram f).store
+      (stateRef (initialState (compileProgram f))) = syntaxMeaning coal f := by
+  simpa only [compileProgram, initialState, stateRef] using
+    build_label_root coal f (emptyStore P C)
+
+theorem programSchema_size {P C : Type} (flip : C → C)
+    (p : Program P C) (q : ProgramState p) :
+    schemaSize (programSchema flip p q) ≤ 5 :=
+  emit_size_le flip negRef _ _
+
+#print axioms lookupRow_exists
+#print axioms baseNode_lookup
+#print axioms emit_below
+#print axioms programNode_below
+#print axioms programSchema_below
+#print axioms programSchema_correct
+#print axioms programAccepting_correct
+#print axioms compileProgram_initial
+#print axioms programSchema_size
+
 end ATLExecutable
