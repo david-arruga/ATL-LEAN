@@ -2497,3 +2497,41 @@ y Quot.sound; sin sorryAx ni axiomas matemáticos adicionales.
 Se ajustó la transparencia de las reescrituras (erw) para reducir refsBelow
 en los argumentos de prueba que genera build. Los enunciados, las hipótesis
 y el algoritmo no se modificaron para resolver los errores de elaboración.
+
+## Constructor ejecutable: significado y transiciones de las filas finales
+
+RowsWellFormed exige que cada hijo sintáctico apunte a un par anterior a
+la fila que lo contiene. Es más fuerte que Store.valid, que solamente
+acota las referencias por el tamaño final. build_wellFormed preserva esta
+propiedad y build_empty_wellFormed la establece desde el almacén vacío.
+Los auxiliares G/U se incluyen mediante addAuxiliary_wellFormed.
+Las continuaciones propias de emit no son hijos sintácticos y pueden
+referirse al propio estado.
+
+lookupRow consulta la lista inversa de filas. lookupRow_bound y
+lookupRow_refsBelow prueban límites y dependencia hacia atrás cuando
+la consulta devuelve un registro. lookupRow_meaning demuestra que su
+etiqueta coincide con meaning de ese registro usando las etiquetas de
+la lista final, no las etiquetas antiguas del momento de inserción.
+store_lookup_meaning extiende el resultado a ambas polaridades.
+
+store_emit_correct y store_accepting_correct comparan el esquema y el
+bit de aceptación de cualquier fila consultada de un almacén bien formado
+con deltaSpec y buchiSpec de su etiqueta real. Cubren también los registros
+auxiliares, aunque identificar expresamente sus etiquetas con la clausura
+histórica sigue siendo parte del puente de representación pendiente.
+El complemento de códigos de coaliciones mantiene su contrato explícito.
+
+Pendiente para el ensamblado: totalizar la consulta sobre índices válidos
+(prueba de existencia de la fila), construir el ACG completo, comprobar
+destinos de todos los esquemas y transportar las ejecuciones/lenguajes a
+la especificación anterior. lookupRow recorre una lista: no se afirma coste
+constante para esta consulta ni se usa como prueba de compilación lineal.
+Siguen pendientes la representación final y el modelo de costes.
+
+Validación: commit 60d1db7563fe0de066d777f3cf0593ddf3b8260e,
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34824371367
+Trabajo 103912955112: lake build correcto (750 tareas).
+Las ocho auditorías nuevas no contienen sorryAx ni axiomas matemáticos
+adicionales; emplean como máximo propext, Classical.choice y Quot.sound.
+lookupRow_refsBelow usa solo propext; lookupRow_bound, propext y Quot.sound.
