@@ -1581,4 +1581,151 @@ theorem atl_encoded_linear_states {P Agt : Type} (f : ATLForm P Agt) :
 #print axioms atl_encoded_accepts_iff
 #print axioms atl_encoded_linear_states
 
+
+/-- Materialized symbolic output for one signed state. Coalition codes,
+propositions and references are retained as data; letters are not enumerated. -/
+structure Entry (P C : Type) where
+  state : Ref
+  transition : Schema P C Ref
+  accepting : Bool
+
+def emitEntry {P C : Type} (flip : C → C) (i : Nat) (b : Bool)
+    (n : Node P C Ref) : Entry P C where
+  state := ⟨i, b⟩
+  transition := emit flip negRef ⟨i, b⟩ (signedNode b n)
+  accepting := acceptingBit (signedNode b n)
+
+/-- One traversal of the newest-first rows. next is the cached counter,
+so allocation identifiers are recovered without computing list lengths
+or looking up children. Each row emits both signs by cons. -/
+def emitRows {P C : Type} (flip : C → C) :
+    Nat → List (Node P C Ref) → List (Entry P C)
+  | _, [] => []
+  | next, n :: rows =>
+      emitEntry flip (next - 1) false n ::
+      emitEntry flip (next - 1) true n ::
+      emitRows flip (next - 1) rows
+
+def programTable {P C : Type} (flip : C → C) (p : Program P C) : List (Entry P C) :=
+  emitRows flip p.store.next p.store.rows
+
+theorem emitRows_length {P C : Type} (flip : C → C) (next : Nat)
+    (rows : List (Node P C Ref)) : (emitRows flip next rows).length = 2 * rows.length := by
+  induction rows generalizing next <;> simp_all [emitRows] <;> omega
+
+theorem emitRows_contains {P C : Type} (flip : C → C)
+    (rows : List (Node P C Ref)) (i : Nat) (n : Node P C Ref)
+    (h : lookupRow rows i = some n) (b : Bool) :
+    emitEntry flip i b n ∈ emitRows flip rows.length rows := by
+  induction rows with
+  | nil => simp [lookupRow] at h
+  | cons m rows ih =>
+      by_cases hi : i = rows.length
+      · have he : m = n := by simpa [lookupRow, hi] using h
+        subst n
+        cases b <;> simp [emitRows, hi]
+      · have ht : lookupRow rows i = some n := by simpa [lookupRow, hi] using h
+        have hm := ih ht
+        simp only [List.length_cons, emitRows, Nat.add_sub_cancel, List.mem_cons]
+        exact Or.inr (Or.inr hm)
+
+theorem emitRows_members {P C : Type} (flip : C → C)
+    (rows : List (Node P C Ref)) (e : Entry P C)
+    (h : e ∈ emitRows flip rows.length rows) :
+    ∃ i n b, lookupRow rows i = some n ∧ e = emitEntry flip i b n := by
+  induction rows with
+  | nil => simp [emitRows] at h
+  | cons m rows ih =>
+      simp only [List.length_cons, emitRows, Nat.add_sub_cancel, List.mem_cons] at h
+      rcases h with rfl | rfl | ht
+      · exact ⟨rows.length, m, false, by simp [lookupRow], rfl⟩
+      · exact ⟨rows.length, m, true, by simp [lookupRow], rfl⟩
+      · obtain ⟨i, n, b, hn, he⟩ := ih ht
+        have hb := lookupRow_bound rows i n hn
+        have hi : i ≠ rows.length := by omega
+        exact ⟨i, n, b, by simpa [lookupRow, hi] using hn, he⟩
+
+/-- Every materialized record comes from the row assigned to its identifier. -/
+theorem programTable_members {P C : Type} (flip : C → C) (p : Program P C)
+    (e : Entry P C) (he : e ∈ programTable flip p) :
+    ∃ i n b, lookupRow p.store.rows i = some n ∧ e = emitEntry flip i b n := by
+  apply emitRows_members flip p.store.rows e
+  simpa only [programTable, p.store.size_ok] using he
+
+theorem programTable_contains {P C : Type} (flip : C → C) (p : Program P C)
+    (q : ProgramState p) :
+    emitEntry flip q.1.val q.2 (baseNode p.store q.1.val) ∈ programTable flip p := by
+  have h := emitRows_contains flip p.store.rows q.1.val _
+    (baseNode_lookup p.store q.1.val q.1.isLt) q.2
+  simpa only [programTable, p.store.size_ok] using h
+
+theorem programTable_record_correct {P C : Type} (flip : C → C)
+    (p : Program P C) (q : ProgramState p) :
+    ∃ e ∈ programTable flip p, e.state = stateRef q ∧
+      e.transition = programSchema flip p q ∧ e.accepting = programAccepting p q :=
+  ⟨emitEntry flip q.1.val q.2 (baseNode p.store q.1.val),
+    programTable_contains flip p q, rfl, rfl, rfl⟩
+
+
+/-- Every table entry has valid destinations and the specified transition
+and acceptance condition, for every mathematical input letter. -/
+theorem programTable_all_correct {P C Agt : Type} (coal : C → Agt → Prop)
+    (flip : C → C) (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (p : Program P C) (e : Entry P C) (he : e ∈ programTable flip p) (sigma : P → Prop) :
+    e.state.index < p.store.next ∧ schemaBelow p.store.next e.transition ∧
+      interpret coal (storeLabel coal p.store) sigma e.transition =
+        deltaSpec (storeLabel coal p.store e.state) sigma ∧
+      (e.accepting = true ↔ buchiSpec (storeLabel coal p.store e.state)) := by
+  obtain ⟨i, n, b, hn, rfl⟩ := programTable_members flip p e he
+  have hi : i < p.store.next := by
+    have h := lookupRow_bound p.store.rows i n hn
+    simpa only [p.store.size_ok] using h
+  have hb := lookupRow_refsBelow p.store.rows p.wellFormed i n hn
+  refine ⟨hi, ?_, ?_, ?_⟩
+  · exact emit_below flip p.store.next ⟨i, b⟩ hi _
+      (signedNode_refsBelow p.store.next b n (refsBelow_mono (Nat.le_of_lt hi) n hb))
+  · exact store_emit_correct coal flip hflip p.store p.wellFormed ⟨i, b⟩ n hn sigma
+  · exact store_accepting_correct coal p.store p.wellFormed ⟨i, b⟩ n hn
+
+
+def tableSchemaSize {P C : Type} : List (Entry P C) → Nat
+  | [] => 0
+  | e :: es => schemaSize e.transition + tableSchemaSize es
+
+theorem emitRows_schemaSize {P C : Type} (flip : C → C) (next : Nat)
+    (rows : List (Node P C Ref)) :
+    tableSchemaSize (emitRows flip next rows) ≤ 10 * rows.length := by
+  induction rows generalizing next with
+  | nil => simp [emitRows, tableSchemaSize]
+  | cons n rows ih =>
+      have h₀ := emit_size_le flip negRef (Ref.mk (next - 1) false) (signedNode false n)
+      have h₁ := emit_size_le flip negRef (Ref.mk (next - 1) true) (signedNode true n)
+      have ht := ih (next - 1)
+      simp only [emitRows, tableSchemaSize, emitEntry, List.length_cons]
+      omega
+
+theorem programTable_length {P C : Type} (flip : C → C) (p : Program P C) :
+    (programTable flip p).length = 2 * p.store.next := by
+  simp only [programTable, emitRows_length, p.store.size_ok]
+
+theorem compileInput_table_size {P C : Type} (flip : C → C) (f : Input P C) :
+    (programTable flip (compileInput f)).length ≤ 4 * inputNodeCount f ∧
+      tableSchemaSize (programTable flip (compileInput f)) ≤ 20 * inputNodeCount f := by
+  have hn := compileInput_linear_states f
+  constructor
+  · simpa only [programTable_length] using hn
+  · have h := emitRows_schemaSize flip (compileInput f).store.next (compileInput f).store.rows
+    rw [(compileInput f).store.size_ok] at h
+    change tableSchemaSize (programTable flip (compileInput f)) ≤ _ at h
+    omega
+
+#print axioms emitRows_length
+#print axioms emitRows_contains
+#print axioms emitRows_members
+#print axioms programTable_record_correct
+#print axioms programTable_all_correct
+#print axioms emitRows_schemaSize
+#print axioms programTable_length
+#print axioms compileInput_table_size
+
 end ATLExecutable
