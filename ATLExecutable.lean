@@ -1015,4 +1015,157 @@ theorem program_run_witness_projects {P C Agt S : Type}
 #print axioms compiled_run_projects
 #print axioms program_run_witness_projects
 
+
+/-- Every valid signed reference has a label in a prescribed formula set. -/
+def LabelsIn {P C Agt : Type} (coal : C → Agt → Prop)
+    (K : Form P Agt → Prop) (s : Store P C) : Prop :=
+  ∀ r, r.index < s.next → K (storeLabel coal s r)
+
+theorem pushNode_labelsIn {P C Agt : Type} (coal : C → Agt → Prop)
+    (K : Form P Agt → Prop) (hK : ClosureRules K) (s : Store P C)
+    (n : Node P C Ref) (hn : refsBelow s.next n) (hs : LabelsIn coal K s)
+    (hk : K (meaning coal (storeLabel coal s) n)) :
+    LabelsIn coal K (pushNode s n hn).store := by
+  intro r hr
+  by_cases ho : r.index < s.next
+  · rw [pushNode_label_old coal s n hn r ho]
+    exact hs r ho
+  · have he : r.index = s.next := by
+      change r.index < s.next + 1 at hr
+      omega
+    cases r with
+    | mk i b =>
+      change i = s.next at he
+      subst i
+      cases b
+      · change K (storeLabel coal (pushNode s n hn).store (pushNode s n hn).root)
+        rw [pushNode_label_input]
+        exact hk
+      · change K (storeLabel coal (pushNode s n hn).store (negRef (pushNode s n hn).root))
+        rw [storeLabel_negRef, pushNode_label_input]
+        exact hK.neg _ hk
+
+theorem label_polarity {P C Agt : Type} (coal : C → Agt → Prop)
+    (s : Store P C) (r : Ref) (hr : r.negative = false) (b : Bool) :
+    storeLabel coal s ⟨r.index, b⟩ =
+      if b then negate (storeLabel coal s r) else storeLabel coal s r := by
+  cases r with
+  | mk i c =>
+    cases c
+    · cases b <;> rfl
+    · contradiction
+
+theorem addAuxiliary_labelsIn {P C Agt : Type} (coal : C → Agt → Prop)
+    (K : Form P Agt → Prop) (hK : ClosureRules K) {lower : Nat}
+    (a : Built P C lower) (b : Bool) (A : C) (hs : LabelsIn coal K a.store)
+    (hr : a.root.negative = false)
+    (hk : K (.next false (coal A)
+      (if b then negate (storeLabel coal a.store a.root) else storeLabel coal a.store a.root))) :
+    LabelsIn coal K (addAuxiliary a b A).store := by
+  apply pushNode_labelsIn coal K hK a.store (.next false A ⟨a.root.index, b⟩) a.root_bound hs
+  simpa only [meaning, label_polarity coal a.store a.root hr b] using hk
+
+theorem closed_globally_aux {P Agt : Type} (K : Form P Agt → Prop)
+    (hK : ClosureRules K) (b : Bool) (A : Agt → Prop) (f : Form P Agt)
+    (h : K (.globally b A f)) :
+    K (.next false A (if b then negate (.globally b A f) else .globally b A f)) := by
+  cases b
+  · exact (hK.globally_next A f h).1
+  · have hp : K (.globally false A f) := by
+      simpa only [negate, Bool.not_true] using hK.neg _ h
+    exact (hK.globally_next A f hp).1
+
+theorem closed_until_aux {P Agt : Type} (K : Form P Agt → Prop)
+    (hK : ClosureRules K) (b : Bool) (A : Agt → Prop) (f g : Form P Agt)
+    (h : K (.until b A f g)) :
+    K (.next false A (if b then negate (.until b A f g) else .until b A f g)) := by
+  cases b
+  · exact (hK.until_next A f g h).1
+  · have hp : K (.until false A f g) := by
+      simpa only [negate, Bool.not_true] using hK.neg _ h
+    exact (hK.until_next A f g hp).1
+
+/-- The allocator introduces only formulas forced by the declarative closure
+rules, including both signs and the historical G/U auxiliary next pairs. -/
+theorem build_labelsIn {P C Agt : Type} (coal : C → Agt → Prop)
+    (K : Form P Agt → Prop) (hK : ClosureRules K)
+    (f : Syntax P C) (s : Store P C) (hs : LabelsIn coal K s)
+    (hf : K (syntaxMeaning coal f)) :
+    LabelsIn coal K (build f s).store := by
+  induction f generalizing s with
+  | truth b => exact pushNode_labelsIn coal K hK s _ _ hs hf
+  | lit b p => exact pushNode_labelsIn coal K hK s _ _ hs hf
+  | conj f g ihf ihg =>
+      have hc := hK.children _ hf
+      have hx := ihf s hs hc.1
+      have hy := ihg (build f s).store hx hc.2
+      simp only [build, rebase]
+      apply pushNode_labelsIn coal K hK _ _ _ hy
+      simp only [meaning]
+      rw [build_label_old coal g _ _ (build f s).root_bound, build_label_root, build_label_root]
+      exact hf
+  | disj f g ihf ihg =>
+      have hc := hK.children _ hf
+      have hx := ihf s hs hc.1
+      have hy := ihg (build f s).store hx hc.2
+      simp only [build, rebase]
+      apply pushNode_labelsIn coal K hK _ _ _ hy
+      simp only [meaning]
+      rw [build_label_old coal g _ _ (build f s).root_bound, build_label_root, build_label_root]
+      exact hf
+  | next b A f ihf =>
+      have hx := ihf s hs (hK.children _ hf)
+      simp only [build, rebase]
+      apply pushNode_labelsIn coal K hK _ _ _ hx
+      simpa only [meaning, build_label_root] using hf
+  | globally b A f ihf =>
+      have hx := ihf s hs (hK.children _ hf)
+      let x := build f s
+      let z := pushNode x.store (.globally b A x.root) x.root_bound
+      have hzlabel : storeLabel coal z.store z.root =
+          Form.globally b (coal A) (syntaxMeaning coal f) := by
+        exact (pushNode_label_input coal x.store _ _).trans
+          (congrArg (Form.globally b (coal A)) (build_label_root coal f s))
+      have hz : LabelsIn coal K z.store := by
+        apply pushNode_labelsIn coal K hK _ _ _ hx
+        simpa only [meaning, build_label_root] using hf
+      change LabelsIn coal K (addAuxiliary z b A).store
+      apply addAuxiliary_labelsIn coal K hK z b A hz rfl
+      rw [hzlabel]
+      exact closed_globally_aux K hK b (coal A) _ hf
+  | «until» b A f g ihf ihg =>
+      have hc := hK.children _ hf
+      have hx := ihf s hs hc.1
+      have hy := ihg (build f s).store hx hc.2
+      let x := build f s
+      let y := build g x.store
+      let hn : refsBelow y.store.next (.until b A x.root y.root : Node P C Ref) :=
+        ⟨Nat.lt_of_lt_of_le x.root_bound y.grows, y.root_bound⟩
+      let z := pushNode y.store (.until b A x.root y.root) hn
+      have hm : meaning coal (storeLabel coal y.store) (.until b A x.root y.root) =
+          Form.until b (coal A) (syntaxMeaning coal f) (syntaxMeaning coal g) := by
+        change Form.until b (coal A)
+          (storeLabel coal (build g (build f s).store).store (build f s).root)
+          (storeLabel coal (build g (build f s).store).store (build g (build f s).store).root) = _
+        rw [build_label_old coal g _ _ (build f s).root_bound, build_label_root, build_label_root]
+      have hzlabel := (pushNode_label_input coal y.store _ hn).trans hm
+      have hz : LabelsIn coal K z.store :=
+        pushNode_labelsIn coal K hK y.store _ hn hy (hm.symm ▸ hf)
+      change LabelsIn coal K (addAuxiliary z b A).store
+      apply addAuxiliary_labelsIn coal K hK z b A hz rfl
+      rw [hzlabel]
+      exact closed_until_aux K hK b (coal A) _ _ hf
+
+theorem compiled_label_in_closure {P C Agt : Type} (coal : C → Agt → Prop)
+    (f : Syntax P C) (q : ProgramState (compileProgram f)) :
+    DeclarativeClosure (syntaxMeaning coal f) (programLabel coal (compileProgram f) q) := by
+  intro K hK hf
+  have hs : LabelsIn coal K (emptyStore P C) := by
+    intro r hr
+    simp [emptyStore] at hr
+  exact build_labelsIn coal K hK f (emptyStore P C) hs hf (stateRef q) q.1.isLt
+
+#print axioms build_labelsIn
+#print axioms compiled_label_in_closure
+
 end ATLExecutable
