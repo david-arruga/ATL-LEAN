@@ -1278,7 +1278,8 @@ theorem family_exists {P Agt S Q R : Type} [Finite Agt] (G : CGS P Agt S)
   have hl (i : Fin zs.length) : label (child i) = zs.get i := by
     apply Prod.ext
     · rfl
-    · exact congrArg Prod.snd (hi i).2
+    · change (r.label (x.path ++ [idx i])).2 = (zs.get i).2
+      exact congrArg Prod.snd (hi i).2
   refine ⟨⟨zs.length, child, fun i => ⟨idx i, rfl⟩, ?_⟩⟩
   apply evalPosBool_mono (fun a ha => ACGRunOps.coverage_mono G _ _ ?_
     (r.label x.path).2 a ha) _ hzs
@@ -1326,9 +1327,11 @@ theorem accepts_lift {P Agt S Q R : Type} [Finite Agt] (G : CGS P Agt S)
       FiniteUnfold.branchState_step arity next label initial b hb n
     have hb' : RunBranch r (fun n => (x n).path) := by
       refine ⟨?_, fun n => (x n).valid, ?_⟩
-      · rw [hroot]; rfl
+      · change (x 0).path = []
+        rw [hroot]; rfl
       · intro n
         obtain ⟨i, hi⟩ := hstep n
+        change ∃ j, (x (n + 1)).path = (x n).path ++ [j]
         rw [hi]
         exact (family (x n)).step i
     intro n
@@ -1338,6 +1341,7 @@ theorem accepts_lift {P Agt S Q R : Type} [Finite Agt] (G : CGS P Agt S)
     change M.B (tree.label (b j)).1
     rw [hl]
     apply hB
+    change N.B (m (x j).state)
     rw [← (x j).mapped]
     exact hNj
 
