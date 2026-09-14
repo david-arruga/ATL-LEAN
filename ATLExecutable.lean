@@ -1728,4 +1728,190 @@ theorem compileInput_table_size {P C : Type} (flip : C → C) (f : Input P C) :
 #print axioms programTable_length
 #print axioms compileInput_table_size
 
+
+/-! Abstract compilation cost model.
+A unit is one bounded record operation: a syntax-constructor visit,
+allocation of one pair, inspection of an output-list constructor, or
+emission of one constant-size signed entry. Coalition complement is
+charged separately by flipCost. Input symbols and codes are handles,
+and index arithmetic uses word operations. Proof fields and mathematical
+interpretation/run constructions are outside the executable algorithm.
+These are abstract costs, not wall-clock timings or a Lean backend theorem. -/
+
+def flipWork {P C : Type} (flipCost : C → Nat) : Node P C Ref → Nat
+  | .next true A _ | .globally true A _ | .until true A _ _ => flipCost A
+  | _ => 0
+
+theorem flipWork_le {P C : Type} (flipCost : C → Nat) (k : Nat)
+    (hk : ∀ A, flipCost A ≤ k) (n : Node P C Ref) : flipWork flipCost n ≤ k := by
+  cases n with
+  | truth b => exact Nat.zero_le _
+  | lit b p => exact Nat.zero_le _
+  | conj f g => exact Nat.zero_le _
+  | disj f g => exact Nat.zero_le _
+  | next b A f => cases b <;> simp [flipWork, hk]
+  | globally b A f => cases b <;> simp [flipWork, hk]
+  | «until» b A f g => cases b <;> simp [flipWork, hk]
+
+def normalizeTimed {P C : Type} : Input P C → Bool → Syntax P C × Nat
+  | .top, b => (.truth (!b), 1)
+  | .bot, b => (.truth b, 1)
+  | .prop p, b => (.lit b p, 1)
+  | .neg f, b =>
+      let x := normalizeTimed f (!b)
+      (x.1, x.2 + 1)
+  | .or f g, b =>
+      let x := normalizeTimed f b
+      let y := normalizeTimed g b
+      (if b then .conj x.1 y.1 else .disj x.1 y.1, x.2 + y.2 + 1)
+  | .ax A f, b =>
+      let x := normalizeTimed f false
+      (.next b A x.1, x.2 + 1)
+  | .ag A f, b =>
+      let x := normalizeTimed f false
+      (.globally b A x.1, x.2 + 1)
+  | .au A f g, b =>
+      let x := normalizeTimed f false
+      let y := normalizeTimed g false
+      (.until b A x.1 y.1, x.2 + y.2 + 1)
+
+theorem normalizeTimed_value {P C : Type} (f : Input P C) (b : Bool) :
+    (normalizeTimed f b).1 = normalizeInput f b := by
+  induction f generalizing b <;> cases b <;> simp_all [normalizeTimed, normalizeInput]
+
+theorem normalizeTimed_cost {P C : Type} (f : Input P C) (b : Bool) :
+    (normalizeTimed f b).2 = inputNodeCount f := by
+  induction f generalizing b <;> cases b <;> simp_all [normalizeTimed, inputNodeCount] <;> omega
+
+/-- Each constructor visit costs one; each allocated pair costs one more. -/
+def buildTimed {P C : Type} : Syntax P C → (s : Store P C) → Built P C s.next × Nat
+  | .truth b, s => (pushNode s (.truth b) trivial, 2)
+  | .lit b p, s => (pushNode s (.lit b p) trivial, 2)
+  | .conj f g, s => by
+      let tx := buildTimed f s
+      let x := tx.1
+      let ty := buildTimed g x.store
+      let y := ty.1
+      let z := pushNode y.store (.conj x.root y.root) ⟨Nat.lt_of_lt_of_le x.root_bound y.grows, y.root_bound⟩
+      exact (rebase (Nat.le_trans x.grows y.grows) z,
+        tx.2 + ty.2 + 2)
+  | .disj f g, s => by
+      let tx := buildTimed f s
+      let x := tx.1
+      let ty := buildTimed g x.store
+      let y := ty.1
+      let z := pushNode y.store (.disj x.root y.root) ⟨Nat.lt_of_lt_of_le x.root_bound y.grows, y.root_bound⟩
+      exact (rebase (Nat.le_trans x.grows y.grows) z,
+        tx.2 + ty.2 + 2)
+  | .next b A f, s => by
+      let tx := buildTimed f s
+      let x := tx.1
+      let z := pushNode x.store (.next b A x.root) x.root_bound
+      exact (rebase x.grows z,
+        tx.2 + 2)
+  | .globally b A f, s => by
+      let tx := buildTimed f s
+      let x := tx.1
+      let z := pushNode x.store (.globally b A x.root) x.root_bound
+      exact (rebase x.grows (addAuxiliary z b A),
+        tx.2 + 3)
+  | .until b A f g, s => by
+      let tx := buildTimed f s
+      let x := tx.1
+      let ty := buildTimed g x.store
+      let y := ty.1
+      let z := pushNode y.store (.until b A x.root y.root) ⟨Nat.lt_of_lt_of_le x.root_bound y.grows, y.root_bound⟩
+      exact (rebase (Nat.le_trans x.grows y.grows) (addAuxiliary z b A),
+        tx.2 + ty.2 + 3)
+
+theorem buildTimed_value {P C : Type} (f : Syntax P C) (s : Store P C) :
+    (buildTimed f s).1 = build f s := by
+  induction f generalizing s <;> simp_all [buildTimed, build]
+
+theorem buildTimed_cost {P C : Type} (f : Syntax P C) (s : Store P C) :
+    (buildTimed f s).2 = 2 * syntaxSize f + temporalCount f := by
+  induction f generalizing s <;>
+    simp_all [buildTimed, syntaxSize, temporalCount] <;> omega
+
+/-- One list inspection and two bounded emissions per nonempty row.
+Only the actually used coalition complements incur flipCost. -/
+def emitTimed {P C : Type} (flip : C → C) (flipCost : C → Nat) :
+    Nat → List (Node P C Ref) → List (Entry P C) × Nat
+  | _, [] => ([], 1)
+  | next, n :: rows =>
+      let t := emitTimed flip flipCost (next - 1) rows
+      (emitEntry flip (next - 1) false n :: emitEntry flip (next - 1) true n :: t.1,
+        t.2 + 3 + flipWork flipCost (signedNode false n) +
+          flipWork flipCost (signedNode true n))
+
+theorem emitTimed_value {P C : Type} (flip : C → C) (flipCost : C → Nat)
+    (next : Nat) (rows : List (Node P C Ref)) :
+    (emitTimed flip flipCost next rows).1 = emitRows flip next rows := by
+  induction rows generalizing next <;> simp_all [emitTimed, emitRows]
+
+theorem emitTimed_cost_le {P C : Type} (flip : C → C) (flipCost : C → Nat)
+    (k : Nat) (hk : ∀ A, flipCost A ≤ k) (next : Nat)
+    (rows : List (Node P C Ref)) :
+    (emitTimed flip flipCost next rows).2 ≤ (3 + 2 * k) * rows.length + 1 := by
+  induction rows generalizing next with
+  | nil => simp [emitTimed]
+  | cons n rows ih =>
+      have ht := ih (next - 1)
+      have h₀ := flipWork_le flipCost k hk (signedNode false n)
+      have h₁ := flipWork_le flipCost k hk (signedNode true n)
+      simp only [emitTimed, List.length_cons, Nat.mul_add, Nat.mul_one]
+      omega
+
+/-- The instrumented pipeline computes each phase once, sharing its result.
+The output retains the initial reference and the complete symbolic table.
+One unit covers the fixed setup/final output record. -/
+def compileTimed {P C : Type} (flip : C → C) (flipCost : C → Nat) (f : Input P C) :
+    (Ref × List (Entry P C)) × Nat :=
+  let n := normalizeTimed f false
+  let b := buildTimed n.1 (emptyStore P C)
+  let e := emitTimed flip flipCost b.1.store.next b.1.store.rows
+  ((b.1.root, e.1), 1 + n.2 + b.2 + e.2)
+
+theorem compileTimed_value {P C : Type} (flip : C → C) (flipCost : C → Nat)
+    (f : Input P C) :
+    (compileTimed flip flipCost f).1 =
+      ((compileInput f).root, programTable flip (compileInput f)) := by
+  simp only [compileTimed, normalizeTimed_value, buildTimed_value, emitTimed_value,
+    compileInput, compileProgram, programTable]
+
+theorem inputNodeCount_pos {P C : Type} (f : Input P C) : 1 ≤ inputNodeCount f := by
+  cases f <;> simp [inputNodeCount] <;> omega
+
+/-- A linear bound in the stated abstract record-operation model.
+The constant depends on the uniform cost bound k for coalition complement. -/
+theorem compileTimed_linear {P C : Type} (flip : C → C) (flipCost : C → Nat)
+    (k : Nat) (hk : ∀ A, flipCost A ≤ k) (f : Input P C) :
+    (compileTimed flip flipCost f).2 ≤ (12 + 4 * k) * inputNodeCount f := by
+  have hn := normalizeInput_size f false
+  have hp := temporalCount_le_size (normalizeInput f false)
+  have hb := build_count (normalizeInput f false) (emptyStore P C)
+  have he := emitTimed_cost_le flip flipCost k hk
+    (build (normalizeInput f false) (emptyStore P C)).store.next
+    (build (normalizeInput f false) (emptyStore P C)).store.rows
+  rw [build_counter_exact] at he
+  have hrows : (build (normalizeInput f false) (emptyStore P C)).store.next ≤
+      2 * inputNodeCount f := by
+    simp only [emptyStore] at hb
+    omega
+  have hemul := Nat.mul_le_mul_left (3 + 2 * k) hrows
+  have hpos := inputNodeCount_pos f
+  simp only [compileTimed, normalizeTimed_cost, normalizeTimed_value,
+    buildTimed_cost, buildTimed_value]
+  simp only [Nat.mul_add, Nat.add_mul, Nat.mul_assoc] at hemul ⊢
+  omega
+
+#print axioms normalizeTimed_value
+#print axioms normalizeTimed_cost
+#print axioms buildTimed_value
+#print axioms buildTimed_cost
+#print axioms emitTimed_value
+#print axioms emitTimed_cost_le
+#print axioms compileTimed_value
+#print axioms compileTimed_linear
+
 end ATLExecutable
