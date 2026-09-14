@@ -2636,3 +2636,57 @@ https://github.com/david-arruga/ATL-LEAN/actions/runs/34827748425
 Trabajo 103923690250: lake build correcto (750 tareas).
 Las tres auditorías nuevas usan propext, Classical.choice y Quot.sound,
 sin sorryAx ni axiomas matemáticos adicionales.
+
+## Constructor ejecutable: clausura finita y transporte inverso
+
+LabelsIn y build_labelsIn demuestran que el asignador conserva cualquier
+familia de fórmulas que cumpla ClosureRules y contenga la entrada.
+La prueba cubre los dos signos y los auxiliares next de G/U.
+compiled_label_in_closure aplica la minimalidad declarativa: toda etiqueta
+del programa pertenece a DeclarativeClosure de syntaxMeaning de la entrada.
+No se presupone esta pertenencia ni se postula un nuevo lema de clausura.
+
+compiledProjection convierte los estados por ocurrencias en FormulaState.
+compiledProjection_transition conserva exactamente las transiciones.
+compiled_run_to_closure transporta ejecuciones aceptantes al
+formulaAutomaton finito ya certificado; compiled_run_sound obtiene
+soundness del nuevo constructor, bajo Finite Agt.
+
+El inverso no usa un representante global por fórmula. OccurrenceLift.Node
+conserva una ocurrencia y el nodo correspondiente de la ejecución original.
+family_exists usa transition_finite_labels para seleccionar finitos hijos
+que cubran la transición real y mantengan esa correspondencia.
+accepts_lift despliega esas familias con FiniteUnfold; cada rama nueva
+proyecta una rama de la ejecución original y la reflexión de Büchi
+preserva aceptación. No se exige inyectividad ni sobreyectividad global
+del mapa, ni finitud de los estados del CGS; sí Finite Agt para este
+levantamiento por soporte finito. La raíz a levantar tiene preimagen dada.
+
+closure_run_to_compiled especializa ese levantamiento a compiledProjection.
+compiled_closure_run_iff demuestra la equivalencia de ejecuciones aceptantes,
+desde cualquier estado del programa y cualquier estado CGS.
+compiled_run_correct combina esa equivalencia con formulaAutomaton_correct:
+aceptación por ejecuciones desde la raíz nueva ↔ Holds de syntaxMeaning.
+
+Alcance: entrada Syntax normalizada y códigos de coalición cuyo flip
+decodifica como complemento. Se cierra así la corrección semántica por
+ejecuciones del nuevo constructor desde esa interfaz. Sigue pendiente
+concretar la conexión de la entrada ATL general con los códigos de esa
+interfaz y su coste; también el modelo de costes y la cota temporal O(n).
+La pertenencia de las etiquetas a la clausura está demostrada; no se
+presenta como una prueba de igualdad de conjuntos/sobreyectividad de todas
+las etiquetas. Esa igualdad no fue necesaria para el transporte desde la
+raíz dada. El teorema nuevo usa aceptación por ejecuciones; no se ha añadido
+aquí un corolario explícito para AcceptsCGS posicional del nuevo constructor.
+
+Las construcciones de levantamiento son pruebas matemáticas clásicas:
+no se incluyen en el algoritmo ni en el futuro coste de compilación.
+
+Validación final: commit d3307c9aa5f94a218b7ed4681c9c11fd87b35009,
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34829746344
+Trabajo 103930012983: lake build correcto (750 tareas).
+Las diez auditorías nuevas, incluida compiled_run_correct, usan solo
+propext, Classical.choice y Quot.sound. Sin sorryAx ni axiomas matemáticos
+adicionales. Se corrigieron pasos de elaboración de proyecciones/etiquetas
+y una táctica rfl redundante; no se debilitaron los enunciados ni se añadieron
+hipótesis para cerrar las pruebas.
