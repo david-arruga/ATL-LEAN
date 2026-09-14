@@ -1826,7 +1826,7 @@ def buildTimed {P C : Type} : Syntax P C → (s : Store P C) → Built P C s.nex
 
 theorem buildTimed_value {P C : Type} (f : Syntax P C) (s : Store P C) :
     (buildTimed f s).1 = build f s := by
-  induction f generalizing s <;> simp_all [buildTimed, build]
+  induction f generalizing s <;> simp_all [buildTimed, build, rebase, pushNode, addAuxiliary]
 
 theorem buildTimed_cost {P C : Type} (f : Syntax P C) (s : Store P C) :
     (buildTimed f s).2 = 2 * syntaxSize f + temporalCount f := by
@@ -1889,20 +1889,22 @@ theorem compileTimed_linear {P C : Type} (flip : C → C) (flipCost : C → Nat)
     (compileTimed flip flipCost f).2 ≤ (12 + 4 * k) * inputNodeCount f := by
   have hn := normalizeInput_size f false
   have hp := temporalCount_le_size (normalizeInput f false)
-  have hb := build_count (normalizeInput f false) (emptyStore P C)
+  have hb := build_linear_states (normalizeInput f false)
   have he := emitTimed_cost_le flip flipCost k hk
     (build (normalizeInput f false) (emptyStore P C)).store.next
     (build (normalizeInput f false) (emptyStore P C)).store.rows
   rw [build_counter_exact] at he
   have hrows : (build (normalizeInput f false) (emptyStore P C)).store.next ≤
       2 * inputNodeCount f := by
-    simp only [emptyStore] at hb
     omega
   have hemul := Nat.mul_le_mul_left (3 + 2 * k) hrows
   have hpos := inputNodeCount_pos f
   simp only [compileTimed, normalizeTimed_cost, normalizeTimed_value,
     buildTimed_cost, buildTimed_value]
-  simp only [Nat.mul_add, Nat.add_mul, Nat.mul_assoc] at hemul ⊢
+  simp only [Nat.add_mul, Nat.mul_assoc] at he hemul ⊢
+  have ht : k * (2 * inputNodeCount f) = 2 * (k * inputNodeCount f) := by
+    rw [← Nat.mul_assoc, Nat.mul_comm k 2, Nat.mul_assoc]
+  rw [ht] at hemul
   omega
 
 #print axioms normalizeTimed_value
