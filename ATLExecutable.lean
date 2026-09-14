@@ -294,4 +294,38 @@ example : (build (Syntax.globally true true (.lit false 0))
 #print axioms build_all_refs_in_bounds
 #print axioms build_counter_exact
 
+
+def syntaxSize {P C : Type} : Syntax P C → Nat
+  | .truth _ | .lit _ _ => 1
+  | .next _ _ f | .globally _ _ f => 1 + syntaxSize f
+  | .conj f g | .disj f g | .until _ _ f g => 1 + syntaxSize f + syntaxSize g
+
+def temporalCount {P C : Type} : Syntax P C → Nat
+  | .truth _ | .lit _ _ => 0
+  | .next _ _ f => temporalCount f
+  | .globally _ _ f => 1 + temporalCount f
+  | .conj f g | .disj f g => temporalCount f + temporalCount g
+  | .until _ _ f g => 1 + temporalCount f + temporalCount g
+
+theorem temporalCount_le_size {P C : Type} (f : Syntax P C) :
+    temporalCount f ≤ syntaxSize f := by
+  induction f <;> simp_all [temporalCount, syntaxSize] <;> omega
+
+/-- Exact number of pair records allocated, including historical next pairs. -/
+theorem build_count {P C : Type} (f : Syntax P C) (s : Store P C) :
+    (build f s).store.next = s.next + syntaxSize f + temporalCount f := by
+  induction f generalizing s <;>
+    simp_all [syntaxSize, temporalCount, build, pushNode, rebase, addAuxiliary] <;> omega
+
+/-- Two polarities per pair: this is output size, not an execution-time bound. -/
+theorem build_linear_states {P C : Type} (f : Syntax P C) :
+    2 * (build f (emptyStore P C)).store.next ≤ 4 * syntaxSize f := by
+  rw [build_count]
+  have h := temporalCount_le_size f
+  simp only [emptyStore] at *
+  omega
+
+#print axioms build_count
+#print axioms build_linear_states
+
 end ATLExecutable
