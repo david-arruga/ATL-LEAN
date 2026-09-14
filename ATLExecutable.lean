@@ -1826,7 +1826,30 @@ def buildTimed {P C : Type} : Syntax P C → (s : Store P C) → Built P C s.nex
 
 theorem buildTimed_value {P C : Type} (f : Syntax P C) (s : Store P C) :
     (buildTimed f s).1 = build f s := by
-  induction f generalizing s <;> simp_all [buildTimed, build, rebase, pushNode, addAuxiliary]
+  induction f generalizing s with
+  | truth b =>
+      simp_all [buildTimed, build, rebase, pushNode, addAuxiliary]
+  | lit b p =>
+      simp_all [buildTimed, build, rebase, pushNode, addAuxiliary]
+  | conj f g ihf ihg =>
+      simp_all [buildTimed, build, rebase, pushNode, addAuxiliary]
+      have hs : (buildTimed f s).1.store = (build f s).store :=
+        congrArg (fun z : Built P C s.next => z.store) (ihf s)
+      erw [hs]
+  | disj f g ihf ihg =>
+      simp_all [buildTimed, build, rebase, pushNode, addAuxiliary]
+      have hs : (buildTimed f s).1.store = (build f s).store :=
+        congrArg (fun z : Built P C s.next => z.store) (ihf s)
+      erw [hs]
+  | next b A f ihf =>
+      simp_all [buildTimed, build, rebase, pushNode, addAuxiliary]
+  | globally b A f ihf =>
+      simp_all [buildTimed, build, rebase, pushNode, addAuxiliary]
+  | «until» b A f g ihf ihg =>
+      simp_all [buildTimed, build, rebase, pushNode, addAuxiliary]
+      have hs : (buildTimed f s).1.store = (build f s).store :=
+        congrArg (fun z : Built P C s.next => z.store) (ihf s)
+      erw [hs]
 
 theorem buildTimed_cost {P C : Type} (f : Syntax P C) (s : Store P C) :
     (buildTimed f s).2 = 2 * syntaxSize f + temporalCount f := by
