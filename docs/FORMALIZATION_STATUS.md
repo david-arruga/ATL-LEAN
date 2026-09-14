@@ -2535,3 +2535,38 @@ Trabajo 103912955112: lake build correcto (750 tareas).
 Las ocho auditorías nuevas no contienen sorryAx ni axiomas matemáticos
 adicionales; emplean como máximo propext, Classical.choice y Quot.sound.
 lookupRow_refsBelow usa solo propext; lookupRow_bound, propext y Quot.sound.
+
+## Constructor ejecutable: programa simbólico con consultas y destinos totales
+
+lookupRow_exists demuestra que todo índice menor que la longitud tiene
+registro. baseNode usa Option.getD para ser ejecutable y baseNode_lookup
+demuestra que, en índices válidos, devuelve el registro existente: el
+valor por defecto no interviene en la interpretación de estados válidos.
+
+schemaBelow comprueba todos los destinos de un esquema, incluidas las
+continuaciones propias. emit_below lo deriva de los límites del nodo y
+de self, en ambas polaridades. programSchema_below aplica esta garantía
+a cada estado del programa compilado.
+
+Program reúne el almacén, la raíz y sus pruebas de validez; compileProgram
+lo obtiene de build desde vacío. ProgramState es Fin(next) × Bool.
+programNode, programSchema y programAccepting proporcionan la interfaz
+total para esos estados finitos. programSchema_correct y
+programAccepting_correct conectan esa interfaz con deltaSpec y buchiSpec.
+compileProgram_initial conecta el estado inicial con syntaxMeaning.
+programSchema_size mantiene la cota de cinco nodos por esquema emitido.
+
+Esto ensambla un programa simbólico; todavía no se ha construido el valor
+del tipo ACG con destinos tipados como ProgramState, ni demostrado el
+transporte de ejecuciones/lenguajes del nuevo programa. La decodificación
+de coaliciones y su complemento siguen sujetos al contrato explícito.
+La consulta sigue siendo sobre lista y no se afirma que tenga coste
+constante. La representación final y la prueba temporal O(n) siguen
+pendientes; las cotas de tamaño no sustituyen ese análisis.
+
+Validación: commit 9d57811c3956420631af20e400b2ca19feb9b862,
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34825208069
+Trabajo 103915631551: lake build correcto (750 tareas).
+Las nueve auditorías nuevas no contienen sorryAx ni axiomas matemáticos
+adicionales. Usan como máximo propext, Classical.choice y Quot.sound;
+emit_below y programSchema_size usan únicamente propext.
