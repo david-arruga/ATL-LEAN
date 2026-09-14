@@ -2466,3 +2466,34 @@ Trabajo 103906001423: lake build correcto (750 tareas).
 Las siete auditorías añadidas no contienen sorryAx ni axiomas matemáticos
 adicionales. signedLabel_negRef usa propext; las otras seis, como máximo
 propext, Classical.choice y Quot.sound.
+
+## Constructor ejecutable: corrección de la raíz del recorrido completo
+
+build_label_old demuestra que build conserva el significado de todas las
+referencias válidas del almacén inicial, para cualquier entrada Syntax.
+build_label_root demuestra que la raíz resultante denota exactamente
+syntaxMeaning coal f, también partiendo de un almacén no vacío.
+build_label_neg_root obtiene la fórmula negada al invertir esa referencia.
+
+La inducción cubre verdad, literal, conjunción, disyunción, next, globally
+y until, con ambos valores de polaridad. En los casos binarios se usa la
+preservación al construir el segundo operando para mantener la etiqueta
+del primero. addAuxiliary_label_old y addAuxiliary_label_root justifican
+que añadir el auxiliar G/U conserva el significado de la raíz temporal.
+No se presupone la corrección del recorrido: se deriva de pushNode y de
+las hipótesis inductivas para los operandos.
+
+Pendiente: correspondencia de todas las filas en el almacén final y
+emisión global del ACG, incluido el significado de los propios registros
+auxiliares; enlace del lenguaje aceptado con la especificación existente;
+modelo de costes y cota temporal. La corrección de la raíz no sustituye
+la prueba de las transiciones de todos los estados ni prueba tiempo O(n).
+
+Validación: commit d57fd4a54cf4a7b652f70198bcbac3b408af62a4,
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34823609317
+Trabajo 103910539046: lake build correcto (750 tareas).
+Las cinco auditorías nuevas dependen solamente de propext, Classical.choice
+y Quot.sound; sin sorryAx ni axiomas matemáticos adicionales.
+Se ajustó la transparencia de las reescrituras (erw) para reducir refsBelow
+en los argumentos de prueba que genera build. Los enunciados, las hipótesis
+y el algoritmo no se modificaron para resolver los errores de elaboración.
