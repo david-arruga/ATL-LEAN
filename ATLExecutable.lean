@@ -859,10 +859,10 @@ theorem resolveRef_correct {P C : Type} (p : Program P C) (r : Ref)
   cases r
   simp_all [resolveRef, stateRef]
 
+open Classical in
 /-- Mathematical evaluation of a symbolic schema into an ACG transition.
 Prop-valued input letters require classical evaluation, independently of
 the executable construction of the symbolic records. -/
-open Classical in
 noncomputable def evalWith {P C R Q Agt : Type} (coal : C → Agt → Prop)
     (target : R → Q) (sigma : P → Prop) : Schema P C R → PosBool (StrategicAtom Q Agt)
   | .truth b => if b then .top else .bot
