@@ -2690,3 +2690,49 @@ propext, Classical.choice y Quot.sound. Sin sorryAx ni axiomas matemáticos
 adicionales. Se corrigieron pasos de elaboración de proyecciones/etiquetas
 y una táctica rfl redundante; no se debilitaron los enunciados ni se añadieron
 hipótesis para cerrar las pruebas.
+
+## Constructor ejecutable: entrada ATL general, coaliciones y aceptación posicional
+
+Input representa toda la gramática ATL original, incluidas negaciones
+arbitrarias, con códigos de coalición como datos. normalizeInput es una
+recursión ejecutable por polaridad que produce Syntax.
+normalizeInput_meaning demuestra igualdad exacta con normalize de
+ATLCompilation; no se postula una nueva equivalencia semántica.
+normalizeInput_size acota el tamaño normalizado por inputNodeCount.
+
+compileInput une ese frente de entrada con compileProgram.
+input_run_correct conecta aceptación por ejecuciones con models de
+inputMeaning para cualquier decodificador cuyo flip sea complemento.
+compileInput_linear_states da ≤4*inputNodeCount, incluidos los auxiliares.
+
+CoalitionCode Agt = Agt → Bool, decodeCoal y flipCoal concretan la
+pertenencia booleana. flipCoal_correct descarga el contrato de complemento.
+Con Finite Agt, el tipo de códigos también es finito. Esto todavía no es
+una representación empaquetada ni una afirmación de coste constante.
+
+encodeInput permite relacionar cualquier ATLForm con Input. encodeCoal
+utiliza decide clásico sobre Prop, y encodeCoal_correct prueba su
+representabilidad exacta. Este puente lógico es noncomputable: no se
+presenta como un procedimiento efectivo para decidir coaliciones Prop
+arbitrarias. Las entradas ejecutables suministran directamente sus códigos
+de pertenencia booleanos; normalizeInput y compileInput siguen siendo def.
+
+boolean_input_run_correct y atl_encoded_run_correct cierran la aceptación
+por ejecuciones desde la entrada general. boolean_input_accepts_iff y
+atl_encoded_accepts_iff usan la equivalencia posicional/ejecución ya
+demostrada y la finitud de ProgramState para cerrar también AcceptsCGS.
+Sus hipótesis son Finite Agt; no requieren estados CGS finitos.
+atl_encoded_linear_states mide la cota de estados sobre inputSize de
+la ATLForm original, contando cada constructor como en la especificación.
+
+Se cierra la conexión semántica de entrada ATL general, normalización,
+asignador, ACG y aceptación posicional. Pendiente: representación final
+eficiente de la salida y códigos bajo un modelo concreto de costes;
+formalización del tiempo y espacio de compilación. No se afirma O(n)
+de tiempo por haber demostrado tamaño lineal o representación matemática.
+
+Validación: commit f48d942e1d328d9ef1f377998723767be91cfc71,
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34830662772
+Trabajo 103932974664: lake build correcto (750 tareas).
+Las trece auditorías nuevas no contienen sorryAx ni axiomas matemáticos
+adicionales; usan como máximo propext, Classical.choice y Quot.sound.
