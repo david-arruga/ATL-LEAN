@@ -2772,3 +2772,59 @@ https://github.com/david-arruga/ATL-LEAN/actions/runs/34831814598
 Trabajo 103936649105: lake build correcto (750 tareas).
 Las ocho auditorías nuevas no contienen sorryAx ni axiomas matemáticos
 adicionales; usan como máximo propext, Classical.choice y Quot.sound.
+
+## Coste instrumentado de las tres fases
+
+Se fija un modelo abstracto de operaciones acotadas sobre registros:
+una unidad por visita a un constructor de entrada/sintaxis, otra por
+asignación de par, una por inspección de constructor de lista de salida
+(incluido nil) y una por emisión de entrada firmada de tamaño acotado.
+flipWork añade el coste flipCost de los complementos efectivamente usados.
+La configuración/registro final añade una unidad. Los símbolos y códigos
+se manejan mediante referencias; la aritmética de índices es de palabras.
+Las operaciones locales compuestas se tratan como operaciones de coste
+acotado, no como instrucciones individuales del procesador.
+
+normalizeTimed_value, buildTimed_value y emitTimed_value demuestran que
+quitar los contadores devuelve exactamente normalizeInput, build y
+emitRows. compileTimed calcula cada fase una sola vez y comparte su
+resultado. compileTimed_value identifica su salida (raíz y tabla) con
+compileInput/programTable ya verificados.
+
+Recuentos comprobados:
+- normalizeTimed_cost = inputNodeCount.
+- buildTimed_cost = 2*syntaxSize + temporalCount
+  (visita + par ordinario, y un par adicional por G/U).
+- emitTimed_cost_le ≤ (3+2*k)*numeroDePares + 1,
+  si flipCost A ≤ k para todo código A.
+- compileTimed_linear ≤ (12+4*k)*inputNodeCount para toda entrada Input.
+
+Para k fijo e independiente de la fórmula, la última desigualdad establece
+coste O(n) EN ESTE MODELO. La constante se absorbe porque toda entrada
+tiene al menos un constructor. Los recuentos incluyen normalización,
+asignación y emisión, no solo tamaño de salida.
+
+Alcance importante: es una prueba formal del coste abstracto instrumentado,
+con igualdad funcional de la salida. No es una certificación del backend
+de Lean ni de tiempos reales, ni una prueba de refinamiento a un intérprete
+RAM/instrucciones máquina. La interpretación como tiempo RAM requiere los
+supuestos indicados de operaciones acotadas, índices de palabra y códigos
+con complemento de coste acotado (por ejemplo, al fijar agentes y una
+representación apropiada). El codificador clásico desde coaliciones Prop
+no está incluido; la entrada efectiva suministra códigos directamente.
+La contabilidad instrumentada y las pruebas no se cuentan como trabajo
+del algoritmo sin instrumentación.
+
+Esta etapa cierra la cota temporal abstracta del constructor instrumentado.
+No acredita por sí sola un coste en bits con códigos/símbolos arbitrarios,
+el uso máximo de memoria real o una implementación concreta empaquetada.
+El LaTeX debe reflejar el modelo y este alcance al describir qué parte
+del coste está comprobada en Lean.
+
+Validación final: commit 230c71f69723dad82547f75939ba574e88cec897,
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34833436905
+Trabajo 103941809858: lake build correcto (750 tareas).
+Las ocho auditorías nuevas no contienen sorryAx ni axiomas matemáticos
+adicionales; usan como máximo propext, Classical.choice y Quot.sound.
+Se explicitaron las igualdades de almacenes intermedios y la combinación
+aritmética; no se debilitó el enunciado ni el vínculo con la salida.
