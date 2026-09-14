@@ -2387,3 +2387,43 @@ emit_correct de propext, Classical.choice y Quot.sound.
 Sin sorryAx ni axiomas matemáticos adicionales en estas tres pruebas.
 Las dos igualdades de ejemplo reducen por rfl. No se afirma O(n) de tiempo
 para un compilador completo a partir de este bloque.
+
+## Constructor ejecutable: asignador por ocurrencias
+
+Syntax contiene la entrada normalizada con códigos concretos de coaliciones.
+Ref identifica un par y su polaridad; negRef es involutiva y no cambia el
+índice. dualNode representa la negación normalizada, con su correspondencia
+semántica demostrada bajo el contrato de interpretación de referencias.
+
+Store conserva filas en orden inverso de asignación y un contador next.
+pushNode añade una fila mediante cons, sin concatenar ni copiar subárboles.
+Las pruebas de validez y longitud son campos borrados durante la ejecución.
+build recorre postorden y asigna un par por ocurrencia y otro par auxiliar
+por cada G/U. El root devuelto sigue siendo el de la obligación, no el
+auxiliar añadido al final. Para G/U negativos, el auxiliar referencia
+la polaridad opuesta de la raíz, es decir, la fórmula temporal positiva.
+
+- build_root_in_bounds: raíz dentro del almacén.
+- build_all_refs_in_bounds: todas las referencias de hijos almacenadas
+  están dentro del almacén.
+- build_counter_exact: el contador coincide con la longitud de filas.
+- build_count: next final = next inicial + syntaxSize + temporalCount.
+- build_linear_states: desde vacío, dos estados por fila dan ≤4*syntaxSize.
+
+Estas garantías proceden de la construcción tipada y los lemas usados
+al insertar registros, no de axiomas de validez. Las pruebas por rfl
+ejercitan también el auxiliar de G negativo.
+
+Pendiente: interpretación global de los registros, semántica de Syntax,
+emisión del autómata completo y correspondencia con formulaAutomaton.
+La validez de límites no prueba por sí sola que una referencia tenga la
+fórmula pretendida. Tampoco build_count prueba tiempo ni espacio de
+ejecución: faltan el modelo de costes, la representación final y su análisis.
+
+
+Validación de este bloque: run 34821021650, commit
+56d744357806f25d0932583f1b15ad110c423d08, lake build correcto (750 tareas).
+Se corrigió un identificador eliminado por sustitución en la prueba pushNode.
+La auditoría final de los ocho teoremas nuevos no contiene sorryAx ni
+axiomas matemáticos adicionales; usa como máximo propext, Classical.choice
+y Quot.sound. negRef_involutive no depende de axiomas.
