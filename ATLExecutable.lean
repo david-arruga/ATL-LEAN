@@ -441,4 +441,109 @@ theorem build_root_polarity {P C : Type} (f : Syntax P C) (s : Store P C) :
 #print axioms pushNode_accepting_correct
 #print axioms build_root_polarity
 
+
+/-- Auxiliary allocation preserves every reference already in its input store. -/
+theorem addAuxiliary_label_old {P C Agt : Type} (coal : C → Agt → Prop)
+    {lower : Nat} (a : Built P C lower) (b : Bool) (A : C)
+    (r : Ref) (hr : r.index < a.store.next) :
+    storeLabel coal (addAuxiliary a b A).store r = storeLabel coal a.store r :=
+  pushNode_label_old coal a.store (.next false A ⟨a.root.index, b⟩)
+    a.root_bound r hr
+
+theorem addAuxiliary_label_root {P C Agt : Type} (coal : C → Agt → Prop)
+    {lower : Nat} (a : Built P C lower) (b : Bool) (A : C) :
+    storeLabel coal (addAuxiliary a b A).store (addAuxiliary a b A).root =
+      storeLabel coal a.store a.root :=
+  addAuxiliary_label_old coal a b A a.root a.root_bound
+
+/-- A fresh root can equivalently be interpreted in the input store. -/
+theorem pushNode_label_input {P C Agt : Type} (coal : C → Agt → Prop)
+    (s : Store P C) (n : Node P C Ref) (hn : refsBelow s.next n) :
+    storeLabel coal (pushNode s n hn).store (pushNode s n hn).root =
+      meaning coal (storeLabel coal s) n := by
+  rw [pushNode_label_root]
+  exact meaning_agrees_below coal _ _ s.next
+    (fun r hr => pushNode_label_old coal s n hn r hr) n hn
+
+/-- The complete recursive allocator preserves all previously valid labels. -/
+theorem build_label_old {P C Agt : Type} (coal : C → Agt → Prop)
+    (f : Syntax P C) (s : Store P C) (r : Ref) (hr : r.index < s.next) :
+    storeLabel coal (build f s).store r = storeLabel coal s r := by
+  induction f generalizing s with
+  | truth b => exact pushNode_label_old coal s _ _ r hr
+  | lit b p => exact pushNode_label_old coal s _ _ r hr
+  | conj f g ihf ihg =>
+      have hx := (build f s).grows
+      have hy := (build g (build f s).store).grows
+      simp only [build, rebase]
+      rw [pushNode_label_old coal _ _ _ r (by omega)]
+      rw [ihg _ (by omega)]
+      exact ihf s hr
+  | disj f g ihf ihg =>
+      have hx := (build f s).grows
+      have hy := (build g (build f s).store).grows
+      simp only [build, rebase]
+      rw [pushNode_label_old coal _ _ _ r (by omega)]
+      rw [ihg _ (by omega)]
+      exact ihf s hr
+  | next b A f ihf =>
+      have hx := (build f s).grows
+      simp only [build, rebase]
+      rw [pushNode_label_old coal _ _ _ r (by omega)]
+      exact ihf s hr
+  | globally b A f ihf =>
+      have hx := (build f s).grows
+      simp only [build, rebase]
+      rw [addAuxiliary_label_old coal _ _ _ r (by
+        change r.index < (build f s).store.next + 1
+        omega)]
+      rw [pushNode_label_old coal _ _ _ r (by omega)]
+      exact ihf s hr
+  | «until» b A f g ihf ihg =>
+      have hx := (build f s).grows
+      have hy := (build g (build f s).store).grows
+      simp only [build, rebase]
+      rw [addAuxiliary_label_old coal _ _ _ r (by
+        change r.index < (build g (build f s).store).store.next + 1
+        omega)]
+      rw [pushNode_label_old coal _ _ _ r (by omega)]
+      rw [ihg _ (by omega)]
+      exact ihf s hr
+
+/-- The allocator's returned reference denotes exactly the parsed input formula,
+for every starting store, including both signs of G/U and their auxiliaries. -/
+theorem build_label_root {P C Agt : Type} (coal : C → Agt → Prop)
+    (f : Syntax P C) (s : Store P C) :
+    storeLabel coal (build f s).store (build f s).root = syntaxMeaning coal f := by
+  induction f generalizing s with
+  | truth b => exact pushNode_label_input coal s _ _
+  | lit b p => exact pushNode_label_input coal s _ _
+  | conj f g ihf ihg =>
+      simp only [build, rebase, pushNode_label_input, meaning, syntaxMeaning]
+      rw [build_label_old coal g _ _ (build f s).root_bound, ihf, ihg]
+  | disj f g ihf ihg =>
+      simp only [build, rebase, pushNode_label_input, meaning, syntaxMeaning]
+      rw [build_label_old coal g _ _ (build f s).root_bound, ihf, ihg]
+  | next b A f ihf =>
+      simp only [build, rebase, pushNode_label_input, meaning, syntaxMeaning, ihf]
+  | globally b A f ihf =>
+      simp only [build, rebase, addAuxiliary_label_root, pushNode_label_input,
+        meaning, syntaxMeaning, ihf]
+  | «until» b A f g ihf ihg =>
+      simp only [build, rebase, addAuxiliary_label_root, pushNode_label_input,
+        meaning, syntaxMeaning]
+      rw [build_label_old coal g _ _ (build f s).root_bound, ihf, ihg]
+
+theorem build_label_neg_root {P C Agt : Type} (coal : C → Agt → Prop)
+    (f : Syntax P C) (s : Store P C) :
+    storeLabel coal (build f s).store (negRef (build f s).root) =
+      negate (syntaxMeaning coal f) := by
+  rw [storeLabel_negRef, build_label_root]
+
+#print axioms addAuxiliary_label_old
+#print axioms addAuxiliary_label_root
+#print axioms build_label_old
+#print axioms build_label_root
+#print axioms build_label_neg_root
+
 end ATLExecutable
