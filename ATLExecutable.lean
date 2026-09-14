@@ -959,4 +959,60 @@ theorem programACG_finite {P C : Type} (p : Program P C) :
 #print axioms programACG_initial
 #print axioms programACG_finite
 
+
+/-- Unrestricted formula-labelled presentation of the existing transition
+rules. This is an intermediate run-transport target, not a claim that its
+state type is finite or that its language has already been certified. -/
+noncomputable def ruleACG (P Agt : Type) : ACG (P → Prop) Agt (Form P Agt) where
+  q0 := .truth false
+  delta := deltaSpec
+  B := buchiSpec
+
+/-- Project an actual accepting occurrence-labelled run to a formula-labelled
+run. No injectivity of programLabel and no finite CGS state space are needed.
+The run tree, including every infinite branch, is preserved by relabelRun. -/
+theorem program_run_projects {P C Agt S : Type}
+    (coal : C → Agt → Prop) (flip : C → C)
+    (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (p : Program P C) (G : CGS P Agt S) (q : ProgramState p) (s : S)
+    (h : AcceptsCGSByRunFrom G (programACG coal flip p) q s) :
+    AcceptsCGSByRunFrom G (ruleACG P Agt) (programLabel coal p q) s :=
+  accepts_map G (programACG coal flip p) (ruleACG P Agt) (programLabel coal p)
+    (programACG_transition coal flip hflip p)
+    (fun i hi => (programACG_buchi coal flip p i).mp hi) q s h
+
+/-- Concrete root version: a compiled accepting run projects to a run of
+the formula rules starting at precisely the input formula. -/
+theorem compiled_run_projects {P C Agt S : Type}
+    (coal : C → Agt → Prop) (flip : C → C)
+    (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (f : Syntax P C) (G : CGS P Agt S) (s : S)
+    (h : AcceptsCGSByRunFrom G (programACG coal flip (compileProgram f))
+      (programACG coal flip (compileProgram f)).q0 s) :
+    AcceptsCGSByRunFrom G (ruleACG P Agt) (syntaxMeaning coal f) s := by
+  have hp := program_run_projects coal flip hflip (compileProgram f) G _ s h
+  rw [programACG_initial] at hp
+  exact hp
+
+/-- The projection can also be inspected at the witness level, without
+passing through ATL satisfaction or an indirect semantic equivalence. -/
+theorem program_run_witness_projects {P C Agt S : Type}
+    (coal : C → Agt → Prop) (flip : C → C)
+    (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (p : Program P C) (G : CGS P Agt S) (q : ProgramState p) (s : S)
+    (r : ACGRun (ProgramState p) S)
+    (hv : validACGRunFrom G (programACG coal flip p) q s r)
+    (ha : acceptingACGRun (programACG coal flip p) r) :
+    validACGRunFrom G (ruleACG P Agt) (programLabel coal p q) s
+        (relabelRun (programLabel coal p) r) ∧
+      acceptingACGRun (ruleACG P Agt) (relabelRun (programLabel coal p) r) :=
+  ⟨relabelRun_valid G (programACG coal flip p) (ruleACG P Agt)
+      (programLabel coal p) (programACG_transition coal flip hflip p) q s r hv,
+    relabelRun_accepting (programACG coal flip p) (ruleACG P Agt)
+      (programLabel coal p) (fun i hi => (programACG_buchi coal flip p i).mp hi) r ha⟩
+
+#print axioms program_run_projects
+#print axioms compiled_run_projects
+#print axioms program_run_witness_projects
+
 end ATLExecutable
