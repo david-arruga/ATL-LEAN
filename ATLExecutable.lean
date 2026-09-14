@@ -1328,7 +1328,7 @@ theorem accepts_lift {P Agt S Q R : Type} [Finite Agt] (G : CGS P Agt S)
     have hb' : RunBranch r (fun n => (x n).path) := by
       refine ⟨?_, fun n => (x n).valid, ?_⟩
       · change (x 0).path = []
-        rw [hroot]; rfl
+        rw [hroot]
       · intro n
         obtain ⟨i, hi⟩ := hstep n
         change ∃ j, (x (n + 1)).path = (x n).path ++ [j]
