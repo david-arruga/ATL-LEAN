@@ -2427,3 +2427,42 @@ Se corrigió un identificador eliminado por sustitución en la prueba pushNode.
 La auditoría final de los ocho teoremas nuevos no contiene sorryAx ni
 axiomas matemáticos adicionales; usa como máximo propext, Classical.choice
 y Quot.sound. negRef_involutive no depende de axiomas.
+
+## Constructor ejecutable: interpretación semántica de la inserción
+
+syntaxMeaning interpreta la entrada Syntax en Form. rowMeaning interpreta
+las filas desde las más antiguas: una fila nueva se interpreta con los
+significados de sus predecesoras. signedLabel y storeLabel interpretan
+las dos polaridades de cada referencia. El valor por defecto para índices
+ausentes no tiene significado contractual; los lemas exigen límites válidos.
+Estas funciones de especificación no forman parte del algoritmo build ni
+de su futuro coste de ejecución.
+
+- signedLabel_negRef / storeLabel_negRef: cambiar la polaridad equivale
+  exactamente a negate.
+- meaning_agrees_below: basta coincidir en las referencias de hijos válidas
+  para preservar el significado del nodo.
+- pushNode_label_old: insertar una fila conserva todas las etiquetas previas
+  dentro de los límites del almacén anterior.
+- pushNode_label_root / pushNode_label_dual: el nuevo par representa el nodo
+  y su negación, usando las etiquetas del almacén resultante.
+- pushNode_emit_correct / pushNode_accepting_correct: transición y bit de
+  aceptación de la nueva fila coinciden con deltaSpec y buchiSpec de su
+  etiqueta real. El complemento de códigos de coaliciones sigue siendo
+  una hipótesis explícita.
+- build_root_polarity: la raíz devuelta selecciona siempre la fila almacenada
+  (negative=false); esa fila puede representar una fórmula temporal negada.
+  Esto justifica la distinción de polaridades necesaria para addAuxiliary.
+
+Todavía falta demostrar que build completo preserva las etiquetas iniciales,
+que su raíz denota syntaxMeaning de la entrada y que todas sus filas
+(incluidas las auxiliares) satisfacen la correspondencia en el almacén final.
+Después vendrán la emisión global, el puente de lenguajes y el modelo de
+costes. No se afirma aún tiempo O(n) ni corrección global del nuevo ejecutable.
+
+Validación: commit 9e8d8586be24988bd21a1c8a41f62a764565ea19,
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34822168646
+Trabajo 103906001423: lake build correcto (750 tareas).
+Las siete auditorías añadidas no contienen sorryAx ni axiomas matemáticos
+adicionales. signedLabel_negRef usa propext; las otras seis, como máximo
+propext, Classical.choice y Quot.sound.
