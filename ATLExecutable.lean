@@ -848,4 +848,115 @@ theorem programSchema_size {P C : Type} (flip : C → C)
 #print axioms compileProgram_initial
 #print axioms programSchema_size
 
+
+/-- Resolve references into finite states. The fallback is unreachable in
+emitted schemas, by programSchema_below. -/
+def resolveRef {P C : Type} (p : Program P C) (r : Ref) : ProgramState p :=
+  if h : r.index < p.store.next then (⟨r.index, h⟩, r.negative) else initialState p
+
+theorem resolveRef_correct {P C : Type} (p : Program P C) (r : Ref)
+    (hr : r.index < p.store.next) : stateRef (resolveRef p r) = r := by
+  cases r
+  simp_all [resolveRef, stateRef]
+
+/-- Mathematical evaluation of a symbolic schema into an ACG transition.
+Prop-valued input letters require classical evaluation, independently of
+the executable construction of the symbolic records. -/
+open Classical in
+noncomputable def evalWith {P C R Q Agt : Type} (coal : C → Agt → Prop)
+    (target : R → Q) (sigma : P → Prop) : Schema P C R → PosBool (StrategicAtom Q Agt)
+  | .truth b => if b then .top else .bot
+  | .test b p => if signedTruth b (sigma p) then .top else .bot
+  | .silent r => .var (.silent (target r))
+  | .box r A => .var (.box (target r) (coal A))
+  | .diamond r A => .var (.diamond (target r) (coal A))
+  | .conj f g => .and (evalWith coal target sigma f) (evalWith coal target sigma g)
+  | .disj f g => .or (evalWith coal target sigma f) (evalWith coal target sigma g)
+
+theorem evalWith_map {P C R Q T Agt : Type} (coal : C → Agt → Prop)
+    (target : R → Q) (label : Q → T) (sigma : P → Prop) (d : Schema P C R) :
+    mapPosBool (mapAtom label) (evalWith coal target sigma d) =
+      evalWith coal (fun r => label (target r)) sigma d := by
+  induction d with
+  | truth b => cases b <;> rfl
+  | test b p =>
+      classical
+      by_cases h : signedTruth b (sigma p) <;> simp [evalWith, h, mapPosBool]
+  | silent r => rfl
+  | box r A => rfl
+  | diamond r A => rfl
+  | conj f g ihf ihg => simp only [evalWith, mapPosBool, ihf, ihg]
+  | disj f g ihf ihg => simp only [evalWith, mapPosBool, ihf, ihg]
+
+theorem evalWith_agrees_below {P C Q Agt : Type} (coal : C → Agt → Prop)
+    (l₁ l₂ : Ref → Q) (bound : Nat)
+    (h : ∀ r, r.index < bound → l₁ r = l₂ r) (sigma : P → Prop)
+    (d : Schema P C Ref) (hd : schemaBelow bound d) :
+    evalWith coal l₁ sigma d = evalWith coal l₂ sigma d := by
+  induction d with
+  | truth b => rfl
+  | test b p => rfl
+  | silent r => simp only [evalWith, h r hd]
+  | box r A => simp only [evalWith, h r hd]
+  | diamond r A => simp only [evalWith, h r hd]
+  | conj f g ihf ihg => exact congrArg₂ PosBool.and (ihf hd.1) (ihg hd.2)
+  | disj f g ihf ihg => exact congrArg₂ PosBool.or (ihf hd.1) (ihg hd.2)
+
+theorem evalWith_formula {P C R Agt : Type} (coal : C → Agt → Prop)
+    (label : R → Form P Agt) (sigma : P → Prop) (d : Schema P C R) :
+    evalWith coal label sigma d = interpret coal label sigma d := by
+  induction d <;> simp_all [evalWith, interpret]
+
+def programLabel {P C Agt : Type} (coal : C → Agt → Prop)
+    (p : Program P C) (q : ProgramState p) : Form P Agt :=
+  storeLabel coal p.store (stateRef q)
+
+/-- A genuine ACG over the program's finite state type. Only evaluation
+into Prop-valued mathematical letters is noncomputable; the symbolic
+allocator and schemas remain executable. -/
+noncomputable def programACG {P C Agt : Type} (coal : C → Agt → Prop)
+    (flip : C → C) (p : Program P C) : ACG (P → Prop) Agt (ProgramState p) where
+  q0 := initialState p
+  delta q sigma := evalWith coal (resolveRef p) sigma (programSchema flip p q)
+  B q := programAccepting p q = true
+
+theorem programACG_transition {P C Agt : Type} (coal : C → Agt → Prop)
+    (flip : C → C) (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (p : Program P C) (q : ProgramState p) (sigma : P → Prop) :
+    mapPosBool (mapAtom (programLabel coal p)) ((programACG coal flip p).delta q sigma) =
+      deltaSpec (programLabel coal p q) sigma := by
+  change mapPosBool (mapAtom (programLabel coal p))
+      (evalWith coal (resolveRef p) sigma (programSchema flip p q)) = _
+  rw [evalWith_map]
+  have ha : ∀ r, r.index < p.store.next →
+      programLabel coal p (resolveRef p r) = storeLabel coal p.store r := by
+    intro r hr
+    unfold programLabel
+    rw [resolveRef_correct p r hr]
+  rw [evalWith_agrees_below coal _ (storeLabel coal p.store) p.store.next ha sigma
+    _ (programSchema_below flip p q), evalWith_formula]
+  exact programSchema_correct coal flip hflip p q sigma
+
+theorem programACG_buchi {P C Agt : Type} (coal : C → Agt → Prop)
+    (flip : C → C) (p : Program P C) (q : ProgramState p) :
+    (programACG coal flip p).B q ↔ buchiSpec (programLabel coal p q) :=
+  programAccepting_correct coal p q
+
+theorem programACG_initial {P C Agt : Type} (coal : C → Agt → Prop)
+    (flip : C → C) (f : Syntax P C) :
+    programLabel coal (compileProgram f)
+      (programACG coal flip (compileProgram f)).q0 = syntaxMeaning coal f :=
+  compileProgram_initial coal f
+
+theorem programACG_finite {P C : Type} (p : Program P C) :
+    Finite (ProgramState p) := by infer_instance
+
+#print axioms resolveRef_correct
+#print axioms evalWith_map
+#print axioms evalWith_agrees_below
+#print axioms programACG_transition
+#print axioms programACG_buchi
+#print axioms programACG_initial
+#print axioms programACG_finite
+
 end ATLExecutable
