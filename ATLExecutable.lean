@@ -1117,7 +1117,7 @@ theorem build_labelsIn {P C Agt : Type} (coal : C → Agt → Prop)
       have hx := ihf s hs (hK.children _ hf)
       simp only [build, rebase]
       apply pushNode_labelsIn coal K hK _ _ _ hx
-      simpa only [meaning, build_label_root] using hf
+      simpa only [meaning, syntaxMeaning, build_label_root] using hf
   | globally b A f ihf =>
       have hx := ihf s hs (hK.children _ hf)
       let x := build f s
@@ -1128,7 +1128,9 @@ theorem build_labelsIn {P C Agt : Type} (coal : C → Agt → Prop)
           (congrArg (Form.globally b (coal A)) (build_label_root coal f s))
       have hz : LabelsIn coal K z.store := by
         apply pushNode_labelsIn coal K hK _ _ _ hx
-        simpa only [meaning, build_label_root] using hf
+        change K (.globally b (coal A) (storeLabel coal (build f s).store (build f s).root))
+        rw [build_label_root]
+        exact hf
       change LabelsIn coal K (addAuxiliary z b A).store
       apply addAuxiliary_labelsIn coal K hK z b A hz rfl
       rw [hzlabel]
@@ -1167,5 +1169,69 @@ theorem compiled_label_in_closure {P C Agt : Type} (coal : C → Agt → Prop)
 
 #print axioms build_labelsIn
 #print axioms compiled_label_in_closure
+
+/-- The compiled occurrence labels now land in the thesis's finite closure. -/
+def compiledProjection {P C Agt : Type} (coal : C → Agt → Prop)
+    (f : Syntax P C) (q : ProgramState (compileProgram f)) :
+    FormulaState (syntaxMeaning coal f) :=
+  ⟨programLabel coal (compileProgram f) q, compiled_label_in_closure coal f q⟩
+
+theorem mapAtom_compose {Q R T Agt : Type} (m : Q → R) (n : R → T)
+    (d : PosBool (StrategicAtom Q Agt)) :
+    mapPosBool (mapAtom n) (mapPosBool (mapAtom m) d) =
+      mapPosBool (mapAtom (fun q => n (m q))) d := by
+  induction d with
+  | top => rfl
+  | bot => rfl
+  | var a => cases a <;> rfl
+  | and a b iha ihb => simp only [mapPosBool, iha, ihb]
+  | or a b iha ihb => simp only [mapPosBool, iha, ihb]
+
+theorem compiledProjection_transition {P C Agt : Type} (coal : C → Agt → Prop)
+    (flip : C → C) (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (f : Syntax P C) (q : ProgramState (compileProgram f)) (sigma : P → Prop) :
+    mapPosBool (mapAtom (compiledProjection coal f))
+      ((programACG coal flip (compileProgram f)).delta q sigma) =
+      (formulaAutomaton (syntaxMeaning coal f)).delta (compiledProjection coal f q) sigma := by
+  have he : (fun q => formulaTarget (syntaxMeaning coal f)
+      (programLabel coal (compileProgram f) q)) = compiledProjection coal f := by
+    funext q
+    apply Subtype.ext
+    simp only [formulaTarget, dif_pos (compiled_label_in_closure coal f q), compiledProjection]
+  have ht := congrArg (mapPosBool (mapAtom (formulaTarget (syntaxMeaning coal f))))
+    (programACG_transition coal flip hflip (compileProgram f) q sigma)
+  rw [mapAtom_compose, he] at ht
+  exact ht
+
+theorem compiled_run_to_closure {P C Agt S : Type}
+    (coal : C → Agt → Prop) (flip : C → C)
+    (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (f : Syntax P C) (G : CGS P Agt S) (q : ProgramState (compileProgram f)) (s : S)
+    (h : AcceptsCGSByRunFrom G (programACG coal flip (compileProgram f)) q s) :
+    AcceptsCGSByRunFrom G (formulaAutomaton (syntaxMeaning coal f))
+      (compiledProjection coal f q) s :=
+  accepts_map G _ _ (compiledProjection coal f)
+    (compiledProjection_transition coal flip hflip f)
+    (fun i hi => (programACG_buchi coal flip (compileProgram f) i).mp hi) q s h
+
+/-- Soundness of the new occurrence constructor follows from the already
+verified finite formula automaton, without changing ATL semantics. -/
+theorem compiled_run_sound {P C Agt S : Type} [Finite Agt]
+    (coal : C → Agt → Prop) (flip : C → C)
+    (hflip : ∀ A, coal (flip A) = complement (coal A))
+    (f : Syntax P C) (G : CGS P Agt S) (s : S)
+    (h : AcceptsCGSByRunFrom G (programACG coal flip (compileProgram f))
+      (programACG coal flip (compileProgram f)).q0 s) :
+    Holds G s (syntaxMeaning coal f) := by
+  have hp := compiled_run_to_closure coal flip hflip f G _ s h
+  have hs := (formulaAutomaton_correct G (syntaxMeaning coal f) _ s).mp hp
+  change Holds G s (programLabel coal (compileProgram f)
+    (programACG coal flip (compileProgram f)).q0) at hs
+  rw [programACG_initial] at hs
+  exact hs
+
+#print axioms compiledProjection_transition
+#print axioms compiled_run_to_closure
+#print axioms compiled_run_sound
 
 end ATLExecutable
