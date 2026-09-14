@@ -39,8 +39,10 @@ está cerrado por formula_indexed_run_iff, mediante transporte en ambas
 direcciones. formula_compile_accepts_iff enuncia el teorema directamente
 sobre el autómata de fórmulas de la clausura declarativa.
 
-Pendientes: alinear las demostraciones escritas del LaTeX con los argumentos
-verificados y decidir el tratamiento de los lemas adicionales que estos evitan;
+La pasada LaTeX acordada está cerrada en v0.25: se conservan pruebas escritas
+alternativas, justificadas y distinguidas de los lemas formalizados literalmente.
+
+Pendientes: constructor ejecutable global y su enlace con la semántica;
 tratamiento del material y axiomas heredados fuera de las pruebas auditadas;
 y demostración algorítmica del tiempo de construcción O(|f|).
 La cota lineal de estados no sustituye esa demostración temporal.
@@ -52,7 +54,7 @@ deben leerse junto con las etapas posteriores que los resuelven.
 
 ## Referencia y alcance
 
-La referencia matemática acordada es MAIN_REVISADO.tex, revisión v0.19,
+La referencia matemática acordada es MAIN_REVISADO.tex, revisión v0.25,
 incluida en TESIS_REVISION_v01.zip. El PDF antiguo no es la referencia de las
 pruebas de soundness y completeness. Este registro no sustituye el LaTeX ni
 afirma que toda la tesis esté formalizada.
@@ -2351,3 +2353,37 @@ matemáticos heredados. relabelRun_accepting no depende de axiomas;
 las otras 12 usan propext, Classical.choice y Quot.sound.
 El único ajuste de elaboración explicitó los índices de la raíz antes
 de simplificar stateIndex; no se modificaron los enunciados ni hipótesis.
+
+## Constructor ejecutable: primer bloque local (14 de septiembre)
+
+La pasada LaTeX acordada llegó a MAIN_REVISADO.tex v0.25. Se conservaron
+las pruebas escritas con aclaraciones sobre las alternativas usadas en Lean.
+Future Work se limitó a contexto ilustrativo contrastado. No se certifican
+el Python histórico ni sus experimentos, ni cada lema escrito literalmente.
+
+ATLExecutable.lean introduce Node (un constructor con referencias) y Schema
+(transiciones simbólicas, incluidos tests literales sin enumerar letras).
+emit y acceptingBit son definiciones ejecutables; interpret es la
+interpretación matemática Prop-valuada y por eso usa lógica clásica.
+
+- emit_correct: interpretación del esquema = deltaSpec, suponiendo los
+  contratos de complemento de coaliciones, negación de referencias y etiqueta
+  de la referencia propia. El futuro asignador debe establecerlos.
+- acceptingBit_correct: el bit emitido coincide con buchiSpec.
+- emit_size_le: cada esquema tiene a lo sumo cinco nodos de expresión.
+
+No se ha construido aún el asignador global ni un ACG ejecutable completo.
+Las funciones de complemento y referencia negativa son parámetros; su
+implementación y costes deben fijarse. La cota local cuenta registros,
+no operaciones RAM. Próximo bloque: referencias por ocurrencias, asignación
+de registros y validez de todos los destinos, antes del enlace global de
+lenguajes y de la prueba de coste.
+
+
+Validación: GitHub Actions run 34820150230, commit
+d10e3639cae8d53c35483c5222d640283c2088a3, lake build correcto (750 tareas).
+emit_size_le y acceptingBit_correct dependen solo de propext;
+emit_correct de propext, Classical.choice y Quot.sound.
+Sin sorryAx ni axiomas matemáticos adicionales en estas tres pruebas.
+Las dos igualdades de ejemplo reducen por rfl. No se afirma O(n) de tiempo
+para un compilador completo a partir de este bloque.
