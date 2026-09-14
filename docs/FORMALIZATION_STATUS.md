@@ -2736,3 +2736,39 @@ https://github.com/david-arruga/ATL-LEAN/actions/runs/34830662772
 Trabajo 103932974664: lake build correcto (750 tareas).
 Las trece auditorías nuevas no contienen sorryAx ni axiomas matemáticos
 adicionales; usan como máximo propext, Classical.choice y Quot.sound.
+
+## Constructor ejecutable: emisión completa sin consultas repetidas
+
+Entry materializa un estado firmado, su esquema y su bit de aceptación.
+emitRows recorre una vez la lista inversa de registros, recupera el
+identificador con el contador next y emite ambas polaridades mediante cons.
+No llama a lookupRow/baseNode, no concatena listas, no calcula su longitud
+durante la emisión y no enumera letras del alfabeto.
+programTable aplica ese recorrido al almacén del programa.
+
+emitRows_contains y emitRows_members establecen la correspondencia en ambos
+sentidos entre registros originales y entradas emitidas.
+programTable_record_correct garantiza, para cada ProgramState, una entrada
+cuyo esquema y aceptación son exactamente programSchema/programAccepting.
+programTable_all_correct prueba para toda entrada sus límites, destinos,
+interpretación deltaSpec y condición buchiSpec; no hay entradas fuera de
+esas garantías.
+
+emitRows_length y programTable_length dan dos entradas por par.
+emitRows_schemaSize acota a diez nodos de esquema por par.
+compileInput_table_size da, sobre la entrada general:
+longitud de tabla ≤4*inputNodeCount y tamaño agregado de esquemas
+≤20*inputNodeCount. Son medidas de registros/nodos, no de bytes del
+contenido de proposiciones o coaliciones ni de pasos de máquina.
+
+Este bloque aporta un algoritmo concreto de emisión completa compatible
+con la semántica verificada y evita generar la salida mediante consultas
+repetidas en la lista. Sigue pendiente instrumentar y justificar un modelo
+de costes para normalización, asignación y emisión, y fijar sus supuestos
+de representación. Todavía no se presenta un teorema temporal O(n).
+
+Validación: commit 5adcf333d167b97e545a0704cb91b84d5fe29f52,
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34831814598
+Trabajo 103936649105: lake build correcto (750 tareas).
+Las ocho auditorías nuevas no contienen sorryAx ni axiomas matemáticos
+adicionales; usan como máximo propext, Classical.choice y Quot.sound.
