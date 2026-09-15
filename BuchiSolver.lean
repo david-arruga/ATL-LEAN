@@ -291,7 +291,7 @@ theorem ranked_predecessor (G : FiniteArena n) (K U : Finset (Fin n))
     rw [hr] at hs
     exact False.elim (hnot (Finset.mem_inter.mp hs).1)
   | succ t =>
-    refine ⟨t, hr, ?_⟩
+    refine ⟨t, rfl, ?_⟩
     rw [hr] at hs
     rcases Finset.mem_union.mp hs with hold | hp
     · have hl := entryRank_le G K U i v t hold
