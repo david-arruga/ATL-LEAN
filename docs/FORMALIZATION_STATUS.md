@@ -2891,3 +2891,38 @@ Siguiente obligación: progreso/rangos dentro del atractor para alcanzar U,
 después eliminación Büchi y corrección de las regiones calculadas. La
 política probada aquí es un testigo matemático de existencia; no se presenta
 todavía como una rutina ejecutable de extracción de estrategias.
+
+
+## Solver finito — rangos y alcance del objetivo
+
+stage define las aproximaciones finitas del atractor desde U ∩ K.
+mem_attractor_iff_stage prueba que pertenecer al atractor ejecutable equivale
+a entrar en alguna de esas etapas. entryRank es la primera etapa de entrada;
+fuera del atractor su valor por defecto no tiene significado de distancia.
+
+ranked_predecessor identifica la etapa precedente de todo vértice del
+atractor que todavía no está en U. reachability_policy obtiene una única
+política posicional legal en K: en posiciones del jugador atraído elige un
+sucesor de rango estrictamente menor; en posiciones del adversario TODOS
+los sucesores internos tienen rango menor, mientras no se haya alcanzado U.
+
+reaches_target demuestra que toda partida legal que permanece en K,
+comienza en el atractor y respeta esa política alcanza U en un tiempo
+t ≤ entryRank del vértice inicial. No exige cooperación del adversario.
+Junto con avoidance_forever, se tienen las dos direcciones operacionales
+del atractor relativo a una subarena total.
+
+entryRank y las políticas son herramientas matemáticas no computables
+por elección clásica; no se presenta un extractor ejecutable de estrategias
+ni una cota de tiempo del algoritmo de atractor. Llegar una vez a U tampoco
+demuestra por sí solo la condición Büchi de visitas infinitas. Pendientes:
+eliminación Büchi y corrección de sus regiones, refinamiento eficiente,
+arena finita del ACG y composición con el compilador.
+
+Validación: commit b90ba613b918b0e603d8659a6db0fff12626951c,
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34961022032
+Trabajo 104354362776: lake build correcto (752 tareas).
+mem_attractor_iff_stage, reachability_policy y reaches_target dependen solo
+de propext, Classical.choice y Quot.sound; sin sorryAx ni axiomas nuevos.
+Se corrigió una igualdad tras separar casos del rango, sin modificar
+enunciados ni hipótesis. No se modifican ATL, Python ni LaTeX.
