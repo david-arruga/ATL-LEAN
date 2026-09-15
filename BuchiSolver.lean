@@ -209,6 +209,181 @@ theorem avoidance_forever (G : FiniteArena n) (K U : Finset (Fin n))
   intro t
   exact ⟨hout t, fun hu => hout t ((attractor_correct G K U i hU).1 hu)⟩
 
+/- Finite approximation stages and least-entry ranks. -/
+def stage (G : FiniteArena n) (K U : Finset (Fin n)) (i : Bool) :
+    Nat → Finset (Fin n)
+  | 0 => U ∩ K
+  | t + 1 => step G K i (stage G K U i t)
+
+theorem stage_mono (G : FiniteArena n) (K U : Finset (Fin n)) (i : Bool)
+    {s t : Nat} (h : s ≤ t) : stage G K U i s ⊆ stage G K U i t := by
+  induction h with
+  | refl => exact Finset.Subset.refl _
+  | @step t h ih => exact ih.trans (subset_step G K (stage G K U i t) i)
+
+theorem stage_subset_attractor (G : FiniteArena n) (K U : Finset (Fin n))
+    (i : Bool) (hU : U ⊆ K) (t : Nat) :
+    stage G K U i t ⊆ attractor G K i U := by
+  induction t with
+  | zero => exact Finset.inter_subset_left.trans (attractor_correct G K U i hU).1
+  | succ t ih =>
+    have h := step_mono G K (stage G K U i t) (attractor G K i U) i ih
+    simpa only [stage, (attractor_correct G K U i hU).2.2.1] using h
+
+noncomputable def entryRank (G : FiniteArena n) (K U : Finset (Fin n))
+    (i : Bool) (v : Fin n) : Nat := by
+  classical
+  exact if h : ∃ t, v ∈ stage G K U i t then Nat.find h else 0
+
+theorem entryRank_spec (G : FiniteArena n) (K U : Finset (Fin n))
+    (i : Bool) (v : Fin n) (h : ∃ t, v ∈ stage G K U i t) :
+    v ∈ stage G K U i (entryRank G K U i v) := by
+  classical
+  simp only [entryRank, dif_pos h]
+  exact Nat.find_spec h
+
+theorem entryRank_le (G : FiniteArena n) (K U : Finset (Fin n))
+    (i : Bool) (v : Fin n) (t : Nat) (h : v ∈ stage G K U i t) :
+    entryRank G K U i v ≤ t := by
+  classical
+  have hex : ∃ t, v ∈ stage G K U i t := ⟨t, h⟩
+  simp only [entryRank, dif_pos hex]
+  exact Nat.find_min' hex h
+
+/-- Leastness of the executable closure connects it to finite stages.
+Finiteness supplies a common stage for every vertex having some stage. -/
+theorem mem_attractor_iff_stage (G : FiniteArena n) (K U : Finset (Fin n))
+    (i : Bool) (hU : U ⊆ K) (v : Fin n) :
+    v ∈ attractor G K i U ↔ ∃ t, v ∈ stage G K U i t := by
+  classical
+  let S : Finset (Fin n) := Finset.univ.filter fun w => ∃ t, w ∈ stage G K U i t
+  let bound := Finset.univ.sup (entryRank G K U i)
+  have hs (w : Fin n) : w ∈ S ↔ ∃ t, w ∈ stage G K U i t := by
+    simp only [S, Finset.mem_filter, Finset.mem_univ, true_and]
+  have hbound : S ⊆ stage G K U i bound := by
+    intro w hw
+    have hr := entryRank_spec G K U i w ((hs w).mp hw)
+    have hn : entryRank G K U i w ≤ bound := Finset.le_sup (Finset.mem_univ w)
+    exact stage_mono G K U i hn hr
+  have hu : U ⊆ S := by
+    intro w hw
+    exact (hs w).mpr ⟨0, Finset.mem_inter.mpr ⟨hw, hU hw⟩⟩
+  have hc : pre G K i S ⊆ S := by
+    intro w hw
+    have hp := pre_mono G K S (stage G K U i bound) i hbound hw
+    apply (hs w).mpr
+    exact ⟨bound + 1, Finset.mem_union_right _ hp⟩
+  constructor
+  · intro hv
+    exact (hs v).mp ((attractor_correct G K U i hU).2.2.2 S hu
+      ((step_eq_iff G K S i).mpr hc) hv)
+  · rintro ⟨t, ht⟩
+    exact stage_subset_attractor G K U i hU t ht
+
+/-- Every non-target attractor vertex has a lower-rank predecessor witness. -/
+theorem ranked_predecessor (G : FiniteArena n) (K U : Finset (Fin n))
+    (i : Bool) (hU : U ⊆ K) (v : Fin n)
+    (hv : v ∈ attractor G K i U) (hnot : v ∉ U) :
+    ∃ t, entryRank G K U i v = t + 1 ∧ v ∈ pre G K i (stage G K U i t) := by
+  have hs := entryRank_spec G K U i v ((mem_attractor_iff_stage G K U i hU v).mp hv)
+  cases hr : entryRank G K U i v with
+  | zero =>
+    rw [hr] at hs
+    exact False.elim (hnot (Finset.mem_inter.mp hs).1)
+  | succ t =>
+    refine ⟨t, hr, ?_⟩
+    rw [hr] at hs
+    rcases Finset.mem_union.mp hs with hold | hp
+    · have hl := entryRank_le G K U i v t hold
+      omega
+    · exact hp
+
+/-- Uniform positional choices with strict rank descent until the first target visit. -/
+theorem reachability_policy (G : FiniteArena n) (K U : Finset (Fin n))
+    (i : Bool) (hK : TotalOn G K) (hU : U ⊆ K) :
+    ∃ sigma : MemorylessStrategy (Fin n),
+      (∀ v ∈ K, sigma v ∈ G.succ v ∧ sigma v ∈ K) ∧
+      (∀ v ∈ attractor G K i U, v ∉ U → G.owner v = i →
+        sigma v ∈ attractor G K i U ∧
+        entryRank G K U i (sigma v) < entryRank G K U i v) ∧
+      (∀ v ∈ attractor G K i U, v ∉ U → G.owner v ≠ i →
+        ∀ w ∈ G.succ v, w ∈ K → w ∈ attractor G K i U ∧
+          entryRank G K U i w < entryRank G K U i v) := by
+  classical
+  have owned (v : Fin n) (hv : v ∈ attractor G K i U) (hu : v ∉ U)
+      (ho : G.owner v = i) : ∃ w, w ∈ G.succ v ∧ w ∈ K ∧
+        w ∈ attractor G K i U ∧ entryRank G K U i w < entryRank G K U i v := by
+    obtain ⟨t, hr, hp⟩ := ranked_predecessor G K U i hU v hv hu
+    simp only [pre, Finset.mem_filter, if_pos ho] at hp
+    obtain ⟨w, hw⟩ := hp.2
+    obtain ⟨hwlocal, hwstage⟩ := Finset.mem_inter.mp hw
+    have hl := entryRank_le G K U i w t hwstage
+    exact ⟨w, (Finset.mem_inter.mp hwlocal).1, (Finset.mem_inter.mp hwlocal).2,
+      stage_subset_attractor G K U i hU t hwstage, by omega⟩
+  have choices (v : Fin n) : ∃ w, w ∈ G.succ v ∧ (v ∈ K → w ∈ K) ∧
+      (v ∈ attractor G K i U → v ∉ U → G.owner v = i →
+        w ∈ attractor G K i U ∧ entryRank G K U i w < entryRank G K U i v) := by
+    by_cases hh : v ∈ attractor G K i U ∧ v ∉ U ∧ G.owner v = i
+    · obtain ⟨w, he, hk, ha, hr⟩ := owned v hh.1 hh.2.1 hh.2.2
+      exact ⟨w, he, fun _ => hk, fun _ _ _ => ⟨ha, hr⟩⟩
+    · by_cases hk : v ∈ K
+      · obtain ⟨w, he, hw⟩ := hK v hk
+        exact ⟨w, he, fun _ => hw, fun ha hu ho => False.elim (hh ⟨ha, hu, ho⟩)⟩
+      · obtain ⟨w, he⟩ := G.total v
+        exact ⟨w, he, fun h => False.elim (hk h),
+          fun ha hu ho => False.elim (hh ⟨ha, hu, ho⟩)⟩
+  let sigma : MemorylessStrategy (Fin n) := fun v => Classical.choose (choices v)
+  have hc (v : Fin n) := Classical.choose_spec (choices v)
+  refine ⟨sigma, (fun v hv => ⟨(hc v).1, (hc v).2.1 hv⟩),
+    (fun v hv hu ho => (hc v).2.2 hv hu ho), ?_⟩
+  intro v hv hu ho w he hk
+  obtain ⟨t, hr, hp⟩ := ranked_predecessor G K U i hU v hv hu
+  simp only [pre, Finset.mem_filter, if_neg ho] at hp
+  have hwstage := hp.2 (Finset.mem_inter.mpr ⟨he, hk⟩)
+  have hl := entryRank_le G K U i w t hwstage
+  exact ⟨stage_subset_attractor G K U i hU t hwstage, by omega⟩
+
+/-- Every compatible play in K hits U within its initial least-entry rank.
+After that first visit, no assertion that U or the attractor is invariant is made. -/
+theorem reaches_target (G : FiniteArena n) (K U : Finset (Fin n))
+    (i : Bool) (hK : TotalOn G K) (hU : U ⊆ K) :
+    ∃ sigma : MemorylessStrategy (Fin n),
+      (∀ v ∈ K, sigma v ∈ G.succ v ∧ sigma v ∈ K) ∧
+      ∀ rho : GamePlay (Fin n), validPlay G.toArena rho →
+        (∀ t, rho t ∈ K) → rho 0 ∈ attractor G K i U →
+        (∀ t, G.owner (rho t) = i → rho (t + 1) = sigma (rho t)) →
+        ∃ t, t ≤ entryRank G K U i (rho 0) ∧ rho t ∈ U := by
+  classical
+  obtain ⟨sigma, hlegal, hown, hopp⟩ := reachability_policy G K U i hK hU
+  refine ⟨sigma, hlegal, ?_⟩
+  intro rho hplay hinside hstart hfollow
+  by_contra hfail
+  have hbad (t : Nat) (ht : t ≤ entryRank G K U i (rho 0)) : rho t ∉ U :=
+    fun hu => hfail ⟨t, ht, hu⟩
+  have progress (t : Nat) (ht : t ≤ entryRank G K U i (rho 0) + 1) :
+      rho t ∈ attractor G K i U ∧
+      entryRank G K U i (rho t) + t ≤ entryRank G K U i (rho 0) := by
+    revert ht
+    induction t with
+    | zero => intro ht; exact ⟨hstart, by omega⟩
+    | succ t ih =>
+      intro ht
+      have prev := ih (by omega)
+      have hu := hbad t (by omega)
+      have next : rho (t+1) ∈ attractor G K i U ∧
+          entryRank G K U i (rho (t+1)) < entryRank G K U i (rho t) := by
+        by_cases ho : G.owner (rho t) = i
+        · rw [hfollow t ho]
+          exact hown (rho t) prev.1 hu ho
+        · exact hopp (rho t) prev.1 hu ho (rho (t+1)) (hplay t) (hinside (t+1))
+      exact ⟨next.1, by omega⟩
+  have impossible := (progress (entryRank G K U i (rho 0) + 1) (by omega)).2
+  omega
+
+#print axioms mem_attractor_iff_stage
+#print axioms reachability_policy
+#print axioms reaches_target
+
 #print axioms complement_total
 #print axioms avoidance_forever
 #print axioms attractor_correct
