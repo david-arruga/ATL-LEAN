@@ -380,6 +380,141 @@ theorem reaches_target (G : FiniteArena n) (K U : Finset (Fin n))
   have impossible := (progress (entryRank G K U i (rho 0) + 1) (by omega)).2
   omega
 
+/- Büchi elimination: structural invariants and the retained winning region. -/
+
+/-- Reject has no ORIGINAL edge leaving K. TotalOn alone is insufficient. -/
+def RejectClosed (G : FiniteArena n) (K : Finset (Fin n)) : Prop :=
+  ∀ v ∈ K, G.owner v = false → ∀ w ∈ G.succ v, w ∈ K
+
+def deficient (G : FiniteArena n) (B K : Finset (Fin n)) : Finset (Fin n) :=
+  K \ attractor G K true (B ∩ K)
+
+def removal (G : FiniteArena n) (B K : Finset (Fin n)) : Finset (Fin n) :=
+  attractor G K false (deficient G B K)
+
+theorem deficient_subset (G : FiniteArena n) (B K : Finset (Fin n)) :
+    deficient G B K ⊆ K := Finset.sdiff_subset
+
+theorem removal_subset (G : FiniteArena n) (B K : Finset (Fin n)) :
+    removal G B K ⊆ K :=
+  (attractor_correct G K (deficient G B K) false (deficient_subset G B K)).2.1
+
+theorem reduced_total (G : FiniteArena n) (B K : Finset (Fin n))
+    (hK : TotalOn G K) : TotalOn G (K \ removal G B K) :=
+  complement_total G K (deficient G B K) false hK (deficient_subset G B K)
+
+theorem reduced_rejectClosed (G : FiniteArena n) (B K : Finset (Fin n))
+    (hK : RejectClosed G K) : RejectClosed G (K \ removal G B K) := by
+  intro v hv ho w he
+  obtain ⟨hvK, hvR⟩ := Finset.mem_sdiff.mp hv
+  have hw := hK v hvK ho w he
+  exact Finset.mem_sdiff.mpr ⟨hw,
+    outside_owner_successor G K (deficient G B K) false (deficient_subset G B K)
+      v w hvK hvR ho he hw⟩
+
+theorem reduction_decreases (G : FiniteArena n) (B K : Finset (Fin n))
+    (hR : removal G B K ≠ ∅) : (K \ removal G B K).card < K.card := by
+  apply Finset.card_lt_card
+  apply Finset.ssubset_iff_subset_ne.mpr
+  refine ⟨Finset.sdiff_subset, ?_⟩
+  intro heq
+  obtain ⟨v, hv⟩ := Finset.nonempty_iff_ne_empty.mpr hR
+  have hk := removal_subset G B K hv
+  have hin : v ∈ K \ removal G B K := by rw [heq]; exact hk
+  exact (Finset.mem_sdiff.mp hin).2 hv
+
+theorem terminal_attractor (G : FiniteArena n) (B K : Finset (Fin n))
+    (hR : removal G B K = ∅) : attractor G K true (B ∩ K) = K := by
+  apply Finset.Subset.antisymm
+  · exact (attractor_correct G K (B ∩ K) true Finset.inter_subset_right).2.1
+  · intro v hv
+    by_contra ha
+    have hd : v ∈ deficient G B K := Finset.mem_sdiff.mpr ⟨hv, ha⟩
+    have hr := (attractor_correct G K (deficient G B K) false
+      (deficient_subset G B K)).1 hd
+    change v ∈ removal G B K at hr
+    rw [hR] at hr
+    exact Finset.notMem_empty v hr
+
+/-- Reference elimination, with certified structural invariants and termination.
+The proof of Reject victory in removed layers is a separate obligation. -/
+def eliminate (G : FiniteArena n) (B K : Finset (Fin n))
+    (hK : TotalOn G K) (hC : RejectClosed G K) :
+    {W : Finset (Fin n) // W ⊆ K ∧ TotalOn G W ∧ RejectClosed G W ∧
+      attractor G W true (B ∩ W) = W} :=
+  if hR : removal G B K = ∅ then
+    ⟨K, Finset.Subset.refl _, hK, hC, terminal_attractor G B K hR⟩
+  else
+    let r := eliminate G B (K \ removal G B K)
+      (reduced_total G B K hK) (reduced_rejectClosed G B K hC)
+    ⟨r.val, r.property.1.trans Finset.sdiff_subset, r.property.2⟩
+termination_by K.card
+decreasing_by exact reduction_decreases G B K hR
+
+theorem totalOn_univ (G : FiniteArena n) : TotalOn G Finset.univ := by
+  intro v _
+  obtain ⟨w, hw⟩ := G.total v
+  exact ⟨w, hw, Finset.mem_univ w⟩
+
+theorem rejectClosed_univ (G : FiniteArena n) : RejectClosed G Finset.univ :=
+  fun _ _ _ w _ => Finset.mem_univ w
+
+def retained (G : FiniteArena n) (B : Finset (Fin n)) : Finset (Fin n) :=
+  (eliminate G B Finset.univ (totalOn_univ G) (rejectClosed_univ G)).val
+
+theorem retained_invariants (G : FiniteArena n) (B : Finset (Fin n)) :
+    TotalOn G (retained G B) ∧ RejectClosed G (retained G B) ∧
+      attractor G (retained G B) true (B ∩ retained G B) = retained G B :=
+  (eliminate G B Finset.univ (totalOn_univ G) (rejectClosed_univ G)).property.2
+
+/-- A terminal region yields a progress certificate in the ORIGINAL arena.
+RejectClosed removes the assumption that an adversary voluntarily stays in K. -/
+noncomputable def terminalCertificate (G : FiniteArena n) (B K : Finset (Fin n))
+    (hK : TotalOn G K) (hC : RejectClosed G K)
+    (hA : attractor G K true (B ∩ K) = K) :
+    BuchiProgress.Certificate G.toArena (fun v => v ∈ B) := by
+  classical
+  let sigma := Classical.choose (reachability_policy G K (B ∩ K) true hK
+    Finset.inter_subset_right)
+  have hs := Classical.choose_spec (reachability_policy G K (B ∩ K) true hK
+    Finset.inter_subset_right)
+  refine ⟨(fun v => v ∈ K), entryRank G K (B ∩ K) true, ?_, ?_⟩
+  · intro v hv ho
+    refine ⟨sigma v, (hs.1 v hv).1, (hs.1 v hv).2, ?_⟩
+    intro hb
+    have ha : v ∈ attractor G K true (B ∩ K) := by rw [hA]; exact hv
+    exact (hs.2.1 v ha (fun hu => hb (Finset.mem_inter.mp hu).1) ho).2
+  · intro v w hv ho he
+    have hw := hC v hv ho w he
+    refine ⟨hw, ?_⟩
+    intro hb
+    have ha : v ∈ attractor G K true (B ∩ K) := by rw [hA]; exact hv
+    have howner : G.owner v ≠ true := by
+      change G.owner v = false at ho
+      simp only [ho, Bool.false_eq_true, not_false_eq_true]
+    exact (hs.2.2 v ha (fun hu => hb (Finset.mem_inter.mp hu).1)
+      howner w he hw).2
+
+/-- ONE memoryless strategy wins globally from every retained vertex. -/
+theorem retained_wins (G : FiniteArena n) (B : Finset (Fin n)) :
+    ∃ sigma : MemorylessStrategy (Fin n), ∀ v ∈ retained G B,
+      WinningStrategyAcc (buchiGame G.toArena (fun w => w ∈ B)) sigma v := by
+  let h := retained_invariants G B
+  let c := terminalCertificate G B (retained G B) h.1 h.2.1 h.2.2
+  exact ⟨c.strategy, fun v hv => c.wins v hv⟩
+
+theorem retained_subset_winning (G : FiniteArena n) (B : Finset (Fin n))
+    (v : Fin n) (hv : v ∈ retained G B) :
+    WinningRegionAcc (buchiGame G.toArena (fun w => w ∈ B)) v := by
+  obtain ⟨sigma, hs⟩ := retained_wins G B
+  exact ⟨sigma, hs v hv⟩
+
+#print axioms reduced_rejectClosed
+#print axioms reduction_decreases
+#print axioms retained_invariants
+#print axioms retained_wins
+#print axioms retained_subset_winning
+
 #print axioms mem_attractor_iff_stage
 #print axioms reachability_policy
 #print axioms reaches_target
