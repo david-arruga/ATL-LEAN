@@ -1,6 +1,5 @@
 import Games
 import Mathlib.Data.Finset.Card
-import Mathlib.Tactic
 
 /-! Finite executable attractors. This is a reference fixed-point algorithm,
 not yet the queue implementation or the Büchi elimination solver. -/
