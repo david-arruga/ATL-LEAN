@@ -2860,3 +2860,34 @@ Las auditorías de attractor_correct y remaining_decreases solo muestran
 propext, Classical.choice y Quot.sound; no sorryAx ni axiomas nuevos.
 Se corrigió una importación demasiado amplia que colisionaba con Path de ATL;
 no se modificaron los enunciados para eludir la comprobación.
+
+## Solver finito — complemento y evitación del atractor
+
+TotalOn expresa totalidad en la subarena actual y totalOn_iff_subArena
+la conecta con SubArena de Games.lean. La totalidad global no se sustituye
+por una suposición injustificada de totalidad de cualquier subconjunto.
+
+outside_owner_successor: fuera del atractor del jugador i, todos sus
+sucesores internos siguen fuera. outside_opponent_successor: en una
+posición del adversario fuera del atractor existe un sucesor interno fuera.
+complement_total: K menos el atractor es una subarena total si K lo era.
+
+avoidance_policy construye una política posicional uniforme, legal dentro
+de K, que elige fuera del atractor en las posiciones del adversario que
+están fuera. avoidance_forever prueba que TODA partida legal que permanece
+en K, empieza fuera y respeta esas elecciones evita el atractor y U para
+siempre. El otro jugador solo está restringido por legalidad en K. No se
+afirma que este argumento prohíba salidas de K en el juego original; esas
+salidas requieren los invariantes de capas eliminadas del solver.
+
+Validación: commit 25e75e150aa1594359ebe0801ebb67e1fca1d6d2,
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34959331625
+Trabajo 104348901387: lake build correcto (752 tareas).
+complement_total y avoidance_forever usan solo propext, Classical.choice
+y Quot.sound; sin sorryAx ni axiomas matemáticos adicionales.
+No se modifican el constructor ATL, Python ni LaTeX.
+
+Siguiente obligación: progreso/rangos dentro del atractor para alcanzar U,
+después eliminación Büchi y corrección de las regiones calculadas. La
+política probada aquí es un testigo matemático de existencia; no se presenta
+todavía como una rutina ejecutable de extracción de estrategias.
