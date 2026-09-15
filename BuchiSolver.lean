@@ -104,6 +104,113 @@ theorem step_eq_iff (G : FiniteArena n) (K X : Finset (Fin n)) (i : Bool) :
     step G K i X = X ↔ pre G K i X ⊆ X := by
   simp only [step, Finset.union_eq_left]
 
+/-- Totality in the current subarena; global totality alone does not imply it. -/
+def TotalOn (G : FiniteArena n) (K : Finset (Fin n)) : Prop :=
+  ∀ v ∈ K, ∃ w, w ∈ G.succ v ∧ w ∈ K
+
+theorem totalOn_iff_subArena (G : FiniteArena n) (K : Finset (Fin n)) :
+    TotalOn G K ↔ SubArena G.toArena (fun v => v ∈ K) := by
+  constructor
+  · intro h v hv
+    obtain ⟨w, he, hk⟩ := h v hv
+    exact ⟨w, hk, he⟩
+  · intro h v hv
+    obtain ⟨w, hk, he⟩ := h v hv
+    exact ⟨w, he, hk⟩
+
+theorem outside_owner_successor (G : FiniteArena n) (K U : Finset (Fin n))
+    (i : Bool) (hU : U ⊆ K) (v w : Fin n) (hv : v ∈ K)
+    (hout : v ∉ attractor G K i U) (ho : G.owner v = i)
+    (he : w ∈ G.succ v) (hw : w ∈ K) : w ∉ attractor G K i U := by
+  intro hwa
+  have hc := (step_eq_iff G K (attractor G K i U) i).mp
+    (attractor_correct G K U i hU).2.2.1
+  apply hout (hc ?_)
+  simp only [pre, Finset.mem_filter, if_pos ho]
+  exact ⟨hv, ⟨w, Finset.mem_inter.mpr ⟨Finset.mem_inter.mpr ⟨he, hw⟩, hwa⟩⟩⟩
+
+theorem outside_opponent_successor (G : FiniteArena n) (K U : Finset (Fin n))
+    (i : Bool) (hU : U ⊆ K) (v : Fin n) (hv : v ∈ K)
+    (hout : v ∉ attractor G K i U) (ho : G.owner v ≠ i) :
+    ∃ w, w ∈ G.succ v ∧ w ∈ K ∧ w ∉ attractor G K i U := by
+  classical
+  by_contra hnone
+  have hall : G.succ v ∩ K ⊆ attractor G K i U := by
+    intro w hw
+    by_contra hwa
+    exact hnone ⟨w, (Finset.mem_inter.mp hw).1, (Finset.mem_inter.mp hw).2, hwa⟩
+  have hc := (step_eq_iff G K (attractor G K i U) i).mp
+    (attractor_correct G K U i hU).2.2.1
+  apply hout (hc ?_)
+  simp only [pre, Finset.mem_filter, if_neg ho]
+  exact ⟨hv, hall⟩
+
+theorem complement_total (G : FiniteArena n) (K U : Finset (Fin n))
+    (i : Bool) (hK : TotalOn G K) (hU : U ⊆ K) :
+    TotalOn G (K \ attractor G K i U) := by
+  intro v hv
+  obtain ⟨hvK, hvA⟩ := Finset.mem_sdiff.mp hv
+  by_cases ho : G.owner v = i
+  · obtain ⟨w, he, hw⟩ := hK v hvK
+    exact ⟨w, he, Finset.mem_sdiff.mpr
+      ⟨hw, outside_owner_successor G K U i hU v w hvK hvA ho he hw⟩⟩
+  · obtain ⟨w, he, hw, ha⟩ := outside_opponent_successor G K U i hU v hvK hvA ho
+    exact ⟨w, he, Finset.mem_sdiff.mpr ⟨hw, ha⟩⟩
+
+/-- One positional policy is legal on K and avoids the attractor at all
+opponent-owned vertices outside it. Outside K its values are irrelevant. -/
+theorem avoidance_policy (G : FiniteArena n) (K U : Finset (Fin n))
+    (i : Bool) (hK : TotalOn G K) (hU : U ⊆ K) :
+    ∃ tau : MemorylessStrategy (Fin n),
+      (∀ v ∈ K, tau v ∈ G.succ v ∧ tau v ∈ K) ∧
+      (∀ v ∈ K, G.owner v ≠ i → v ∉ attractor G K i U →
+        tau v ∉ attractor G K i U) := by
+  classical
+  have choices (v : Fin n) : ∃ w, w ∈ G.succ v ∧ (v ∈ K → w ∈ K) ∧
+      (v ∈ K → G.owner v ≠ i → v ∉ attractor G K i U →
+        w ∉ attractor G K i U) := by
+    by_cases hv : v ∈ K
+    · by_cases hh : G.owner v ≠ i ∧ v ∉ attractor G K i U
+      · obtain ⟨w, he, hw, ha⟩ := outside_opponent_successor G K U i hU v hv hh.2 hh.1
+        exact ⟨w, he, fun _ => hw, fun _ _ _ => ha⟩
+      · obtain ⟨w, he, hw⟩ := hK v hv
+        exact ⟨w, he, fun _ => hw, fun _ ho ha => False.elim (hh ⟨ho, ha⟩)⟩
+    · obtain ⟨w, he⟩ := G.total v
+      exact ⟨w, he, fun hk => False.elim (hv hk),
+        fun hk _ _ => False.elim (hv hk)⟩
+  let tau : MemorylessStrategy (Fin n) := fun v => Classical.choose (choices v)
+  have ht (v : Fin n) := Classical.choose_spec (choices v)
+  exact ⟨tau, fun v hv => ⟨(ht v).1, (ht v).2.1 hv⟩,
+    fun v hv ho ha => (ht v).2.2 hv ho ha⟩
+
+/-- Every legal play staying in K and following the opponent's avoidance
+policy stays outside the attractor and never visits U. No assumption on
+the other player's choices beyond legality is used. -/
+theorem avoidance_forever (G : FiniteArena n) (K U : Finset (Fin n))
+    (i : Bool) (hK : TotalOn G K) (hU : U ⊆ K) :
+    ∃ tau : MemorylessStrategy (Fin n),
+      (∀ v ∈ K, tau v ∈ G.succ v ∧ tau v ∈ K) ∧
+      ∀ rho : GamePlay (Fin n), validPlay G.toArena rho →
+        (∀ t, rho t ∈ K) → rho 0 ∉ attractor G K i U →
+        (∀ t, G.owner (rho t) ≠ i → rho (t + 1) = tau (rho t)) →
+        ∀ t, rho t ∉ attractor G K i U ∧ rho t ∉ U := by
+  obtain ⟨tau, hlegal, havoid⟩ := avoidance_policy G K U i hK hU
+  refine ⟨tau, hlegal, ?_⟩
+  intro rho hplay hinside hstart hfollow
+  have hout (t : Nat) : rho t ∉ attractor G K i U := by
+    induction t with
+    | zero => exact hstart
+    | succ t ih =>
+      by_cases ho : G.owner (rho t) = i
+      · exact outside_owner_successor G K U i hU (rho t) (rho (t+1))
+          (hinside t) ih ho (hplay t) (hinside (t+1))
+      · rw [hfollow t ho]
+        exact havoid (rho t) (hinside t) ho ih
+  intro t
+  exact ⟨hout t, fun hu => hout t ((attractor_correct G K U i hU).1 hu)⟩
+
+#print axioms complement_total
+#print axioms avoidance_forever
 #print axioms attractor_correct
 #print axioms remaining_decreases
 end BuchiSolver
