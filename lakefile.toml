@@ -1,7 +1,7 @@
 name = "ATL_LEAN"
 version = "0.1.0"
 keywords = ["math"]
-defaultTargets = ["CGS", "ATL","Automata","Games","ACG","LTLtoAutomata","Centraltheorem2", "ATLCompilation", "ATLExecutable"]
+defaultTargets = ["CGS", "ATL","Automata","Games","ACG","LTLtoAutomata","Centraltheorem2", "ATLCompilation", "ATLExecutable", "BuchiSolver"]
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
@@ -40,3 +40,6 @@ name = "ATLCompilation"
 
 [[lean_lib]]
 name = "ATLExecutable"
+
+[[lean_lib]]
+name = "BuchiSolver"
