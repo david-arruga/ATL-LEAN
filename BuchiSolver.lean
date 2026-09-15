@@ -491,7 +491,9 @@ noncomputable def terminalCertificate (G : FiniteArena n) (B K : Finset (Fin n))
     have ha : v ∈ attractor G K true (B ∩ K) := by rw [hA]; exact hv
     have howner : G.owner v ≠ true := by
       change G.owner v = false at ho
-      simp only [ho, Bool.false_eq_true, not_false_eq_true]
+      intro ht
+      rw [ho] at ht
+      cases ht
     exact (hs.2.2 v ha (fun hu => hb (Finset.mem_inter.mp hu).1)
       howner w he hw).2
 
