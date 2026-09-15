@@ -2828,3 +2828,35 @@ Las ocho auditorías nuevas no contienen sorryAx ni axiomas matemáticos
 adicionales; usan como máximo propext, Classical.choice y Quot.sound.
 Se explicitaron las igualdades de almacenes intermedios y la combinación
 aritmética; no se debilitó el enunciado ni el vínculo con la salida.
+
+
+## Solver finito — primer bloque: atractor ejecutable
+
+Añadido BuchiSolver.lean y registrado como objetivo de lake build.
+FiniteArena n representa vértices Fin n, propietarios booleanos y sucesores
+finitos no vacíos, con conversión a Arena en Games.lean. pre restringe todos
+los sucesores a K. La definición admite también subconjuntos no totales;
+para interpretarlos como juegos inducidos será necesario justificar SubArena.
+
+close calcula un punto fijo por ampliaciones de Finset y devuelve una
+certificación de inclusión, cierre y minimalidad. remaining_decreases prueba
+la disminución estricta de K.card - X.card cuando la ampliación cambia X;
+Lean acepta la recursión como terminante. attractor_correct demuestra, para
+U incluido en K, que el resultado contiene U, está incluido en K, es fijo
+por X ↦ X ∪ pre(X) y está incluido en todo otro conjunto fijo que contiene U.
+step_eq_iff identifica ese cierre con pre(X) incluido en X. Para U no incluido
+en K, la función usa U ∩ K explícitamente.
+
+Es un algoritmo de referencia por puntos fijos, NO la implementación con cola
+ni una prueba de coste lineal. No calcula todavía las regiones Büchi.
+Pendiente: rangos/estrategias de alcance y propiedad de evitación, eliminación
+sobre subarenas, corrección de regiones, refinamiento a cola y contadores,
+arena finita del ACG y composición completa con el compilador.
+
+Validación: commit 63c3256fd0f4e19926de707a73e999e73223a710,
+https://github.com/david-arruga/ATL-LEAN/actions/runs/34957975342
+Trabajo 104344475501: lake build correcto (752 tareas).
+Las auditorías de attractor_correct y remaining_decreases solo muestran
+propext, Classical.choice y Quot.sound; no sorryAx ni axiomas nuevos.
+Se corrigió una importación demasiado amplia que colisionaba con Path de ATL;
+no se modificaron los enunciados para eludir la comprobación.
