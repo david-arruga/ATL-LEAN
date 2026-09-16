@@ -38,6 +38,13 @@ theorem pendingMass_insert (d : Data n) (P : Finset (Fin n)) (w : Fin n)
 /-- Each scatter cons adds one to total bucket length, even without nodup. -/
 theorem bucketMass_set (b : Vector (List (Fin n)) n) (v w : Fin n) :
     bucketMass (b.set w.val (v :: b[w.val]) w.isLt) = bucketMass b + 1 := by
+  have hsingle : (∑ z : Fin n, if z = w then (1 : Nat) else 0) = 1 := by
+    rw [Finset.sum_eq_single w]
+    · simp
+    · intro z _ hz
+      simp [hz]
+    · intro hw
+      exact False.elim (hw (Finset.mem_univ w))
   unfold bucketMass
   calc
     (∑ z : Fin n, ((b.set w.val (v :: b[w.val]) w.isLt)[z.val]).length) =
@@ -47,8 +54,8 @@ theorem bucketMass_set (b : Vector (List (Fin n)) n) (v w : Fin n) :
       by_cases hz : z = w
       · subst z; simp
       · have hval : w.val ≠ z.val := fun h => hz (Fin.ext h.symm)
-        simp [hz, hval, Ne.symm hval]
-    _ = _ := by simp [Finset.sum_add_distrib]
+        simp [hz, hval]
+    _ = _ := by rw [Finset.sum_add_distrib, hsingle]
 
 theorem scatterPred_mass (v : Fin n) (ws : List (Fin n))
     (b : Vector (List (Fin n)) n) :
@@ -207,13 +214,15 @@ theorem attractorMaskTimed_spec (a : Adjacency n) (active target : Vector Bool n
 example : (attractorMaskTimed AdjacencyRegression.split #v[true, true, true]
     #v[false, true, false] false).1 = #v[true, true, true] := by decide
 example : (attractorMaskTimed AdjacencyRegression.split #v[true, true, false]
-    #v[false, true, true] true).1 = #v[true, true, false] := by decide
+    #v[false, true, true] true).1 = #v[true, true, false] := by
+  rw [attractorMaskTimed_value]
+  decide
 example : (attractorMaskTimed AdjacencyRegression.split #v[true, true, true]
     #v[false, true, false] false).2 ≤ 345 := by decide
 example : (attractorMaskTimed AdjacencyRegression.empty #v[] #v[] true).2 ≤ 20 := by decide
 -- Force a FIFO reversal rather than only testing a front-list pop.
 example : (popTimed (⟨[], [2, 1, 0]⟩ : Queue Nat)).1 =
-    some (0, ⟨[1, 2], []⟩) := by decide
+    some (0, ⟨[1, 2], []⟩) := by rfl
 example : (popTimed (⟨[], [2, 1, 0]⟩ : Queue Nat)).2 = 10 := by decide
 
 #print axioms pendingMass_insert
