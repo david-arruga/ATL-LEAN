@@ -96,9 +96,9 @@ theorem predecessorRows_get (a : Adjacency n) (active : Vector Bool n)
     · rw [predecessorRows, if_pos hv,
         scatterPred_get v _ _ (localTargets_nodup a active v) w]
       by_cases hw : w ∈ localTargets a active v
-      · simp [if_pos hw, ih, List.filter_cons, hv, hw]
-      · simp [if_neg hw, ih, List.filter_cons, hv, hw]
-    · simp [predecessorRows, hv, ih, List.filter_cons]
+      · simp [ih, hv, hw, -mem_localTargets]
+      · simp [ih, hv, hw, -mem_localTargets]
+    · simp [predecessorRows, hv, ih]
 
 /-- Degree is populated for ALL vertices, including sources outside K,
 matching Data.Realizes. Predecessor buckets contain only internal edges. -/
@@ -128,7 +128,7 @@ theorem prepareAdjacency_realizes (a : Adjacency n) (active : Vector Bool n) :
     exact (List.nodup_finRange n).filter _
   · intro v w
     simp [prepareAdjacency, predecessorRows_get, Adjacency.toArena,
-      and_assoc, and_left_comm, and_comm]
+      and_left_comm, and_comm]
   · intro v
     change (Vector.ofFn (fun v => (localTargets a active v).length))[v.val] = _
     rw [Vector.getElem_ofFn]
