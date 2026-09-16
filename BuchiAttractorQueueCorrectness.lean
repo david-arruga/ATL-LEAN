@@ -310,7 +310,14 @@ theorem attractorQueue_correct (G : FiniteArena n) (K : Finset (Fin n))
   unfold attractorQueue
   rw [attractorPrepared_correct G K (U ∩ K) i (prepare G K)
     (prepare_realizes G K) hK Finset.inter_subset_right]
-  simp only [attractor, Finset.inter_assoc, Finset.inter_self]
+  have he : (U ∩ K) ∩ K = U ∩ K := by
+    ext v
+    simp
+  have hs : (⟨(U ∩ K) ∩ K, Finset.inter_subset_right⟩ :
+      {X : Finset (Fin n) // X ⊆ K}) = ⟨U ∩ K, Finset.inter_subset_right⟩ :=
+    Subtype.ext he
+  exact congrArg (fun X : {X : Finset (Fin n) // X ⊆ K} =>
+    (close G K i X.val X.property).val) hs
 
 /-- Explicit no-truncation theorem for the effective adapter. -/
 theorem attractorQueue_drains (G : FiniteArena n) (K : Finset (Fin n))
@@ -336,7 +343,7 @@ def chainArena : FiniteArena 3 where
 def emptyArena : FiniteArena 0 where
   owner := Fin.elim0
   succ := Fin.elim0
-  total := Fin.elim0
+  total v := Fin.elim0 v
 
 -- Opponent waits for BOTH successors; player needs only ONE.
 example : attractorQueue splitArena Finset.univ true {1} = {1} := by decide
