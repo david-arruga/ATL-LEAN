@@ -20,7 +20,7 @@ el estado actual. Las referencias y líneas antiguas se conservan allí.
 Los apartados de siguientes pasos de cada bloque describen su cierre histórico;
 el resumen vigente y el último bloque distinguen lo ya resuelto después.
 
-[THESIS_LEAN_FIDELITY_AUDIT.md](THESIS_LEAN_FIDELITY_AUDIT.md) conserva el cotejo
+[THESIS_LEAN_FIDELITY_AUDIT.md](THESIS_LEAN_FIDELITY_AUDIT_AUDIT.md) conserva el cotejo
 histórico y sus actualizaciones. No se ha repetido una auditoría integral ni
 se ha reescrito el LaTeX en este bloque. La referencia documental recuperada
 sigue siendo MAIN_REVISADO.tex: cuerpo con incorporaciones v0.27–v0.29 y
@@ -74,13 +74,23 @@ MAIN.tex y el PDF histórico no sustituyen al documento revisado.
   `n + 5 + (n+1)*(60 + 100*n + 82*m)`, con m = edgeCount a.
   `solveMaskTimed_nm` da la cota ABSTRACTA `600*(n*m)` para n>0; la cota general
   cubre también n=0. No es tiempo del backend ni certificación de Python.
-- **Todavía pendiente:** construcción efectiva de la arena finita ACG y enlace
-  con la entrada indexada del solver; composición ejecutable completa desde
-  ATL y CGS finito hasta YES/NO, y coste de construir esa arena. La equivalencia
-  semántica ejecuciones/juego ya establecida no se reabre por ese enlace.
-  También siguen separados la extracción ejecutable de estrategias, el
-  tratamiento del material heredado fuera de las dependencias auditadas y
-  la coordinación documental con la tesis.
+- **Primera pieza de la arena finita: soportes y transiciones:**
+  `ACGMinimalSupports.mem_minimalSupports_iff` demuestra que la enumeración
+  devuelve TODOS y SOLO los soportes mínimos de una transición positiva.
+  `ACGExecutableTransition.evaluate_correct` y `programSupports_coverage`
+  conectan la evaluación ejecutable con las transiciones del compilador existente.
+  La decodificación de las coaliciones booleanas es inyectiva por prueba;
+  `programSupports_bounds` acota cada transición emitida por dos soportes,
+  cada uno con hasta dos átomos. Son cotas de TAMAÑO LOCAL, no de tiempo.
+  Esto no construye todavía la arena completa ni transporta estrategias globales.
+- **Todavía pendiente:** movimientos estratégicos, vértices etiquetados,
+  propietarios, aristas, condición Büchi e indexación de la arena finita ACG;
+  enlace con la entrada indexada del solver y justificación global de esa
+  representación; composición ejecutable desde ATL y CGS finito hasta YES/NO,
+  y coste de construir la arena. La equivalencia semántica ejecuciones/juego
+  ya establecida no se reabre por ese enlace. También siguen separados la
+  extracción ejecutable de estrategias, el tratamiento del material heredado
+  fuera de las dependencias auditadas y la coordinación documental con la tesis.
 
 Los resultados previos, commits, corridas CI y límites de cada etapa están en
 el historial íntegro. El resumen no certifica literalmente todos los lemas
@@ -864,3 +874,197 @@ Código y registro quedan guardados en GitHub, rama `codex/lean-baseline`,
 no solamente en un entorno temporal. El cierre documental se marca `[skip ci]`:
 no altera código/configuración comprobados ni se le atribuye otra compilación
 independiente posterior.
+
+## Bloque verificado: soportes mínimos y transiciones ejecutables para la arena finita
+
+Base: `7f18f1e532825bb6a5e4e7ccab680f62b5114635`, cierre del solver indexado.
+Archivos nuevos en la RAÍZ: `ACGMinimalSupports.lean` y
+`ACGExecutableTransition.lean`, ambos añadidos como bibliotecas y objetivos
+explícitos de `lake build`. No se retiran objetivos ni se modifican los
+módulos Lean anteriores. Se completa la PRIMERA PIEZA del constructor finito:
+no la arena completa, su enlace a Adjacency ni el model checker compuesto.
+
+### Referencia documental y motivo del bloque
+
+Lectura dirigida de MAIN_REVISADO.tex, sección Acceptance Game Construction,
+líneas de fuente 3437–3636: la familia de soportes debe contener TODOS los
+modelos mínimos de la transición instanciada, no un único modelo escogido.
+Los vértices auxiliares conservan la configuración de origen y la elección
+de soporte. La existencia de un soporte mínimo dentro de una valoración
+satisfactoria es el paso local necesario antes de construir ese grafo.
+No se rehace la auditoría completa ni se modifica el alcance matemático.
+
+Se leyó el miembro MAIN_REVISADO.tex del ZIP montado como
+`TESIS_REVISION_v01.zip`, sin modificar el archivo ni extraer sobre el original.
+Identificadores de la copia consultada, no nombres nuevos de versión:
+
+- ZIP: 6655154 bytes; SHA-256
+  `b5438b08f4cfb1a0eae6743a921cf374b4f57ac39cbb3cf4aaaba5ef3b4907dc`.
+- Miembro MAIN_REVISADO.tex: SHA-256
+  `e70a4127f18b79167072c63f80928311b53be1a2232b384cccead91e30bfaa9b`.
+
+Se mantiene la identificación recuperada del cuerpo v0.27–v0.29 con cabecera
+antigua desactualizada. No se afirma que nunca hubiera una entrega posterior.
+Las búsquedas de Files sobre la conversación no devolvieron estos materiales;
+la lectura dirigida se hizo sobre el ZIP realmente montado. No se atribuye
+una nueva lectura íntegra de las conversaciones anteriores a este bloque.
+
+### Enumeración ejecutable y contrato exacto
+
+En `ACGMinimalSupports`, `candidateList` sigue la sintaxis de PosBool:
+conjunción forma todas las uniones de candidatos y disyunción conserva ambas
+familias. `toFinset` elimina duplicados y `prune` retira candidatos que tienen
+un candidato propio menor. Solo se exige igualdad decidible de los códigos
+de átomos para ejecutar. No se enumeran todos los predicados del universo
+ni se exige finitud del tipo de átomos.
+
+`candidateList_spec` demuestra satisfacción y pertenencia a los átomos que
+aparecen en la fórmula. `candidateList_complete` encuentra un candidato
+dentro de CUALQUIER valoración satisfactoria, incluso un predicado infinito.
+`prune_covers` demuestra por descenso de cardinalidad que la poda conserva
+un testigo contenido en cada candidato original.
+
+`mem_minimalSupports_iff` caracteriza EXACTAMENTE la salida mediante
+`IsMinimalSupport`: satisfacción y ausencia de un subconjunto propio
+satisfactorio entre TODOS los conjuntos finitos, no solo entre candidatos.
+`minimalSupports_exact` incorpora además contención en los átomos de la fórmula.
+`eval_iff_minimalSupport` demuestra:
+
+    evalPosBool Y f ↔ ∃ H ∈ minimalSupports f, ∀ x ∈ H, Y x
+
+La salida es una anticadena. Se diferencian correctamente familia vacía
+(ningún modelo) y familia que contiene el soporte vacío (éxito sin obligaciones).
+Si aparece el soporte vacío, es el único soporte mínimo. Estos resultados
+justifican la futura conexión a los sumideros, pero aún no construyen sus aristas.
+
+`candidateList_length`, `minimalSupports_card_le` y
+`minimalSupports_support_card_le` dan cotas de cardinalidad calculadas por
+la sintaxis. No son cotas de tiempo de las operaciones Finset ni garantías
+polinomiales para transiciones booleanas positivas arbitrarias.
+
+### Enlace con el compilador existente y coaliciones fieles
+
+`ACGExecutableTransition.Atom` representa silent, box y diamond con destino
+ya resuelto y código de coalición. `evaluate` instancia los tests mediante
+la letra booleana y conserva la estructura estratégica. Resuelve los destinos
+ANTES de calcular soportes: referencias distintas al mismo estado no se
+confunden con obligaciones distintas. No complementa otra vez las coaliciones
+que ya ha complementado `emit` al tratar una polaridad negativa.
+
+`evaluate_correct` demuestra igualdad con el `evalWith` EXISTENTE después
+de decodificar los átomos. `supports_coverage` relaciona satisfacción semántica
+con los soportes enumerados sin exigir inyectividad de códigos. Ese resultado
+es LOCAL: no se presenta como transporte de estrategias de juegos infinitos.
+
+Para caracterizar exactamente los soportes mínimos semánticos por imágenes,
+`supports_decoded_exact` utiliza la inyectividad de la decodificación de
+coaliciones. `decodeCoal_injective` la DEMUESTRA para los códigos nativos
+Agt → Bool. `boolean_supports_decoded_exact` usa esa prueba y no exige al
+usuario un nuevo axioma o una hipótesis injustificada de representación fiel.
+La igualdad sobre átomos con coaliciones Prop aparece únicamente en el teorema
+de interpretación; no es un oráculo usado por el programa ejecutable.
+
+`programSupports` toma directamente `Program`, `ProgramState`, `programSchema`
+y `resolveRef` del compilador ya verificado. `programSupports_coverage` está
+enunciado sobre la transición delta de `programACG`, no sobre un automáta nuevo
+sin conexión con la implementación anterior.
+
+`emit_shape_bounds`, `emit_supports_bounds` y `programSupports_bounds` prueban
+para las transiciones que emite este compilador, incluyendo ambas polaridades:
+
+    número de soportes mínimos ≤ 2
+    cardinalidad de cada soporte mínimo ≤ 2
+
+Es un resultado de TAMAÑO LOCAL específico de emit. No se extiende a todo
+PosBool ni acota por sí solo el tiempo del constructor, las consultas al
+almacén del programa, la comparación de coaliciones, los movimientos CGS o
+el número total de vértices y aristas del juego.
+
+### Versiones y comprobaciones realmente ejecutadas
+
+Enumerador introducido en `0d1da12aba43b0739f4f01e7f4fe37e16f0b6198`;
+interfaz con el compilador en `9d672cbc24d06bed4705799671e253087fc2a4c6`.
+La primera CI `35091956838`, trabajo `104780118969`, falló; se leyó su log.
+Dos errores auxiliares: una inclusión escrita como cuantificación necesitaba
+anotación explícita para usar trans, y un lema de cardinalidad necesitaba
+el argumento lista. La CI `35092154244` también consta fallida; no se leyó
+ese segundo log por separado. Ninguna se considera verificación global.
+
+`0260ef88d6249e8cb7e4960cfeb2afcfed3fc1e3` corrige esos dos pasos, actualiza
+la táctica de empuje de negación y omite dos instancias decidibles que eran
+innecesarias en lemas auxiliares. No cambia el enumerador, la evaluación,
+los contratos de corrección ni las cotas de tamaño; no debilita los resultados.
+
+Commit de CÓDIGO Y CONFIGURACIÓN finalmente comprobado:
+`0260ef88d6249e8cb7e4960cfeb2afcfed3fc1e3`.
+[GitHub Actions 35092555539](https://github.com/david-arruga/ATL-LEAN/actions/runs/35092555539),
+trabajo `104782071897`: `completed`, `success`, 16 de septiembre de 2026.
+Se leyó el log completo con Lean 4.33.1 y Mathlib v4.33.1:
+`Built ACGMinimalSupports (4.3s)`,
+`Built ACGExecutableTransition (2.2s)` y
+`Build completed successfully (782 jobs)`.
+Los dos módulos nuevos se construyeron; los anteriores reutilizaron caché.
+No es una reconstrucción limpia de toda la biblioteca ni del backend.
+
+Se comprobaron DIECINUEVE ejemplos, todos `example ... := by decide`:
+ocho del enumerador y once de transiciones. Incluyen alternativas distintas,
+conjunciones, repeticiones, absorción, modelos vacíos e imposibles, literales
+negados, referencias que se resuelven al mismo destino, G negativo, U en ambas
+polaridades y dos pruebas sobre el programa literal realmente producido por
+`compileInput`. Son regresiones concretas adicionales a los teoremas generales,
+no experimentos Python, mediciones temporales ni pruebas de toda la arena.
+
+Se leyeron VEINTISÉIS consultas explícitas `#print axioms`:
+
+- Soportes: `candidateList_spec`, `candidateList_complete`, `prune_covers`,
+  `mem_minimalSupports_iff`, `minimalSupports_exact`, `eval_iff_minimalSupport`,
+  `minimalSupports_antichain`, `empty_mem_iff`, `minimalSupports_nonempty_iff`,
+  `eq_singleton_empty_of_empty_mem`, `candidateList_length`,
+  `minimalSupports_card_le`, `minimalSupports_support_card_le`, `minimalSupport_image`.
+- Transiciones: `Atom.decode_injective`, `literalValue_correct`, `evaluate_correct`,
+  `supports_exact`, `supports_coverage`, `supports_decoded_exact`,
+  `decodeCoal_injective`, `boolean_supports_decoded_exact`, `emit_shape_bounds`,
+  `emit_supports_bounds`, `programSupports_coverage`, `programSupports_bounds`.
+
+Todas sus dependencias están incluidas en
+`[propext, Classical.choice, Quot.sound]`; cuatro consultas no requieren elección.
+No aparece `sorryAx` ni ningún axioma matemático propio/heredado del proyecto
+en esas DEPENDENCIAS finales. No se ha escrito sorry ni introducido axiomas,
+ni se ha supuesto la corrección del enumerador o de la evaluación como hipótesis.
+Los dos módulos nuevos terminan SIN errores NI advertencias; permanecen las
+advertencias históricas de otros módulos. No se ejecutaron `lake test`,
+`lake lint`, la acción separada `axiom-audit` ni verificadores externos.
+La comprobación descrita son el build y las consultas explícitas anteriores.
+Docgen continúa omitido en esta rama; no se ha publicado documentación privada.
+
+### Conservación y siguiente punto de continuidad
+
+Quedan cerrados el enumerador exacto de soportes mínimos, su interpretación
+local y el enlace de evaluación/soportes con las transiciones reales del
+compilador, junto a las cotas locales de tamaño. No se reabren como pendientes.
+No se ha construido todavía un objeto Adjacency desde ACG × CGS ni se llama
+al solver desde este constructor; no hay nuevo teorema completo de YES/NO.
+
+Siguiente pieza concreta: representación y enumeración efectivas de los
+movimientos estratégicos del CGS finito, con pruebas de correspondencia;
+después, vértices etiquetados por configuración/soporte/átomo/movimiento,
+propietarios, aristas, sumideros y condición Büchi. Debe preservarse el orden
+box (existe movimiento de coalición, todas las respuestas) y diamond
+(todos los movimientos complementarios, existe respuesta), sin alterar
+silenciosamente coaliciones ni avanzar el CGS en un paso silent.
+
+La indexación del grafo, la totalidad de su entrada al solver y el transporte
+global de estrategias/aceptación siguen siendo obligaciones distintas de la
+equivalencia LOCAL probada aquí. Se reutilizará la equivalencia semántica
+previa y el solver cerrado, no se repetirán sus demostraciones desde cero.
+Luego corresponderán la composición ATL + CGS finito → YES/NO y el coste
+de construir la arena. No hay certificación implícita de Python o del runtime.
+
+Solo se añaden los dos módulos y sus objetivos de compilación, y se actualiza
+este registro manteniendo los bloques anteriores. Los módulos Lean previos,
+main, el repositorio Python, MAIN_REVISADO.tex y el ZIP original permanecen
+intactos. No se ejecutan pruebas/experimentos Python ni se entrega una nueva
+revisión LaTeX. Código y registro quedan guardados en GitHub, rama
+`codex/lean-baseline`, no solamente en un entorno temporal. El cierre documental
+se marca `[skip ci]`: no altera el código/configuración verificados ni se le
+atribuye otra compilación independiente posterior.
