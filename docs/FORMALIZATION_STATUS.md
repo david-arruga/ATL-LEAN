@@ -56,13 +56,20 @@ MAIN.tex y el PDF histórico no sustituyen al documento revisado.
   `AdjacencyCost.prepareAdjacencyTimed_value` prueba borrado de instrumentación y
   `prepareAdjacencyTimed_linear` la cota ABSTRACTA `2 + 10*n + 11*edgeCount a`
   SOLO para preparar tablas. No es una cota del atractor completo ni del backend.
-- **Todavía pendiente:** representación e instrumentación de inicialización,
-  operaciones de cola/tablas y salida del atractor; integración de la nueva
-  función en la eliminación y transferencia de corrección/coste del solver;
-  construcción efectiva de la arena finita ACG y enlace con el tipo del
-  solver; composición ejecutable completa desde ATL y CGS finito hasta
-  YES/NO. También sigue separado el tratamiento del material heredado fuera
-  de las dependencias auditadas y la coordinación documental con la tesis.
+- **Atractor indexado completo:** `attractorMask_correct` y
+  `attractorMask_drains` conectan objetivos/salida booleanos con la referencia
+  y el vaciado. `QueueCost.attractorMaskTimed_value` demuestra borrado de
+  instrumentación; `attractorMaskTimed_spec` reúne corrección y cota ABSTRACTA
+  `20 + 40*n + 41*edgeCount a`, incluyendo preparación, inicialización,
+  recorrido FIFO amortizado y devolución de marcas indexadas. No se consulta
+  pertenencia a Finsets en esta ruta ejecutable. No es una cota del backend
+  ni se atribuye retroactivamente a los adaptadores antiguos con Finsets.
+- **Todavía pendiente:** integración del atractor indexado en la eliminación,
+  con operaciones de regiones indexadas y transferencia de corrección/coste
+  del solver; construcción efectiva de la arena finita ACG y enlace con el
+  tipo del solver; composición ejecutable completa desde ATL y CGS finito
+  hasta YES/NO. También sigue separado el tratamiento del material heredado
+  fuera de las dependencias auditadas y la coordinación documental con la tesis.
 
 Los resultados previos, commits, corridas CI y límites de cada etapa están en
 el historial íntegro. El resumen no certifica literalmente todos los lemas
@@ -332,7 +339,7 @@ permanecen intactos. No se ejecuta Python ni se entrega una revisión LaTeX.
 El cierre documental se marca `[skip ci]`: no altera el código/configuración
 verificados ni se le atribuye una compilación independiente posterior.
 
-## Nuevo bloque: preparación por adyacencias y coste abstracto
+## Bloque verificado: preparación por adyacencias y coste abstracto
 
 Base: `692c7299659f3740e3f2d31ac764f4a24b0e1cf3`, cierre documental del bloque FIFO.
 Archivos nuevos en la RAÍZ: `BuchiAttractorAdjacency.lean` y
@@ -455,7 +462,7 @@ Se mantienen las advertencias de estilo de módulos previos. No se ejecutan
 externos; la auditoría declarada corresponde a las quince consultas anteriores.
 La generación de documentación pública se omite según el workflow existente.
 
-### Límites, conservación y siguiente paso
+### Límites, conservación y siguiente paso de aquel bloque
 
 Quedan cerrados el contrato de preparación por adyacencias, la igualdad del
 atractor con esta entrada y la cota abstracta de PREPARACIÓN. No reabrir esos
@@ -480,3 +487,181 @@ Python ni se entrega una revisión LaTeX. Código y registro quedan guardados
 en GitHub, rama `codex/lean-baseline`, no solo temporalmente.
 El commit documental se marca `[skip ci]`: no modifica código/configuración
 verificados ni se le atribuye una compilación independiente posterior.
+
+## Nuevo bloque: interfaz indexada y coste amortizado del atractor completo
+
+Base: `fd2c6fe2660c959cdde2c0f5cae68ff469bab567`.
+Archivos nuevos en la RAÍZ: `BuchiAttractorIndexed.lean`,
+`BuchiAttractorQueueCost.lean` y `BuchiAttractorCost.lean`.
+Los tres están incluidos expresamente como bibliotecas y objetivos de
+`lake build`, sin retirar objetivos anteriores. Se conserva todo el código
+previo; el desarrollo añade una ruta indexada, no cambia los adaptadores antiguos.
+
+### Inicialización, salida y correspondencia funcional
+
+`maskAnd` intersecta máscaras con lecturas booleanas indexadas.
+`maskVertices` enumera los índices seleccionados por una máscara, sin consultar
+pertenencia a un Finset. `initialMask` toma las marcas y grados ya disponibles
+y construye la cola inicial. `initialMask_eq` identifica esta inicialización
+con la anterior en la especificación; no introduce Finsets en la ejecución.
+
+`attractorMask a active target i` prepara las tablas por adyacencias, ejecuta
+el núcleo FIFO desde los objetivos intersectados con active y devuelve el
+vector de marcas. La ruta de producción no llama a `maskSet`, `toArena` ni
+consultas de pertenencia a Finsets. La salida reutiliza las marcas calculadas;
+no se construye un Finset para luego volver a convertirlo a un vector.
+
+`attractorMask_correct` demuestra:
+
+    maskSet (attractorMask a active target i)
+      = attractor a.toArena (maskSet active) i (maskSet target)
+
+El requisito sigue siendo `TotalOn a.toArena (maskSet active)`; no se exige
+más que en el bloque FIFO. Se admiten objetivos externos a K, máscara vacía
+y arena vacía. `attractorMask_drains` transfiere la prueba de vaciado al nuevo
+punto de entrada. El límite n de extracciones no trunca trabajo pendiente.
+
+### Instrumentación de operaciones y amortización
+
+En `BuchiSolver.Worklist.QueueCost`, `reverseTimed`, `popTimed`,
+`decrementTimed`, `markTimed`, `selectTimed`, `pushListTimed`, `advanceTimed`
+y `runTimed` siguen las operaciones y estados del núcleo ya existente.
+Se demuestra el borrado del componente de coste, incluido `runTimed_value`.
+No se instrumenta otro algoritmo que consulte el atractor de referencia.
+
+Las inversiones de la lista trasera se cobran por su longitud. El potencial
+`2 * rear.length` paga esas inversiones en `popTimed_potential`; no se supone
+que cada extracción tenga coste constante en el peor caso. El coste de
+encolar y el potencial que añade se incluyen en `advanceTimed_potential`.
+
+`pendingMass d P` suma las longitudes de listas de predecesores todavía no
+procesadas. Es un dato de la PRUEBA, no un recorrido que ejecute el programa.
+El invariante anterior demuestra que cada cabeza extraída es nueva en P;
+`pendingMass_insert` descuenta exactamente la fila que se acaba de recorrer.
+`prepareAdjacency_mass` acota la masa total de predecesores por `edgeCount a`.
+No se da por supuesto el límite de aristas: se demuestra para el constructor
+concreto mediante las actualizaciones de sus listas destino.
+
+`runTimed_bound` combina estos argumentos, para cualquier estado con `Inv`:
+
+    coste ≤ 5 + 20*(n - P.card) + 30*pendingMass d P + 2*rear.length
+
+La inicialización tiene P vacío y lista trasera vacía. La cota del recorrido
+queda así lineal en n y en la masa de listas de predecesores.
+
+### Resultado compuesto y alcance del coste
+
+`maskAndTimed` incluye el recorrido de las n celdas; `initialMaskTimed`
+cuenta enumeración de índices y filtrado por máscara. `attractorMaskTimed`
+compone preparación, intersección de objetivos, inicialización, recorrido
+amortizado y proyección del vector de salida.
+
+`attractorMaskTimed_value` demuestra que borrar la instrumentación devuelve
+EXACTAMENTE `attractorMask`. `attractorMaskTimed_linear` establece:
+
+    (attractorMaskTimed a active target i).2
+      ≤ 20 + 40*n + 41*AdjacencyCost.edgeCount a
+
+`attractorMaskTimed_spec` reúne corrección del valor y esa cota para la MISMA
+llamada, bajo totalidad de la subarena. n es el número de vértices de entrada;
+m = edgeCount a cuenta todas las entradas de adyacencia originales, no solo
+las aristas inducidas por active. Es una cota conservadora de trabajo abstracto,
+no un número de instrucciones de máquina ni una constante óptima.
+
+El modelo asigna presupuestos explícitos a lecturas/escrituras indexadas,
+casos y constructores de listas, aritmética natural y recorridos de celdas.
+Los costes de los propios contadores de instrumentación no son el trabajo
+medido. La cota no verifica el backend de Lean, copias por compartición de
+vectores, asignación física de memoria, pila, GC ni complejidad en bits.
+Se parte de adyacencias y máscaras ya disponibles; no incluye su construcción
+desde un parser, Finsets arbitrarios o un ACG. La conversión de la salida a
+Finset NO forma parte de esta interfaz y no recibe una cota por este teorema.
+No se atribuye esta cota a `prepare`, `initial` o a los adaptadores antiguos.
+Tampoco se incluye todavía la repetición de atractores en la eliminación Büchi.
+
+### Versiones y comprobaciones realmente ejecutadas
+
+Interfaz e instrumentación introducidas en
+`92b4260fcc1cced9467abec8602bb1d7e4cef3e4`;
+composición amortizada en `e06fb82cb75248743ac8ed2b562573f85af2edba`.
+Las correcciones posteriores fueron exclusivamente de pruebas y tácticas,
+sin cambiar algoritmos, enunciados ni hipótesis.
+
+Se leyeron los logs fallidos de `35085482770` (trabajo `104759175394`) y
+`35085842118` (trabajo `104760332841`). El primero detectó normalizaciones
+pendientes de opciones, booleanos y aritmética en pruebas auxiliares FIFO;
+el segundo una suma puntual de longitudes y dos tácticas de regresión.
+Se corrigieron en `961c09f7003973e77e71272138cb6a667d58b409` y
+`99a4ab69c2634659940eb6fc493a9f14d8a1f460`, respectivamente.
+Los logs con errores de elaboración NO se consideran verificaciones globales.
+
+Commit de CÓDIGO Y CONFIGURACIÓN finalmente comprobado:
+`99a4ab69c2634659940eb6fc493a9f14d8a1f460`.
+[GitHub Actions 35086343751](https://github.com/david-arruga/ATL-LEAN/actions/runs/35086343751),
+trabajo `104761944223`: `completed`, `success`, 16 de septiembre de 2026.
+Se leyó el log completo con Lean 4.33.1 y Mathlib v4.33.1. Registra:
+`Built BuchiAttractorIndexed (3.5s)`,
+`Built BuchiAttractorQueueCost (3.3s)`,
+`Built BuchiAttractorCost (2.5s)` y
+`Build completed successfully (774 jobs)`.
+Los tres módulos nuevos se construyeron en esa ejecución; los anteriores
+reutilizaron caché. No es una reconstrucción limpia de todas las dependencias.
+
+Se comprobaron DOCE regresiones: seis de interfaz indexada y seis de coste,
+resultado instrumentado e inversión FIFO. Incluyen ambos jugadores, objetivos
+fuera de K, subarena parcial, objetivos/máscaras vacíos y n=0. Diez usan
+`by decide` directamente; una usa el teorema de borrado seguido de `decide`;
+la igualdad del resultado de una extracción con inversión usa `rfl`.
+Estas comprobaciones concretas no sustituyen a los teoremas universales ni
+son mediciones de tiempo real o experimentos Python.
+
+Se leyeron VEINTIOCHO consultas explícitas `#print axioms` de los tres módulos:
+
+- Interfaz: `maskVertices_eq`, `initialMask_eq`, `attractorMask_correct`,
+  `attractorMask_drains`.
+- Operaciones FIFO: `reverseTimed_value`, `reverseTimed_cost`, `popTimed_value`,
+  `popTimed_potential`, `decrementTimed_value`, `markTimed_value`,
+  `selectTimed_value`, `selectTimed_bounds`, `pushListTimed_value`,
+  `advanceTimed_value`, `advanceTimed_potential`, `runTimed_value`.
+- Composición: `pendingMass_insert`, `bucketMass_set`, `scatterPred_mass`,
+  `predecessorRows_mass`, `prepareAdjacency_mass`, `runTimed_bound`,
+  `runMaskTimed_bound`, `initialMaskTimed_value`, `initialMaskTimed_bound`,
+  `attractorMaskTimed_value`, `attractorMaskTimed_linear`, `attractorMaskTimed_spec`.
+
+Todas sus dependencias están incluidas en
+`[propext, Classical.choice, Quot.sound]`; algunas requieren solo un subconjunto.
+No aparece `sorryAx` ni ningún axioma matemático propio/heredado del proyecto
+en estas dependencias finales. No se ha escrito `sorry`, introducido axiomas
+ni supuesto la corrección o la cota final como hipótesis.
+
+El log final tiene una advertencia menor en `BuchiAttractorQueueCost.lean`
+sobre `<;>` innecesario. No hay errores; los otros dos módulos nuevos no
+emiten advertencias. Persisten advertencias de estilo en módulos anteriores.
+No se ejecutaron `lake test`, `lake lint`, la acción separada `axiom-audit`
+ni verificadores externos. La auditoría descrita son las consultas explícitas.
+No se generó documentación pública; docgen sigue reservado a main.
+
+### Conservación y siguiente punto de continuidad
+
+Quedan cerrados la interfaz indexada, el vaciado y la corrección de su valor,
+la instrumentación con borrado probado y el coste amortizado ABSTRACTO del
+atractor completo desde adyacencias y máscaras. No reabrirlos como pendientes
+generales ni confundirlos con un certificado del tiempo de ejecución real.
+
+El siguiente bloque es integrar `attractorMask` en una eliminación Büchi con
+regiones indexadas, demostrar que calcula la misma región que el solver de
+referencia y componer su coste. Deben preservarse la totalidad de cada subarena
+y el tratamiento de ambas regiones; no basta con cambiar una llamada sin
+justificar las operaciones de conjuntos y las iteraciones externas.
+Después siguen la construcción efectiva de la arena finita ACG y la composición
+completa ATL + CGS → YES/NO. Python y la coordinación documental LaTeX siguen
+siendo líneas separadas, sin certificación implícita por estas pruebas Lean.
+
+Solo se añaden los tres módulos y sus objetivos de compilación, y se actualiza
+este registro conservando los bloques anteriores. Todos los módulos anteriores,
+main, el repositorio Python, MAIN_REVISADO.tex y el ZIP original permanecen
+intactos. No se han ejecutado pruebas o experimentos Python ni se entrega una
+nueva revisión LaTeX. Código y registro quedan guardados en GitHub, rama
+`codex/lean-baseline`, no solamente en un entorno temporal.
+El cierre documental se marca `[skip ci]`: no altera código/configuración
+comprobados ni se le atribuye otra compilación independiente posterior.
