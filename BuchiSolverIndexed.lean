@@ -91,6 +91,14 @@ def eliminateMask (a : Adjacency n) (buchi : Vector Bool n) :
     if maskEmpty r = true then active
     else eliminateMask a buchi fuel (maskDiff active r)
 
+/-- Transport the value of the dependent reference API, not its proof fields. -/
+theorem eliminate_value_congr (G : FiniteArena n) (B K L : Finset (Fin n))
+    (hKL : K = L) (hK : TotalOn G K) (hC : RejectClosed G K)
+    (hL : TotalOn G L) (hD : RejectClosed G L) :
+    (eliminate G B K hK hC).val = (eliminate G B L hL hD).val := by
+  subst L
+  rfl
+
 /-- Exact refinement AND an actual terminal removal check at the output.
 The zero-budget case is impossible under the proved cardinality bound. -/
 theorem eliminateMask_spec (a : Adjacency n) (buchi : Vector Bool n)
@@ -127,7 +135,12 @@ theorem eliminateMask_spec (a : Adjacency n) (buchi : Vector Bool n)
       rw [eliminateMask, if_neg he]
       constructor
       · rw [eliminate, dif_neg hR]
-        simpa only [hnext] using hi.1
+        exact hi.1.trans (eliminate_value_congr a.toArena (maskSet buchi)
+          (maskSet (maskDiff active (removalMask a buchi active)))
+          (maskSet active \ removal a.toArena (maskSet buchi) (maskSet active)) hnext
+          (reducedMask_total a buchi active hK) (reducedMask_closed a buchi active hK hC)
+          (reduced_total a.toArena (maskSet buchi) (maskSet active) hK)
+          (reduced_rejectClosed a.toArena (maskSet buchi) (maskSet active) hC))
       · exact hi.2
 
 @[simp] theorem maskSet_full : maskSet (Vector.replicate n true) = Finset.univ := by
@@ -148,7 +161,9 @@ theorem solveMask_correct (a : Adjacency n) (buchi : Vector Bool n) :
     exact rejectClosed_univ a.toArena
   have hf : (maskSet (Vector.replicate n true)).card < n + 1 := by simp
   have h := (eliminateMask_spec a buchi (n + 1) (Vector.replicate n true) hK hC hf).1
-  simpa only [solveMask, maskSet_full, retained] using h
+  exact h.trans (eliminate_value_congr a.toArena (maskSet buchi)
+    (maskSet (Vector.replicate n true)) Finset.univ maskSet_full hK hC
+    (totalOn_univ a.toArena) (rejectClosed_univ a.toArena))
 
 theorem solveMask_finishes (a : Adjacency n) (buchi : Vector Bool n) :
     maskEmpty (removalMask a buchi (solveMask a buchi)) = true := by
@@ -208,6 +223,7 @@ end Regression
 #print axioms removalMask_correct
 #print axioms reducedMask_total
 #print axioms reducedMask_closed
+#print axioms eliminate_value_congr
 #print axioms eliminateMask_spec
 #print axioms solveMask_correct
 #print axioms solveMask_finishes
