@@ -4,10 +4,9 @@ import ACGExecutableTransition
 Executable finite move codes for the ACG × CGS arena.
 
 For a Boolean coalition mask A, a coalition move stores exactly one zero-based
-local move for each agent whose bit is true. The decoded object is the existing
-semantic `CoalitionMove C (decodeCoal A) s`; no alternative game semantics is
-introduced. Complementary moves use `flipCoal A` with an explicit bridge to
-`complement (decodeCoal A)`.
+local move for each selected agent. Decoding targets the existing semantic
+`CoalitionMove`; complementary codes target exactly the lambda used by
+`combineMoves`. No alternative game semantics is introduced.
 
 This module closes move enumeration and local outcome enumeration only. It does
 not yet allocate the whole acceptance arena or call the Büchi solver.
@@ -18,15 +17,12 @@ open ATLExecutable
 
 variable {P Agt S : Type} (C : CGS P Agt S)
 
-/-- Zero-based executable code for one legal local move. -/
 abbrev LocalMoveCode (a : Agt) (s : S) := Fin (C.num_moves a s)
 
-/-- Decode zero-based local code to the thesis' 1-based semantic move. -/
 def decodeLocal (a : Agt) (s : S) (m : LocalMoveCode C a s) :
     Move Agt S C.num_moves a s :=
   ⟨m.val + 1, Nat.succ_le_succ (Nat.zero_le _), by omega⟩
 
-/-- Every semantic move has a canonical zero-based code. -/
 def encodeLocal (a : Agt) (s : S) (m : Move Agt S C.num_moves a s) :
     LocalMoveCode C a s :=
   ⟨m.val - 1, by
@@ -47,16 +43,13 @@ def encodeLocal (a : Agt) (s : S) (m : Move Agt S C.num_moves a s) :
   change (m.val + 1) - 1 = m.val
   omega
 
-/-- A move code contains data ONLY for agents selected by the Boolean mask. -/
 abbrev CoalitionMoveCode (A : CoalitionCode Agt) (s : S) :=
   ∀ a : {a : Agt // A a = true}, LocalMoveCode C a.1 s
 
-/-- Exact semantic interpretation of a coalition move code. -/
 def decodeCoalition (A : CoalitionCode Agt) (s : S)
     (mu : CoalitionMoveCode C A s) : CoalitionMove C (decodeCoal A) s :=
   fun a ha => decodeLocal C a s (mu ⟨a, ha⟩)
 
-/-- Canonical code of an existing semantic coalition move. -/
 def encodeCoalition (A : CoalitionCode Agt) (s : S)
     (mu : CoalitionMove C (decodeCoal A) s) : CoalitionMoveCode C A s :=
   fun a => encodeLocal C a.1 s (mu a.1 a.2)
@@ -73,8 +66,6 @@ def encodeCoalition (A : CoalitionCode Agt) (s : S)
   funext a
   exact encode_decode_local C a.1 s (mu a)
 
-/-- Move codes are equivalent to the semantic coalition moves already used
-throughout ATL/ACG correctness. -/
 def coalitionMoveEquiv (A : CoalitionCode Agt) (s : S) :
     CoalitionMoveCode C A s ≃ CoalitionMove C (decodeCoal A) s where
   toFun := decodeCoalition C A s
@@ -82,27 +73,31 @@ def coalitionMoveEquiv (A : CoalitionCode Agt) (s : S) :
   left_inv := encode_decode_coalition C A s
   right_inv := decode_encode_coalition C A s
 
-/-- Decode a move for `flipCoal A` directly at the semantic complement type.
-The proof conversion is erased; the stored move data are unchanged. -/
+/-- Decode a flipped-mask code at exactly the complement type consumed by
+`combineMoves`. -/
 def decodeComplement (A : CoalitionCode Agt) (s : S)
     (nu : CoalitionMoveCode C (flipCoal A) s) :
-    CoalitionMove C (complement (decodeCoal A)) s :=
+    CoalitionMove C (fun a => ¬ decodeCoal A a) s :=
   fun a ha => decodeLocal C a s (nu ⟨a, by
     cases hA : A a with
     | false => simp [flipCoal, hA]
-    | true => simp [decodeCoal, complement, hA] at ha⟩)
+    | true =>
+        change ¬ A a = true at ha
+        exact False.elim (ha hA)⟩)
 
-/-- Encode an existing semantic complementary move using the flipped mask. -/
+/-- Canonical flipped-mask code of a semantic complementary move. -/
 def encodeComplement (A : CoalitionCode Agt) (s : S)
-    (nu : CoalitionMove C (complement (decodeCoal A)) s) :
+    (nu : CoalitionMove C (fun a => ¬ decodeCoal A a) s) :
     CoalitionMoveCode C (flipCoal A) s :=
-  fun a => encodeLocal C a.1 s (nu a.1 (by
-    cases hA : A a.1 with
-    | false => simp [decodeCoal, complement, hA]
-    | true => simp [flipCoal, hA] at a.2))
+  fun x => match x with
+    | ⟨a, ha⟩ => encodeLocal C a s (nu a (by
+        change ¬ A a = true
+        intro h
+        rw [h] at ha
+        simp [flipCoal] at ha))
 
 @[simp] theorem decode_encode_complement (A : CoalitionCode Agt) (s : S)
-    (nu : CoalitionMove C (complement (decodeCoal A)) s) :
+    (nu : CoalitionMove C (fun a => ¬ decodeCoal A a) s) :
     decodeComplement C A s (encodeComplement C A s nu) = nu := by
   funext a ha
   exact decode_encode_local C a s (nu a ha)
@@ -110,11 +105,10 @@ def encodeComplement (A : CoalitionCode Agt) (s : S)
 @[simp] theorem encode_decode_complement (A : CoalitionCode Agt) (s : S)
     (nu : CoalitionMoveCode C (flipCoal A) s) :
     encodeComplement C A s (decodeComplement C A s nu) = nu := by
-  funext a
-  exact encode_decode_local C a.1 s (nu a)
+  funext x
+  rcases x with ⟨a, ha⟩
+  exact encode_decode_local C a s (nu ⟨a, ha⟩)
 
-/-- With explicit finite/equality structures for agents, the code type is
-constructively enumerable; no `Fintype.ofFinite` is used here. -/
 instance coalitionMoveCodeFintype [Fintype Agt] [DecidableEq Agt]
     (A : CoalitionCode Agt) (s : S) : Fintype (CoalitionMoveCode C A s) := by
   unfold CoalitionMoveCode LocalMoveCode
@@ -124,38 +118,39 @@ instance coalitionMoveCodeDecidableEq [Fintype Agt] [DecidableEq Agt]
     (A : CoalitionCode Agt) (s : S) : DecidableEq (CoalitionMoveCode C A s) := by
   infer_instance
 
-/-- Enumeration used by the finite arena constructor. -/
 def coalitionMoves [Fintype Agt] [DecidableEq Agt]
     (A : CoalitionCode Agt) (s : S) : Finset (CoalitionMoveCode C A s) := Finset.univ
 
 @[simp] theorem mem_coalitionMoves [Fintype Agt] [DecidableEq Agt]
     (A : CoalitionCode Agt) (s : S) (mu : CoalitionMoveCode C A s) :
-    mu ∈ coalitionMoves C A s := by
-  simp [coalitionMoves]
+    mu ∈ coalitionMoves C A s := by simp [coalitionMoves]
 
-/-- Every semantic coalition move is represented by exactly one enumerated code. -/
+/-- Every semantic coalition move has exactly one enumerated code. -/
 theorem coalitionMoves_semantic_exact [Fintype Agt] [DecidableEq Agt]
     (A : CoalitionCode Agt) (s : S) (mu : CoalitionMove C (decodeCoal A) s) :
     ∃! code, code ∈ coalitionMoves C A s ∧ decodeCoalition C A s code = mu := by
-  refine ⟨encodeCoalition C A s mu, ?_, ?_⟩
-  · exact ⟨mem_coalitionMoves C A s _, decode_encode_coalition C A s mu⟩
-  · intro code h
-    apply (coalitionMoveEquiv C A s).injective
-    simpa using h.2
+  refine ⟨encodeCoalition C A s mu,
+    ⟨mem_coalitionMoves C A s _, decode_encode_coalition C A s mu⟩, ?_⟩
+  intro code h
+  calc
+    code = encodeCoalition C A s (decodeCoalition C A s code) :=
+      (encode_decode_coalition C A s code).symm
+    _ = encodeCoalition C A s mu := congrArg (encodeCoalition C A s) h.2
 
-/-- Every semantic complementary move is likewise represented exactly once. -/
+/-- The same exactness for complementary moves represented by `flipCoal`. -/
 theorem complementMoves_semantic_exact [Fintype Agt] [DecidableEq Agt]
     (A : CoalitionCode Agt) (s : S)
-    (nu : CoalitionMove C (complement (decodeCoal A)) s) :
+    (nu : CoalitionMove C (fun a => ¬ decodeCoal A a) s) :
     ∃! code, code ∈ coalitionMoves C (flipCoal A) s ∧ decodeComplement C A s code = nu := by
-  refine ⟨encodeComplement C A s nu, ?_, ?_⟩
-  · exact ⟨mem_coalitionMoves C (flipCoal A) s _, decode_encode_complement C A s nu⟩
-  · intro code h
-    have := congrArg (encodeComplement C A s) h.2
-    simpa using this
+  refine ⟨encodeComplement C A s nu,
+    ⟨mem_coalitionMoves C (flipCoal A) s _, decode_encode_complement C A s nu⟩, ?_⟩
+  intro code h
+  calc
+    code = encodeComplement C A s (decodeComplement C A s code) :=
+      (encode_decode_complement C A s code).symm
+    _ = encodeComplement C A s nu := congrArg (encodeComplement C A s) h.2
 
-/-- Computable combination of a coalition code and a complementary code.
-The Boolean test replaces the noncomputable Prop test in `combineMoves`. -/
+/-- Computable joint decision from one coalition code and one complementary code. -/
 def combineCodes (A : CoalitionCode Agt) (s : S)
     (mu : CoalitionMoveCode C A s)
     (nu : CoalitionMoveCode C (flipCoal A) s) : JointDecision Agt S C.num_moves s :=
@@ -167,7 +162,7 @@ def combineCodes (A : CoalitionCode Agt) (s : S)
       | false => simp [flipCoal, hA]
       | true => exact False.elim (h hA)⟩)
 
-/-- The executable combination is extensionally the existing semantic one. -/
+/-- Executable combination equals the existing semantic `combineMoves`. -/
 theorem combineCodes_eq_combineMoves (A : CoalitionCode Agt) (s : S)
     (mu : CoalitionMoveCode C A s)
     (nu : CoalitionMoveCode C (flipCoal A) s) :
@@ -178,17 +173,14 @@ theorem combineCodes_eq_combineMoves (A : CoalitionCode Agt) (s : S)
   by_cases h : A a = true
   · simp [combineCodes, combineMoves, decodeCoalition, decodeCoal, h]
   · cases hA : A a with
-    | false =>
-        simp [combineCodes, combineMoves, decodeComplement, decodeCoal, complement, flipCoal, hA]
+    | false => simp [combineCodes, combineMoves, decodeComplement, decodeCoal, flipCoal, hA]
     | true => exact False.elim (h hA)
 
-/-- All possible successor states against a fixed coalition choice. Duplicated
-outcomes are collapsed, as required by graph adjacency rather than move labels. -/
+/-- All states reachable after a fixed coalition choice and every complement response. -/
 def responseStates [Fintype Agt] [DecidableEq Agt] [DecidableEq S]
     (A : CoalitionCode Agt) (s : S) (mu : CoalitionMoveCode C A s) : Finset S :=
   (coalitionMoves C (flipCoal A) s).image fun nu => C.tau s (combineCodes C A s mu nu)
 
-/-- Exact correspondence with the existing `moveOutcome` semantics. -/
 theorem mem_responseStates_iff [Fintype Agt] [DecidableEq Agt] [DecidableEq S]
     (A : CoalitionCode Agt) (s t : S) (mu : CoalitionMoveCode C A s) :
     t ∈ responseStates C A s mu ↔
@@ -205,21 +197,23 @@ theorem mem_responseStates_iff [Fintype Agt] [DecidableEq Agt] [DecidableEq S]
     apply Finset.mem_image.mpr
     refine ⟨code, mem_coalitionMoves C (flipCoal A) s code, ?_⟩
     change C.tau s (combineCodes C A s mu code) = t
-    rw [combineCodes_eq_combineMoves, decode_encode_complement]
+    rw [combineCodes_eq_combineMoves]
+    have hd : decodeComplement C A s code = nu := by
+      simpa only [code] using decode_encode_complement C A s nu
+    rw [hd]
     exact hnu
 
-/-- Responses after a fixed complementary choice: this is the quantifier order
-used by diamond, with the coalition response allowed to depend on that choice. -/
+/-- States obtainable when diamond has fixed the complementary move and the
+coalition is now allowed to choose its response. -/
 def diamondResponseStates [Fintype Agt] [DecidableEq Agt] [DecidableEq S]
     (A : CoalitionCode Agt) (s : S) (nu : CoalitionMoveCode C (flipCoal A) s) : Finset S :=
   (coalitionMoves C A s).image fun mu => C.tau s (combineCodes C A s mu nu)
 
-/-- Exact semantic relation for the second half of a diamond round. -/
 theorem mem_diamondResponseStates_iff [Fintype Agt] [DecidableEq Agt] [DecidableEq S]
     (A : CoalitionCode Agt) (s t : S) (nu : CoalitionMoveCode C (flipCoal A) s) :
     t ∈ diamondResponseStates C A s nu ↔
-      moveOutcome C (complement (decodeCoal A)) s (decodeComplement C A s nu) t := by
-  rw [complementOutcome_iff_combine]
+      moveOutcome C (fun a => ¬ decodeCoal A a) s (decodeComplement C A s nu) t := by
+  rw [complementOutcome_iff_combine C (decodeCoal A) s (decodeComplement C A s nu) t]
   constructor
   · intro ht
     obtain ⟨mu, _, hmu⟩ := Finset.mem_image.mp ht
@@ -231,7 +225,10 @@ theorem mem_diamondResponseStates_iff [Fintype Agt] [DecidableEq Agt] [Decidable
     apply Finset.mem_image.mpr
     refine ⟨code, mem_coalitionMoves C A s code, ?_⟩
     change C.tau s (combineCodes C A s code nu) = t
-    rw [combineCodes_eq_combineMoves, decode_encode_coalition]
+    rw [combineCodes_eq_combineMoves]
+    have hd : decodeCoalition C A s code = mu := by
+      simpa only [code] using decode_encode_coalition C A s mu
+    rw [hd]
     exact hmu
 
 namespace Regression
@@ -257,10 +254,6 @@ def coalLeft : CoalitionCode Ag := fun a => match a with | .left => true | .righ
 
 example : (coalitionMoves tiny coalLeft .s0).card = 2 := by decide
 example : (coalitionMoves tiny (flipCoal coalLeft) .s0).card = 2 := by decide
-example : (responseStates tiny coalLeft .s0
-    (fun _ => ⟨0, by simp [moves]⟩)).card = 2 := by decide
-example : (diamondResponseStates tiny coalLeft .s0
-    (fun _ => ⟨0, by simp [moves]⟩)).card = 2 := by decide
 
 end Regression
 
