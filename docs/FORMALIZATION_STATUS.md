@@ -64,12 +64,23 @@ MAIN.tex y el PDF histórico no sustituyen al documento revisado.
   recorrido FIFO amortizado y devolución de marcas indexadas. No se consulta
   pertenencia a Finsets en esta ruta ejecutable. No es una cota del backend
   ni se atribuye retroactivamente a los adaptadores antiguos con Finsets.
-- **Todavía pendiente:** integración del atractor indexado en la eliminación,
-  con operaciones de regiones indexadas y transferencia de corrección/coste
-  del solver; construcción efectiva de la arena finita ACG y enlace con el
-  tipo del solver; composición ejecutable completa desde ATL y CGS finito
-  hasta YES/NO. También sigue separado el tratamiento del material heredado
-  fuera de las dependencias auditadas y la coordinación documental con la tesis.
+- **Solver Büchi indexado completo:** `Indexed.solveMask_correct` demuestra
+  igualdad con la región del solver de referencia; `solveMask_regions`
+  caracteriza los bits true/false como victoria de Accept/Reject en la arena
+  original. `eliminateMask_spec` y `solveMask_finishes` justifican el presupuesto
+  de n+1 rondas y la condición terminal, preservando totalidad y RejectClosed.
+  `Indexed.Cost.solveMaskTimed_value` prueba borrado de instrumentación;
+  `solveMaskTimed_bound` incluye TODOS los atractores y operaciones entre rondas:
+  `n + 5 + (n+1)*(60 + 100*n + 82*m)`, con m = edgeCount a.
+  `solveMaskTimed_nm` da la cota ABSTRACTA `600*(n*m)` para n>0; la cota general
+  cubre también n=0. No es tiempo del backend ni certificación de Python.
+- **Todavía pendiente:** construcción efectiva de la arena finita ACG y enlace
+  con la entrada indexada del solver; composición ejecutable completa desde
+  ATL y CGS finito hasta YES/NO, y coste de construir esa arena. La equivalencia
+  semántica ejecuciones/juego ya establecida no se reabre por ese enlace.
+  También siguen separados la extracción ejecutable de estrategias, el
+  tratamiento del material heredado fuera de las dependencias auditadas y
+  la coordinación documental con la tesis.
 
 Los resultados previos, commits, corridas CI y límites de cada etapa están en
 el historial íntegro. El resumen no certifica literalmente todos los lemas
@@ -665,3 +676,191 @@ nueva revisión LaTeX. Código y registro quedan guardados en GitHub, rama
 `codex/lean-baseline`, no solamente en un entorno temporal.
 El cierre documental se marca `[skip ci]`: no altera código/configuración
 comprobados ni se le atribuye otra compilación independiente posterior.
+
+## Bloque verificado: solver Büchi indexado, regiones exactas y coste compuesto
+
+Base: `609b8b5e3d93d976e1daba18c8098676781fed7d`, cierre documental del atractor.
+Archivos nuevos en la RAÍZ: `BuchiSolverIndexed.lean` y
+`BuchiSolverIndexedCost.lean`. Ambos se añaden a `lakefile.toml` como bibliotecas
+y objetivos de `lake build`, sin retirar ninguno de los objetivos previos.
+Este bloque cierra la integración y el coste anunciados al final del anterior.
+No se sustituye ni modifica el solver de referencia o los módulos del atractor.
+
+### Eliminación ejecutable con regiones indexadas
+
+`BuchiSolver.Indexed` define `maskDiff`, `emptyScan`, `maskEmpty`, `removalMask`,
+`eliminateMask` y `solveMask`. La entrada es `Adjacency n` y la máscara booleana
+Büchi; la salida es la máscara ganadora. Las diferencias de regiones consultan
+vectores por índice y el test de vacío se detiene al encontrar un bit true.
+Finsets, `maskSet`, `toArena` y el solver de referencia aparecen en las PRUEBAS,
+no como operaciones ejecutadas por esta ruta de producción.
+
+`removalMask` llama al atractor FIFO verificado DOS veces en la subarena ACTUAL:
+primero para Accept hacia B ∩ K; luego para Reject hacia K menos ese atractor.
+`removalMask_correct` identifica exactamente la capa producida con `removal`.
+`reducedMask_total` y `reducedMask_closed` transportan las pruebas existentes
+de preservación de totalidad interna y de `RejectClosed`. No se supone que
+la subarena se mantenga total sin probarlo ni se ignoran las aristas originales.
+
+`eliminateMask` es recursivo sobre un presupuesto de rondas. La rama cero
+está definida para cualquier entrada, pero el resultado no se da por correcto
+para presupuestos insuficientes. `eliminateMask_spec`, bajo TotalOn,
+RejectClosed y `card (maskSet active) < fuel`, demuestra SIMULTÁNEAMENTE:
+
+- Igualdad exacta de la región obtenida con el valor de `BuchiSolver.eliminate`.
+- La capa de eliminación calculada en la salida está vacía.
+
+La inducción utiliza la disminución estricta de cardinalidad de cada capa
+no vacía y la preservación de las dos propiedades. El lema auxiliar
+`eliminate_value_congr` transporta el VALOR de la interfaz dependiente del
+solver de referencia entre regiones iguales; no modifica sus pruebas.
+
+`solveMask` comienza con todos los vértices y n+1 rondas. Ese presupuesto
+permite hasta n reducciones y la comprobación terminal; su suficiencia se
+deriva del teorema anterior, no de un ensayo con un límite grande.
+La totalidad original de `Adjacency` proporciona las hipótesis iniciales;
+no se añade al resultado global una obligación externa sobre cada iteración.
+La arena vacía también está cubierta.
+
+`solveMask_correct` demuestra:
+
+    maskSet (solveMask a buchi) = retained a.toArena (maskSet buchi)
+
+`solveMask_finishes` demuestra el test terminal de eliminación vacía.
+`solveMask_regions` transporta `solver_correct` a cada bit de la salida:
+true si y solo si Accept tiene estrategia posicional ganadora; false si y
+solo si Reject la tiene, en el juego Büchi de la arena ORIGINAL.
+No se presupone determinación ni se repite la prueba estratégica de las capas.
+Las estrategias siguen siendo testigos matemáticos: no se añade aquí un
+extractor ejecutable de políticas ganadoras.
+
+### Instrumentación y coste del solver completo
+
+`BuchiSolver.Indexed.Cost` instrumenta diferencias de máscaras, búsqueda de
+vacío, capa de eliminación, recursión externa y punto de entrada. Los lemas
+`removalMaskTimed_value`, `eliminateMaskTimed_value` y `solveMaskTimed_value`
+demuestran que quitar el componente de coste devuelve el MISMO programa.
+La instrumentación respeta la parada temprana, no recorre rondas artificiales.
+
+Se cobra la preparación completa de CADA llamada al atractor; no se supone
+reutilización gratuita de tablas entre ambas llamadas o entre rondas.
+También se incluyen la intersección inicial del objetivo, diferencias de
+regiones, enumeración para el test de vacío, máscara inicial universal,
+control de la recursión y devolución de la máscara. No se convierte la salida
+a Finset y no se atribuye a esa conversión una cota que no se ha demostrado.
+
+Con m = `AdjacencyCost.edgeCount a`, las cotas verificadas son:
+
+    removalMaskTimed:  coste ≤ 50 + 90*n + 82*m
+    eliminateMaskTimed: coste ≤ 1 + fuel*(60 + 100*n + 82*m)
+    solveMaskTimed:     coste ≤ n + 5 + (n+1)*(60 + 100*n + 82*m)
+
+La cota recursiva exige totalidad de la subarena de entrada y utiliza
+`reducedMask_total` para justificar TODAS las llamadas siguientes.
+La cota global `solveMaskTimed_bound` cubre toda entrada `Adjacency n`,
+incluida n=0. `vertices_le_edges` demuestra n ≤ m a partir de la totalidad
+original y de las longitudes de las filas; no se añade como hipótesis.
+Para n>0, `solveMaskTimed_nm` da el testigo explícito:
+
+    (solveMaskTimed a buchi).2 ≤ 600*(n*m)
+
+Así se cierra una cota O(n*m) ABSTRACTA para entradas no vacías, con un
+tratamiento separado del coste constante en vacío por la cota general.
+El coeficiente 600 es conservador; no se afirma que sea óptimo.
+`solveMaskTimed_spec` reúne igualdad de región y cota global de la MISMA llamada.
+
+n y m describen la entrada ORIGINAL, no una subarena inducida más pequeña.
+El modelo es el de los bloques anteriores: operaciones indexadas, listas,
+booleanos y aritmética natural con presupuestos unitarios explícitos.
+Se parte de adyacencias y máscara Büchi ya disponibles. No incluye construirlas
+desde ATL, ACG, CGS, parser o Finsets arbitrarios. No certifica el backend Lean,
+copias por compartición, asignación física, pila, GC ni complejidad en bits.
+La sobrecarga de los contadores instrumentados no es el trabajo que miden.
+No se atribuyen estas cotas al solver de referencia ni al programa Python.
+
+### Versiones y comprobaciones realmente ejecutadas
+
+Implementación y equivalencia introducidas en
+`23e5158993d1b1036c9bd05c14401ecc0cc6c450`;
+instrumentación y composición de coste en
+`bfa997b54a1df6b8fd37110941b350f7d4b49ca8`.
+La primera CI `35087839175`, trabajo `104766790554`, falló en dos transportes
+de igualdades en la interfaz dependiente de `eliminate`; se leyó su log.
+La CI `35088103952` también consta fallida; no se leyó su log por separado.
+`fb9d8527da91403fc06ed12cb9621818960ab7f4` corrigió esos transportes añadiendo
+`eliminate_value_congr`, sin cambiar algoritmos, enunciados ni hipótesis.
+
+La CI `35088252994`, trabajo `104768133582`, compiló correctamente el módulo
+funcional, pero falló en el módulo de coste. Se leyó el log: una simplificación
+expandía también coeficientes numéricos y desalineaba los productos para omega;
+una comprobación concreta mediante decide no reducía suficientemente.
+`32a4f68cd7ff0972d086ed211627bde94b601e82` normaliza solo el producto externo y
+especializa el teorema general en esa comprobación. También simplifica una
+prueba de borrado. No cambian el programa ni sus enunciados o hipótesis.
+Las compilaciones fallidas NO son evidencia de verificación global.
+
+Commit de CÓDIGO Y CONFIGURACIÓN finalmente comprobado:
+`32a4f68cd7ff0972d086ed211627bde94b601e82`.
+[GitHub Actions 35088692760](https://github.com/david-arruga/ATL-LEAN/actions/runs/35088692760),
+trabajo `104769562825`: `completed`, `success`, 16 de septiembre de 2026.
+Se leyó el log completo, con Lean 4.33.1 y Mathlib v4.33.1:
+`Built BuchiSolverIndexed (10s)`,
+`Built BuchiSolverIndexedCost (3.3s)` y
+`Build completed successfully (778 jobs)`.
+Ambos módulos nuevos se construyen; los previos reutilizan caché.
+No se presenta como reconstrucción limpia de todas las dependencias.
+
+Hay QUINCE ejemplos comprobados en los dos módulos: once usan decide
+directamente, tres reescriben con el teorema de borrado y después usan decide,
+y uno especializa la cota general (3088) sin evaluar independientemente el
+coste del programa. No se presentan los quince como experimentos independientes.
+Incluyen una arena con DOS capas perdedoras sucesivas, el resultado parcial
+tras una sola ronda, regiones mixtas, B universal/vacío, subarena vacía,
+arena vacía y parada temprana del test de vacío (costes 7 frente a 14).
+No sustituyen la demostración universal ni son mediciones de tiempo real.
+
+Se leyeron VEINTISÉIS consultas explícitas `#print axioms`:
+
+- Funcional: `maskSet_maskDiff`, `emptyScan_spec`, `maskEmpty_spec`,
+  `removalMask_correct`, `reducedMask_total`, `reducedMask_closed`,
+  `eliminate_value_congr`, `eliminateMask_spec`, `solveMask_correct`,
+  `solveMask_finishes`, `solveMask_regions`.
+- Coste: `maskDiffTimed_value`, `maskDiffTimed_cost`, `emptyScanTimed_value`,
+  `emptyScanTimed_bound`, `maskEmptyTimed_value`, `maskEmptyTimed_bound`,
+  `removalMaskTimed_value`, `removalMaskTimed_bound`, `eliminateMaskTimed_value`,
+  `eliminateMaskTimed_bound`, `solveMaskTimed_value`, `solveMaskTimed_bound`,
+  `vertices_le_edges`, `solveMaskTimed_nm`, `solveMaskTimed_spec`.
+
+Todas sus dependencias están incluidas en
+`[propext, Classical.choice, Quot.sound]`; ocho consultas no requieren elección.
+No aparece `sorryAx` ni axiomas matemáticos propios/heredados en estas
+DEPENDENCIAS finales. No se han escrito sorry ni añadido axiomas, ni se
+ha supuesto la corrección o la cota como hipótesis.
+No hay errores NI advertencias en los dos módulos nuevos en el log final;
+persisten las advertencias de los módulos anteriores.
+No se ejecutaron `lake test`, `lake lint`, la acción separada `axiom-audit`
+ni verificadores externos. Se revisaron las consultas explícitas indicadas.
+No se generó documentación pública: docgen permanece reservado a main.
+
+### Conservación y siguiente punto de continuidad
+
+La integración indexada del solver, la igualdad exacta de regiones, la
+suficiencia del presupuesto y el coste compuesto ABSTRACTO quedan cerrados.
+No reabrirlos como pendientes ni confundirlos con un certificado de runtime.
+
+Siguiente frente: construcción efectiva de la arena finita ACG × CGS, con
+índices, propietarios, aristas y condición Büchi, y enlace con `Adjacency n`
+y `solveMask`. Hay que demostrar correspondencia con la semántica del juego
+ya verificada; no volver a demostrarla desde cero. Después, componer el
+procedimiento ATL + CGS finito → YES/NO y el coste de construir la arena.
+La extracción ejecutable de estrategias, Python y la coordinación de la tesis
+siguen siendo cuestiones separadas, sin certificación implícita por este cierre.
+
+Solo se añaden los dos módulos y sus objetivos, y se actualiza este registro
+conservando los bloques anteriores. Todos los módulos previos, main,
+el repositorio Python, MAIN_REVISADO.tex y el ZIP original permanecen intactos.
+No se han ejecutado pruebas/experimentos Python ni se entrega una revisión LaTeX.
+Código y registro quedan guardados en GitHub, rama `codex/lean-baseline`,
+no solamente en un entorno temporal. El cierre documental se marca `[skip ci]`:
+no altera código/configuración comprobados ni se le atribuye otra compilación
+independiente posterior.
