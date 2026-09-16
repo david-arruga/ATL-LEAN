@@ -111,7 +111,7 @@ theorem prune_covers (F : Finset (Finset X)) (H : Finset X) (hH : H ∈ F) :
       intro H hk hHF
       by_cases hm : ∀ K ∈ F, K ⊆ H → H ⊆ K
       · exact ⟨H, Finset.mem_filter.mpr ⟨hHF, hm⟩, Finset.Subset.refl _⟩
-      · push_neg at hm
+      · push Not at hm
         obtain ⟨K, hKF, hKH, hnot⟩ := hm
         have hs : K ⊂ H := Finset.ssubset_iff_subset_ne.mpr
           ⟨hKH, fun he => hnot (by rw [he])⟩
@@ -131,7 +131,8 @@ theorem mem_minimalSupports_iff (f : PosBool X) (H : Finset X) :
     refine ⟨hs.2, ?_⟩
     intro K hKH hKs
     obtain ⟨L, hL, hLK⟩ := candidateList_complete f (fun x => x ∈ K) hKs
-    exact (hmin L (List.mem_toFinset.mpr hL) (hLK.trans hKH)).trans hLK
+    have hLK' : L ⊆ K := hLK
+    exact (hmin L (List.mem_toFinset.mpr hL) (hLK'.trans hKH)).trans hLK'
   · intro hH
     obtain ⟨K, hK, hKH⟩ := candidateList_complete f (fun x => x ∈ H) hH.1
     have hHK := hH.2 K hKH (candidateList_spec f K hK).2
@@ -246,7 +247,7 @@ theorem minimalSupports_card_le (f : PosBool X) :
   calc
     (minimalSupports f).card ≤ (candidateList f).toFinset.card :=
       Finset.card_le_card (Finset.filter_subset _ _)
-    _ ≤ (candidateList f).length := List.toFinset_card_le
+    _ ≤ (candidateList f).length := List.toFinset_card_le (candidateList f)
     _ = candidateBound f := candidateList_length f
 
 theorem candidateList_support_card_le (f : PosBool X) (H : Finset X)
@@ -276,11 +277,13 @@ theorem minimalSupports_support_card_le (f : PosBool X) (H : Finset X)
   candidateList_support_card_le f H
     (List.mem_toFinset.mp (Finset.mem_filter.mp hH).1)
 
+omit [DecidableEq X] in
 /-- Evaluation commutes with atom interpretation, without injectivity. -/
 theorem eval_map {Y : Type} (j : X → Y) (L : Y → Prop) (f : PosBool X) :
     evalPosBool L (mapPosBool j f) ↔ evalPosBool (fun x => L (j x)) f := by
   induction f <;> simp_all [mapPosBool, evalPosBool]
 
+omit [DecidableEq X] in
 /-- Minimality is preserved by an INJECTIVE code interpretation. Without
 injectivity only local semantic coverage, not minimality of images, is promised. -/
 theorem minimalSupport_image {Y : Type} [DecidableEq Y] (j : X → Y)
