@@ -91,7 +91,19 @@ inductive Vertex (C : CGS P Agt S) (p : Program P (CoalitionCode Agt))
   | diaChoice : DiaChoiceCode C p → Vertex C p
   | top
   | bot
-  deriving DecidableEq
+
+/-- Constructive vertex equality under exactly the finite input assumptions used
+by the executable arena. -/
+instance vertexDecidableEq [Fintype Agt] [DecidableEq Agt] [DecidableEq S] :
+    DecidableEq (Vertex C p) := by
+  intro x y
+  cases x <;> cases y <;>
+    first
+    | exact isFalse (by intro h; cases h)
+    | (rename_i a b; by_cases h : a = b
+       · subst b; exact isTrue rfl
+       · exact isFalse (by intro hv; cases hv; exact h rfl))
+    | exact isTrue rfl
 
 /-- All finite supports over the executable atom type. -/
 def supportCodes [Fintype Agt] [DecidableEq Agt] : Finset (Finset (ExecAtom p)) :=
