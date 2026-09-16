@@ -25,7 +25,6 @@ variable (p : Program P (CoalitionCode Agt))
 abbrev Q := ProgramState p
 abbrev ExecAtom := Atom (CoalitionCode Agt) (Q p)
 
-/-- Explicit constructive enumeration of executable strategic atoms. -/
 instance execAtomFintype [Fintype Agt] [DecidableEq Agt] : Fintype (ExecAtom p) where
   elems :=
     (Finset.univ.image Atom.silent) ∪
@@ -35,16 +34,12 @@ instance execAtomFintype [Fintype Agt] [DecidableEq Agt] : Fintype (ExecAtom p) 
     intro a
     cases a <;> simp
 
-/-- A finite box-choice payload. -/
 abbrev BoxChoiceCode :=
   Σ s : S, Q p × (Σ A : CoalitionCode Agt, CoalitionMoveCode C A s)
 
-/-- A finite diamond-choice payload. The stored move belongs to the flipped
-Boolean coalition, which decodes to the semantic complement. -/
 abbrev DiaChoiceCode :=
   Σ s : S, Q p × (Σ A : CoalitionCode Agt, CoalitionMoveCode C (flipCoal A) s)
 
-/-- Constructive equality for dependent box-choice payloads. -/
 instance boxChoiceCodeDecidableEq [Fintype Agt] [DecidableEq Agt] [DecidableEq S] :
     DecidableEq (BoxChoiceCode C p) := by
   intro x y
@@ -64,7 +59,6 @@ instance boxChoiceCodeDecidableEq [Fintype Agt] [DecidableEq Agt] [DecidableEq S
     · exact isFalse (by intro h; cases h; exact hq rfl)
   · exact isFalse (by intro h; cases h; exact hs rfl)
 
-/-- Constructive equality for dependent diamond-choice payloads. -/
 instance diaChoiceCodeDecidableEq [Fintype Agt] [DecidableEq Agt] [DecidableEq S] :
     DecidableEq (DiaChoiceCode C p) := by
   intro x y
@@ -84,8 +78,6 @@ instance diaChoiceCodeDecidableEq [Fintype Agt] [DecidableEq Agt] [DecidableEq S
     · exact isFalse (by intro h; cases h; exact hq rfl)
   · exact isFalse (by intro h; cases h; exact hs rfl)
 
-/-- Finite executable arena vertices. `support` is the executable replacement
-for the semantic game's arbitrary Prop-valued `modelPos`. -/
 inductive Vertex (C : CGS P Agt S) (p : Program P (CoalitionCode Agt))
   | state : Q p × S → Vertex C p
   | support : S × Finset (ExecAtom p) → Vertex C p
@@ -95,24 +87,37 @@ inductive Vertex (C : CGS P Agt S) (p : Program P (CoalitionCode Agt))
   | top
   | bot
 
-/-- Constructive vertex equality under exactly the finite input assumptions used
-by the executable arena. -/
+/-- A constructor-separated code gives decidable equality without classical
+choice or an attempted global `Fintype (Vertex C p)`. -/
+abbrev VertexCode :=
+  (Q p × S) ⊕
+    ((S × Finset (ExecAtom p)) ⊕
+      ((S × ExecAtom p) ⊕
+        (BoxChoiceCode C p ⊕ (DiaChoiceCode C p ⊕ Bool))))
+
+def encodeVertex : Vertex C p → VertexCode C p
+  | .state x => Sum.inl x
+  | .support x => Sum.inr (Sum.inl x)
+  | .atom x => Sum.inr (Sum.inr (Sum.inl x))
+  | .boxChoice x => Sum.inr (Sum.inr (Sum.inr (Sum.inl x)))
+  | .diaChoice x => Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inl x))))
+  | .top => Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inr true))))
+  | .bot => Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inr false))))
+
+theorem encodeVertex_injective : Function.Injective (encodeVertex C p) := by
+  intro x y h
+  cases x <;> cases y <;> simp_all [encodeVertex]
+
 instance vertexDecidableEq [Fintype Agt] [DecidableEq Agt] [DecidableEq S] :
     DecidableEq (Vertex C p) := by
   intro x y
-  cases x <;> cases y <;>
-    first
-    | exact isFalse (by intro h; cases h)
-    | (rename_i a b; by_cases h : a = b
-       · subst b; exact isTrue rfl
-       · exact isFalse (by intro hv; cases hv; exact h rfl))
-    | exact isTrue rfl
+  by_cases h : encodeVertex C p x = encodeVertex C p y
+  · exact isTrue (encodeVertex_injective C p h)
+  · exact isFalse (fun hxy => h (congrArg (encodeVertex C p) hxy))
 
-/-- Semantic predicate represented by one finite support. -/
 def supportPred (H : Finset (ExecAtom p)) : StrategicAtom (Q p) Agt → Prop :=
   fun a => ∃ x ∈ H, Atom.decode decodeCoal x = a
 
-/-- Decode every executable vertex into the EXISTING semantic acceptance game. -/
 def decodeVertex : Vertex C p → ACGGamePos C (Q p)
   | .state qs => .statePos qs.1 qs.2
   | .support sh => .modelPos sh.1 (supportPred p sh.2)
@@ -126,7 +131,6 @@ def decodeVertex : Vertex C p → ACGGamePos C (Q p)
   | .top => .topPos
   | .bot => .botPos
 
-/-- Ownership bit for the accepting player, mirroring `acgArena.V_acc`. -/
 def ownerAcc : Vertex C p → Bool
   | .state _ => true
   | .support _ => false
@@ -138,15 +142,11 @@ def ownerAcc : Vertex C p → Bool
   | .top => true
   | .bot => false
 
-/-- Büchi bit, mirroring `acgBuchiSet` on decoded vertices. -/
 def buchiBit : Vertex C p → Bool
   | .state qs => programAccepting p qs.1
   | .top => true
   | _ => false
 
-/-- Enumerate all legal executable successors, including the surrender sinks of
-`acgE`. The Boolean letter is supplied explicitly because `CGS.labeling` is the
-mathematical Prop-valued interface. -/
 def successors [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S]
     (letter : S → P → Bool) : Vertex C p → Finset (Vertex C p)
   | .state qs =>
@@ -170,13 +170,10 @@ def successors [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S]
   | .top => {Vertex.top}
   | .bot => {Vertex.bot}
 
-/-- All state vertices. -/
 def stateVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S] :
     Finset (Vertex C p) :=
   ((Finset.univ : Finset (Q p)).product (Finset.univ : Finset S)).image Vertex.state
 
-/-- Exactly the support vertices that can be emitted by some compiled transition
-at some finite CGS state for the supplied Boolean letters. -/
 def supportVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S]
     (letter : S → P → Bool) : Finset (Vertex C p) :=
   (Finset.univ : Finset S).biUnion fun s =>
@@ -184,12 +181,10 @@ def supportVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S]
       (programSupports flipCoal p q (letter s)).image
         (fun H => Vertex.support (s, H))
 
-/-- All atom vertices over finite states and executable atoms. -/
 def atomVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S] :
     Finset (Vertex C p) :=
   ((Finset.univ : Finset S).product (Finset.univ : Finset (ExecAtom p))).image Vertex.atom
 
-/-- All legal first-player box choices. -/
 def boxVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S] :
     Finset (Vertex C p) :=
   (Finset.univ : Finset S).biUnion fun s =>
@@ -198,7 +193,6 @@ def boxVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S] :
         (coalitionMoves C A s).image
           (fun mu => Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩)
 
-/-- All legal first-player diamond-complement choices. -/
 def diaVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S] :
     Finset (Vertex C p) :=
   (Finset.univ : Finset S).biUnion fun s =>
@@ -207,8 +201,6 @@ def diaVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S] :
         (coalitionMoves C (flipCoal A) s).image
           (fun nu => Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩)
 
-/-- Concrete finite universe for this compiled program, finite CGS and Boolean
-letter table. No global `Fintype (Vertex C p)` and no classical powerset are used. -/
 def vertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S]
     (letter : S → P → Bool) : Finset (Vertex C p) :=
   stateVertices C p ∪ supportVertices C p letter ∪ atomVertices C p ∪
@@ -274,7 +266,6 @@ def vertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S]
     (Vertex.bot : Vertex C p) ∈ vertices C p letter := by
   simp [vertices]
 
-/-- The concrete universe is closed under the executable successor relation. -/
 theorem successors_closed [Fintype Agt] [DecidableEq Agt]
     [Fintype S] [DecidableEq S] (letter : S → P → Bool)
     {v w : Vertex C p} (hw : w ∈ successors C p letter v) :
@@ -330,7 +321,6 @@ theorem successors_closed [Fintype Agt] [DecidableEq Agt]
       subst w
       exact bot_mem_vertices C p letter
 
-/-- Every executable position has at least one successor. -/
 theorem successors_nonempty [Fintype Agt] [DecidableEq Agt]
     [Fintype S] [DecidableEq S] (letter : S → P → Bool) (v : Vertex C p) :
     ∃ w, w ∈ successors C p letter v := by
@@ -348,7 +338,6 @@ theorem successors_nonempty [Fintype Agt] [DecidableEq Agt]
   | top => exact ⟨.top, by simp [successors]⟩
   | bot => exact ⟨.bot, by simp [successors]⟩
 
-/-- Ownership is exactly the ownership of the decoded semantic vertex. -/
 theorem ownerAcc_correct (v : Vertex C p) :
     ownerAcc C p v = true ↔
       (acgArena C (programACG decodeCoal flipCoal p)).V_acc (decodeVertex C p v) := by
@@ -363,15 +352,11 @@ theorem ownerAcc_correct (v : Vertex C p) :
   | top => simp [ownerAcc, decodeVertex, acgArena]
   | bot => simp [ownerAcc, decodeVertex, acgArena]
 
-/-- Büchi membership is exactly the semantic Büchi predicate after decoding. -/
 theorem buchiBit_correct (v : Vertex C p) :
     buchiBit C p v = true ↔
       acgBuchiSet (programACG decodeCoal flipCoal p) (decodeVertex C p v) := by
   cases v <;> simp [buchiBit, decodeVertex, acgBuchiSet, programACG]
 
-/-- Every enumerated executable edge is a genuine edge of the existing semantic
-acceptance arena. This is local edge soundness, not yet a global equivalence of
-games because semantic `modelPos` permits arbitrary satisfying predicates. -/
 theorem successor_sound [Fintype Agt] [DecidableEq Agt]
     [Fintype S] [DecidableEq S]
     (letter : S → P → Bool)
@@ -445,13 +430,13 @@ theorem successor_sound [Fintype Agt] [DecidableEq Agt]
       subst w
       trivial
 
-/-- Silent executable atoms preserve the CGS state exactly. -/
 theorem silent_successors [Fintype Agt] [DecidableEq Agt]
     [Fintype S] [DecidableEq S] (letter : S → P → Bool)
     (s : S) (q : Q p) :
     successors C p letter (.atom (s, .silent q)) = {.state (q, s)} := by
   rfl
 
+#print axioms encodeVertex_injective
 #print axioms successors_closed
 #print axioms successors_nonempty
 #print axioms ownerAcc_correct
