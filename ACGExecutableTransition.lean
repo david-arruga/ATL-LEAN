@@ -22,7 +22,7 @@ inductive Atom (C Q : Type)
   | silent : Q → Atom C Q
   | box : Q → C → Atom C Q
   | diamond : Q → C → Atom C Q
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Repr, Fintype
 
 def Atom.decode (coal : C → Agt → Prop) : Atom C Q → StrategicAtom Q Agt
   | .silent q => .silent q
@@ -64,8 +64,8 @@ theorem evaluate_correct (coal : C → Agt → Prop) (resolve : R → Q)
     cases b <;> cases hp : letter p <;>
       simp [evaluate, evalWith, literalValue, ATLCompilation.signedTruth, hp, mapPosBool]
   | silent r => rfl
-  | box r A => rfl
-  | diamond r A => rfl
+  | box r => rfl
+  | diamond r => rfl
   | conj f g ihf ihg => simp only [evaluate, mapPosBool, evalWith, ihf, ihg]
   | disj f g ihf ihg => simp only [evaluate, mapPosBool, evalWith, ihf, ihg]
 
