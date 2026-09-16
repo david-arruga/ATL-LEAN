@@ -87,32 +87,33 @@ inductive Vertex (C : CGS P Agt S) (p : Program P (CoalitionCode Agt))
   | top
   | bot
 
-abbrev VertexCode :=
-  (Q p × S) ⊕
-    ((S × Finset (ExecAtom p)) ⊕
-      ((S × ExecAtom p) ⊕
-        (BoxChoiceCode C p ⊕ (DiaChoiceCode C p ⊕ Bool))))
-
-def encodeVertex : Vertex C p → VertexCode C p
-  | .state x => Sum.inl x
-  | .support x => Sum.inr (Sum.inl x)
-  | .atom x => Sum.inr (Sum.inr (Sum.inl x))
-  | .boxChoice x => Sum.inr (Sum.inr (Sum.inr (Sum.inl x)))
-  | .diaChoice x => Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inl x))))
-  | .top => Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inr true))))
-  | .bot => Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inr false))))
-
-theorem encodeVertex_injective : Function.Injective (encodeVertex C p) := by
-  intro x y h
-  cases x <;> cases y <;> simp_all [encodeVertex]
-
-/-- Executable equality: compare constructor-separated codes using their
-constructive `DecidableEq` instances. -/
+/-- Executable equality by constructor and payload. No classical equality oracle
+is used for the vertex type. -/
 instance vertexDecidableEq [Fintype Agt] [DecidableEq Agt] [DecidableEq S] :
-    DecidableEq (Vertex C p) := fun x y =>
-  match decEq (encodeVertex C p x) (encodeVertex C p y) with
-  | isTrue h => isTrue (encodeVertex_injective C p h)
-  | isFalse h => isFalse (fun hxy => h (congrArg (encodeVertex C p) hxy))
+    DecidableEq (Vertex C p)
+  | .state a, .state b =>
+      match decEq a b with
+      | isTrue h => isTrue (by cases h; rfl)
+      | isFalse h => isFalse (by intro hv; cases hv; exact h rfl)
+  | .support a, .support b =>
+      match decEq a b with
+      | isTrue h => isTrue (by cases h; rfl)
+      | isFalse h => isFalse (by intro hv; cases hv; exact h rfl)
+  | .atom a, .atom b =>
+      match decEq a b with
+      | isTrue h => isTrue (by cases h; rfl)
+      | isFalse h => isFalse (by intro hv; cases hv; exact h rfl)
+  | .boxChoice a, .boxChoice b =>
+      match decEq a b with
+      | isTrue h => isTrue (by cases h; rfl)
+      | isFalse h => isFalse (by intro hv; cases hv; exact h rfl)
+  | .diaChoice a, .diaChoice b =>
+      match decEq a b with
+      | isTrue h => isTrue (by cases h; rfl)
+      | isFalse h => isFalse (by intro hv; cases hv; exact h rfl)
+  | .top, .top => isTrue rfl
+  | .bot, .bot => isTrue rfl
+  | _, _ => isFalse (by intro h; cases h)
 
 def supportPred (H : Finset (ExecAtom p)) : StrategicAtom (Q p) Agt → Prop :=
   fun a => ∃ x ∈ H, Atom.decode decodeCoal x = a
@@ -435,7 +436,6 @@ theorem silent_successors [Fintype Agt] [DecidableEq Agt]
     successors C p letter (.atom (s, .silent q)) = {.state (q, s)} := by
   rfl
 
-#print axioms encodeVertex_injective
 #print axioms successors_closed
 #print axioms successors_nonempty
 #print axioms ownerAcc_correct
