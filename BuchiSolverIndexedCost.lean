@@ -129,7 +129,9 @@ theorem eliminateMaskTimed_value (a : Adjacency n) (buchi : Vector Bool n)
   | succ fuel ih =>
     simp only [eliminateMaskTimed, eliminateMask, removalMaskTimed_value,
       maskEmptyTimed_value, maskDiffTimed_value]
-    split <;> simp_all only [ih]
+    split
+    · rfl
+    · exact ih _
 
 /-- Cost for any budget in a total subarena. All recursive inputs remain total;
 this is established by reducedMask_total, not assumed afresh at each round. -/
@@ -143,15 +145,20 @@ theorem eliminateMaskTimed_bound (a : Adjacency n) (buchi : Vector Bool n)
   | succ fuel ih =>
     have hr := removalMaskTimed_bound a buchi active hK
     have he := maskEmptyTimed_bound (removalMask a buchi active)
+    have hmul : (fuel + 1) * (60 + 100 * n + 82 * AdjacencyCost.edgeCount a) =
+        fuel * (60 + 100 * n + 82 * AdjacencyCost.edgeCount a) +
+          (60 + 100 * n + 82 * AdjacencyCost.edgeCount a) := Nat.succ_mul _ _
     by_cases hem : maskEmpty (removalMask a buchi active) = true
     · simp only [eliminateMaskTimed, removalMaskTimed_value, maskEmptyTimed_value,
-        if_pos hem, Nat.succ_mul]
+        if_pos hem]
+      rw [hmul]
       omega
     · have hd := maskDiffTimed_cost active (removalMask a buchi active)
       have hb := ih (maskDiff active (removalMask a buchi active))
         (reducedMask_total a buchi active hK)
       simp only [eliminateMaskTimed, removalMaskTimed_value, maskEmptyTimed_value,
-        if_neg hem, maskDiffTimed_value, Nat.succ_mul]
+        if_neg hem, maskDiffTimed_value]
+      rw [hmul]
       omega
 
 /-- n+1 pays for the initial all-true vector; three units cover budget,
@@ -235,7 +242,9 @@ example : (solveMaskTimed Regression.layers #v[true, true, true]).1 =
     #v[true, true, true] := by
   rw [solveMaskTimed_value]
   decide
-example : (solveMaskTimed Regression.layers #v[false, true, false]).2 ≤ 3088 := by decide
+-- This is a specialization of the general bound, not a direct timed evaluation.
+example : (solveMaskTimed Regression.layers #v[false, true, false]).2 ≤ 3088 :=
+  solveMaskTimed_bound Regression.layers #v[false, true, false]
 example : (solveMaskTimed AdjacencyRegression.empty #v[]).2 ≤ 65 := by decide
 example : (maskEmptyTimed (#v[true, false, false] : Vector Bool 3)).2 = 7 := by decide
 example : (maskEmptyTimed (#v[false, false, false] : Vector Bool 3)).2 = 14 := by decide
