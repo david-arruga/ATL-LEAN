@@ -87,33 +87,19 @@ inductive Vertex (C : CGS P Agt S) (p : Program P (CoalitionCode Agt))
   | top
   | bot
 
-/-- Executable equality by constructor and payload. No classical equality oracle
-is used for the vertex type. -/
+/-- Executable equality by exhaustive constructor analysis. No classical
+propositional equality oracle is used for the vertex type. -/
 instance vertexDecidableEq [Fintype Agt] [DecidableEq Agt] [DecidableEq S] :
-    DecidableEq (Vertex C p)
-  | .state a, .state b =>
-      match decEq a b with
-      | isTrue h => isTrue (by cases h; rfl)
-      | isFalse h => isFalse (by intro hv; cases hv; exact h rfl)
-  | .support a, .support b =>
-      match decEq a b with
-      | isTrue h => isTrue (by cases h; rfl)
-      | isFalse h => isFalse (by intro hv; cases hv; exact h rfl)
-  | .atom a, .atom b =>
-      match decEq a b with
-      | isTrue h => isTrue (by cases h; rfl)
-      | isFalse h => isFalse (by intro hv; cases hv; exact h rfl)
-  | .boxChoice a, .boxChoice b =>
-      match decEq a b with
-      | isTrue h => isTrue (by cases h; rfl)
-      | isFalse h => isFalse (by intro hv; cases hv; exact h rfl)
-  | .diaChoice a, .diaChoice b =>
-      match decEq a b with
-      | isTrue h => isTrue (by cases h; rfl)
-      | isFalse h => isFalse (by intro hv; cases hv; exact h rfl)
-  | .top, .top => isTrue rfl
-  | .bot, .bot => isTrue rfl
-  | _, _ => isFalse (by intro h; cases h)
+    DecidableEq (Vertex C p) := by
+  intro x y
+  cases x <;> cases y <;>
+    first
+    | exact isTrue rfl
+    | (rename_i a b
+       exact match decEq a b with
+       | isTrue h => isTrue (by cases h; rfl)
+       | isFalse h => isFalse (by intro hv; cases hv; exact h rfl))
+    | exact isFalse (by intro h; cases h)
 
 def supportPred (H : Finset (ExecAtom p)) : StrategicAtom (Q p) Agt → Prop :=
   fun a => ∃ x ∈ H, Atom.decode decodeCoal x = a
