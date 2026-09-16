@@ -1,7 +1,7 @@
 name = "ATL_LEAN"
 version = "0.1.0"
 keywords = ["math"]
-defaultTargets = ["CGS", "ATL", "Automata", "Games", "ACG", "LTLtoAutomata", "Centraltheorem2", "ATLCompilation", "ATLExecutable", "BuchiSolver", "BuchiSolverCorrectness", "BuchiAttractorQueue", "BuchiAttractorQueueCorrectness", "BuchiAttractorAdjacency", "BuchiAttractorAdjacencyCost", "BuchiAttractorIndexed", "BuchiAttractorQueueCost", "BuchiAttractorCost", "BuchiSolverIndexed", "BuchiSolverIndexedCost", "ACGMinimalSupports", "ACGExecutableTransition", "ACGFiniteMoves", "ACGFiniteArena"]
+defaultTargets = ["CGS", "ATL", "Automata", "Games", "ACG", "LTLtoAutomata", "Centraltheorem2", "ATLCompilation", "ATLExecutable", "BuchiSolver", "BuchiSolverCorrectness", "BuchiAttractorQueue", "BuchiAttractorQueueCorrectness", "BuchiAttractorAdjacency", "BuchiAttractorAdjacencyCost", "BuchiAttractorIndexed", "BuchiAttractorQueueCost", "BuchiAttractorCost", "BuchiSolverIndexed", "BuchiSolverIndexedCost", "ACGMinimalSupports", "ACGExecutableTransition", "ACGFiniteMoves", "ACGFiniteArena", "ACGFiniteEnumeration"]
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
@@ -85,3 +85,6 @@ name = "ACGFiniteMoves"
 
 [[lean_lib]]
 name = "ACGFiniteArena"
+
+[[lean_lib]]
+name = "ACGFiniteEnumeration"
