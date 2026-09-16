@@ -5,13 +5,14 @@ Finite executable vertices and local successor enumeration for the compiled
 ACG × finite CGS acceptance arena.
 
 The semantic game contains arbitrary Prop-valued model vertices. Those cannot
-be enumerated directly. Executable model vertices therefore store one of the
-exact finite supports produced by `programSupports`.
+be enumerated. Executable model vertices therefore store one of the exact
+minimal finite supports produced by `programSupports`.
 
-This module deliberately builds a concrete LIST of vertices for the supplied
-finite CGS and Boolean labelling. It does not manufacture a global `Fintype`
-for every syntactically possible `Vertex`. The next refinement may index this
-closed concrete list by `Fin n` for the verified Büchi solver.
+This module constructs a concrete finite universe for one Boolean-labelled CGS,
+proves that executable successors stay inside it, and proves local soundness of
+every executable edge under decoding into the existing semantic `acgE`.
+It deliberately does NOT yet claim global winning-region equivalence between
+the restricted finite arena and the full semantic arena.
 -/
 namespace ACGFiniteArena
 
@@ -43,6 +44,46 @@ Boolean coalition, which decodes to the semantic complement. -/
 abbrev DiaChoiceCode :=
   Σ s : S, Q p × (Σ A : CoalitionCode Agt, CoalitionMoveCode C (flipCoal A) s)
 
+/-- Constructive equality for dependent box-choice payloads. -/
+instance boxChoiceCodeDecidableEq [Fintype Agt] [DecidableEq Agt] [DecidableEq S] :
+    DecidableEq (BoxChoiceCode C p) := by
+  intro x y
+  rcases x with ⟨s, q, A, mu⟩
+  rcases y with ⟨t, r, B, nu⟩
+  by_cases hs : s = t
+  · subst t
+    by_cases hq : q = r
+    · subst r
+      by_cases hA : A = B
+      · subst B
+        by_cases hm : mu = nu
+        · subst nu
+          exact isTrue rfl
+        · exact isFalse (by intro h; cases h; exact hm rfl)
+      · exact isFalse (by intro h; cases h; exact hA rfl)
+    · exact isFalse (by intro h; cases h; exact hq rfl)
+  · exact isFalse (by intro h; cases h; exact hs rfl)
+
+/-- Constructive equality for dependent diamond-choice payloads. -/
+instance diaChoiceCodeDecidableEq [Fintype Agt] [DecidableEq Agt] [DecidableEq S] :
+    DecidableEq (DiaChoiceCode C p) := by
+  intro x y
+  rcases x with ⟨s, q, A, mu⟩
+  rcases y with ⟨t, r, B, nu⟩
+  by_cases hs : s = t
+  · subst t
+    by_cases hq : q = r
+    · subst r
+      by_cases hA : A = B
+      · subst B
+        by_cases hm : mu = nu
+        · subst nu
+          exact isTrue rfl
+        · exact isFalse (by intro h; cases h; exact hm rfl)
+      · exact isFalse (by intro h; cases h; exact hA rfl)
+    · exact isFalse (by intro h; cases h; exact hq rfl)
+  · exact isFalse (by intro h; cases h; exact hs rfl)
+
 /-- Finite executable arena vertices. `support` is the executable replacement
 for the semantic game's arbitrary Prop-valued `modelPos`. -/
 inductive Vertex (C : CGS P Agt S) (p : Program P (CoalitionCode Agt))
@@ -53,6 +94,19 @@ inductive Vertex (C : CGS P Agt S) (p : Program P (CoalitionCode Agt))
   | diaChoice : DiaChoiceCode C p → Vertex C p
   | top
   | bot
+
+/-- Constructive vertex equality under exactly the finite input assumptions used
+by the executable arena. -/
+instance vertexDecidableEq [Fintype Agt] [DecidableEq Agt] [DecidableEq S] :
+    DecidableEq (Vertex C p) := by
+  intro x y
+  cases x <;> cases y <;>
+    first
+    | exact isFalse (by intro h; cases h)
+    | (rename_i a b; by_cases h : a = b
+       · subst b; exact isTrue rfl
+       · exact isFalse (by intro hv; cases hv; exact h rfl))
+    | exact isTrue rfl
 
 /-- Semantic predicate represented by one finite support. -/
 def supportPred (H : Finset (ExecAtom p)) : StrategicAtom (Q p) Agt → Prop :=
@@ -90,121 +144,151 @@ def buchiBit : Vertex C p → Bool
   | .top => true
   | _ => false
 
-/-- Enumerate all legal executable successors. Lists are sufficient here and
-avoid imposing a global decidable equality on the dependent vertex payloads. -/
+/-- Enumerate all legal executable successors, including the surrender sinks of
+`acgE`. The Boolean letter is supplied explicitly because `CGS.labeling` is the
+mathematical Prop-valued interface. -/
 def successors [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S]
-    (letter : S → P → Bool) : Vertex C p → List (Vertex C p)
+    (letter : S → P → Bool) : Vertex C p → Finset (Vertex C p)
   | .state qs =>
-      (programSupports flipCoal p qs.1 (letter qs.2)).toList.map
-          (fun H => Vertex.support (qs.2, H)) ++ [.bot]
+      (programSupports flipCoal p qs.1 (letter qs.2)).image
+          (fun H => Vertex.support (qs.2, H)) ∪ {Vertex.bot}
   | .support sh =>
-      sh.2.toList.map (fun a => Vertex.atom (sh.1, a)) ++ [.top]
-  | .atom (s, .silent q) => [.state (q, s)]
+      sh.2.image (fun a => Vertex.atom (sh.1, a)) ∪ {Vertex.top}
+  | .atom (s, .silent q) => {Vertex.state (q, s)}
   | .atom (s, .box q A) =>
-      (coalitionMoves C A s).toList.map
-          (fun mu => Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩) ++ [.bot]
+      (coalitionMoves C A s).image
+          (fun mu => Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩) ∪ {Vertex.bot}
   | .atom (s, .diamond q A) =>
-      (coalitionMoves C (flipCoal A) s).toList.map
-          (fun nu => Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩) ++ [.top]
+      (coalitionMoves C (flipCoal A) s).image
+          (fun nu => Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩) ∪ {Vertex.top}
   | .boxChoice v =>
-      (responseStates C v.2.2.1 v.1 v.2.2.2).toList.map
-          (fun t => Vertex.state (v.2.1, t)) ++ [.top]
+      (responseStates C v.2.2.1 v.1 v.2.2.2).image
+          (fun t => Vertex.state (v.2.1, t)) ∪ {Vertex.top}
   | .diaChoice v =>
-      (diamondResponseStates C v.2.2.1 v.1 v.2.2.2).toList.map
-          (fun t => Vertex.state (v.2.1, t)) ++ [.bot]
-  | .top => [.top]
-  | .bot => [.bot]
+      (diamondResponseStates C v.2.2.1 v.1 v.2.2.2).image
+          (fun t => Vertex.state (v.2.1, t)) ∪ {Vertex.bot}
+  | .top => {Vertex.top}
+  | .bot => {Vertex.bot}
 
 /-- All state vertices. -/
-def stateVertices [Fintype S] : List (Vertex C p) :=
-  (Finset.univ : Finset (Q p)).toList.flatMap fun q =>
-    (Finset.univ : Finset S).toList.map fun s => .state (q, s)
+def stateVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S] :
+    Finset (Vertex C p) :=
+  ((Finset.univ : Finset (Q p)).product (Finset.univ : Finset S)).image Vertex.state
 
-/-- Exactly the support vertices emitted by a program transition at a CGS state. -/
-def supportVertices [Fintype Agt] [DecidableEq Agt] [Fintype S]
-    (letter : S → P → Bool) : List (Vertex C p) :=
-  (Finset.univ : Finset (Q p)).toList.flatMap fun q =>
-    (Finset.univ : Finset S).toList.flatMap fun s =>
-      (programSupports flipCoal p q (letter s)).toList.map fun H => .support (s, H)
+/-- Exactly the support vertices that can be emitted by some compiled transition
+at some finite CGS state for the supplied Boolean letters. -/
+def supportVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S]
+    (letter : S → P → Bool) : Finset (Vertex C p) :=
+  (Finset.univ : Finset S).biUnion fun s =>
+    (Finset.univ : Finset (Q p)).biUnion fun q =>
+      (programSupports flipCoal p q (letter s)).image
+        (fun H => Vertex.support (s, H))
 
-/-- All atom vertices over finite states. -/
-def atomVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] : List (Vertex C p) :=
-  (Finset.univ : Finset S).toList.flatMap fun s =>
-    (Finset.univ : Finset (ExecAtom p)).toList.map fun a => .atom (s, a)
+/-- All atom vertices over finite states and executable atoms. -/
+def atomVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S] :
+    Finset (Vertex C p) :=
+  ((Finset.univ : Finset S).product (Finset.univ : Finset (ExecAtom p))).image Vertex.atom
 
-/-- All legal box first-move vertices. -/
-def boxVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] : List (Vertex C p) :=
-  (Finset.univ : Finset S).toList.flatMap fun s =>
-    (Finset.univ : Finset (Q p)).toList.flatMap fun q =>
-      (Finset.univ : Finset (CoalitionCode Agt)).toList.flatMap fun A =>
-        (coalitionMoves C A s).toList.map fun mu => .boxChoice ⟨s, q, ⟨A, mu⟩⟩
+/-- All legal first-player box choices. -/
+def boxVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S] :
+    Finset (Vertex C p) :=
+  (Finset.univ : Finset S).biUnion fun s =>
+    (Finset.univ : Finset (Q p)).biUnion fun q =>
+      (Finset.univ : Finset (CoalitionCode Agt)).biUnion fun A =>
+        (coalitionMoves C A s).image
+          (fun mu => Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩)
 
-/-- All legal diamond first-move vertices. -/
-def diaVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] : List (Vertex C p) :=
-  (Finset.univ : Finset S).toList.flatMap fun s =>
-    (Finset.univ : Finset (Q p)).toList.flatMap fun q =>
-      (Finset.univ : Finset (CoalitionCode Agt)).toList.flatMap fun A =>
-        (coalitionMoves C (flipCoal A) s).toList.map fun nu =>
-          .diaChoice ⟨s, q, ⟨A, nu⟩⟩
+/-- All legal first-player diamond-complement choices. -/
+def diaVertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S] :
+    Finset (Vertex C p) :=
+  (Finset.univ : Finset S).biUnion fun s =>
+    (Finset.univ : Finset (Q p)).biUnion fun q =>
+      (Finset.univ : Finset (CoalitionCode Agt)).biUnion fun A =>
+        (coalitionMoves C (flipCoal A) s).image
+          (fun nu => Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩)
 
-/-- Concrete finite universe used by the executable arena for this input. -/
-def vertices [Fintype Agt] [DecidableEq Agt] [Fintype S]
-    (letter : S → P → Bool) : List (Vertex C p) :=
-  stateVertices C p ++ supportVertices C p letter ++ atomVertices C p ++
-    boxVertices C p ++ diaVertices C p ++ [.top, .bot]
+/-- Concrete finite universe for this compiled program, finite CGS and Boolean
+letter table. No global `Fintype (Vertex C p)` and no classical powerset are used. -/
+def vertices [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S]
+    (letter : S → P → Bool) : Finset (Vertex C p) :=
+  stateVertices C p ∪ supportVertices C p letter ∪ atomVertices C p ∪
+    boxVertices C p ∪ diaVertices C p ∪ {Vertex.top, Vertex.bot}
 
-@[simp] theorem state_mem_vertices [Fintype Agt] [DecidableEq Agt] [Fintype S]
-    (letter : S → P → Bool) (q : Q p) (s : S) :
-    Vertex.state (C := C) (p := p) (q, s) ∈ vertices C p letter := by
+@[simp] theorem state_mem_vertices [Fintype Agt] [DecidableEq Agt]
+    [Fintype S] [DecidableEq S] (letter : S → P → Bool) (q : Q p) (s : S) :
+    Vertex.state (q, s) ∈ vertices C p letter := by
   simp [vertices, stateVertices]
 
-@[simp] theorem support_mem_vertices [Fintype Agt] [DecidableEq Agt] [Fintype S]
-    (letter : S → P → Bool) (q : Q p) (s : S) (H : Finset (ExecAtom p))
-    (hH : H ∈ programSupports flipCoal p q (letter s)) :
-    Vertex.support (C := C) (p := p) (s, H) ∈ vertices C p letter := by
-  simp [vertices, supportVertices, hH]
+@[simp] theorem support_mem_vertices [Fintype Agt] [DecidableEq Agt]
+    [Fintype S] [DecidableEq S] (letter : S → P → Bool) (q : Q p) (s : S)
+    (H : Finset (ExecAtom p)) (hH : H ∈ programSupports flipCoal p q (letter s)) :
+    Vertex.support (s, H) ∈ vertices C p letter := by
+  have hs : Vertex.support (s, H) ∈ supportVertices C p letter := by
+    apply Finset.mem_biUnion.mpr
+    refine ⟨s, Finset.mem_univ _, ?_⟩
+    apply Finset.mem_biUnion.mpr
+    refine ⟨q, Finset.mem_univ _, ?_⟩
+    exact Finset.mem_image.mpr ⟨H, hH, rfl⟩
+  simp [vertices, hs]
 
-@[simp] theorem atom_mem_vertices [Fintype Agt] [DecidableEq Agt] [Fintype S]
-    (letter : S → P → Bool) (s : S) (a : ExecAtom p) :
-    Vertex.atom (C := C) (p := p) (s, a) ∈ vertices C p letter := by
+@[simp] theorem atom_mem_vertices [Fintype Agt] [DecidableEq Agt]
+    [Fintype S] [DecidableEq S] (letter : S → P → Bool) (s : S) (a : ExecAtom p) :
+    Vertex.atom (s, a) ∈ vertices C p letter := by
   simp [vertices, atomVertices]
 
-@[simp] theorem box_mem_vertices [Fintype Agt] [DecidableEq Agt] [Fintype S]
-    (letter : S → P → Bool) (s : S) (q : Q p) (A : CoalitionCode Agt)
-    (mu : CoalitionMoveCode C A s) :
-    Vertex.boxChoice (C := C) (p := p) ⟨s, q, ⟨A, mu⟩⟩ ∈ vertices C p letter := by
-  simp [vertices, boxVertices, coalitionMoves]
+@[simp] theorem box_mem_vertices [Fintype Agt] [DecidableEq Agt]
+    [Fintype S] [DecidableEq S] (letter : S → P → Bool) (s : S) (q : Q p)
+    (A : CoalitionCode Agt) (mu : CoalitionMoveCode C A s) :
+    Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩ ∈ vertices C p letter := by
+  have hb : Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩ ∈ boxVertices C p := by
+    apply Finset.mem_biUnion.mpr
+    refine ⟨s, Finset.mem_univ _, ?_⟩
+    apply Finset.mem_biUnion.mpr
+    refine ⟨q, Finset.mem_univ _, ?_⟩
+    apply Finset.mem_biUnion.mpr
+    refine ⟨A, Finset.mem_univ _, ?_⟩
+    exact Finset.mem_image.mpr ⟨mu, mem_coalitionMoves C A s mu, rfl⟩
+  simp [vertices, hb]
 
-@[simp] theorem dia_mem_vertices [Fintype Agt] [DecidableEq Agt] [Fintype S]
-    (letter : S → P → Bool) (s : S) (q : Q p) (A : CoalitionCode Agt)
-    (nu : CoalitionMoveCode C (flipCoal A) s) :
-    Vertex.diaChoice (C := C) (p := p) ⟨s, q, ⟨A, nu⟩⟩ ∈ vertices C p letter := by
-  simp [vertices, diaVertices, coalitionMoves]
+@[simp] theorem dia_mem_vertices [Fintype Agt] [DecidableEq Agt]
+    [Fintype S] [DecidableEq S] (letter : S → P → Bool) (s : S) (q : Q p)
+    (A : CoalitionCode Agt) (nu : CoalitionMoveCode C (flipCoal A) s) :
+    Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩ ∈ vertices C p letter := by
+  have hd : Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩ ∈ diaVertices C p := by
+    apply Finset.mem_biUnion.mpr
+    refine ⟨s, Finset.mem_univ _, ?_⟩
+    apply Finset.mem_biUnion.mpr
+    refine ⟨q, Finset.mem_univ _, ?_⟩
+    apply Finset.mem_biUnion.mpr
+    refine ⟨A, Finset.mem_univ _, ?_⟩
+    exact Finset.mem_image.mpr ⟨nu, mem_coalitionMoves C (flipCoal A) s nu, rfl⟩
+  simp [vertices, hd]
 
-@[simp] theorem top_mem_vertices [Fintype Agt] [DecidableEq Agt] [Fintype S]
-    (letter : S → P → Bool) : Vertex.top (C := C) (p := p) ∈ vertices C p letter := by
+@[simp] theorem top_mem_vertices [Fintype Agt] [DecidableEq Agt]
+    [Fintype S] [DecidableEq S] (letter : S → P → Bool) :
+    (Vertex.top : Vertex C p) ∈ vertices C p letter := by
   simp [vertices]
 
-@[simp] theorem bot_mem_vertices [Fintype Agt] [DecidableEq Agt] [Fintype S]
-    (letter : S → P → Bool) : Vertex.bot (C := C) (p := p) ∈ vertices C p letter := by
+@[simp] theorem bot_mem_vertices [Fintype Agt] [DecidableEq Agt]
+    [Fintype S] [DecidableEq S] (letter : S → P → Bool) :
+    (Vertex.bot : Vertex C p) ∈ vertices C p letter := by
   simp [vertices]
 
-/-- The concrete vertex universe is closed under the executable successor
-function. This is the key prerequisite for indexing it by `Fin n`. -/
+/-- The concrete universe is closed under the executable successor relation. -/
 theorem successors_closed [Fintype Agt] [DecidableEq Agt]
     [Fintype S] [DecidableEq S] (letter : S → P → Bool)
-    (v w : Vertex C p) (hw : w ∈ successors C p letter v) :
+    {v w : Vertex C p} (hw : w ∈ successors C p letter v) :
     w ∈ vertices C p letter := by
   cases v with
   | state qs =>
       rcases qs with ⟨q, s⟩
-      simp [successors] at hw
+      simp only [successors, Finset.mem_union, Finset.mem_image, Finset.mem_singleton] at hw
       rcases hw with ⟨H, hH, rfl⟩ | rfl
       · exact support_mem_vertices C p letter q s H hH
       · exact bot_mem_vertices C p letter
   | support sh =>
       rcases sh with ⟨s, H⟩
-      simp [successors] at hw
+      simp only [successors, Finset.mem_union, Finset.mem_image, Finset.mem_singleton] at hw
       rcases hw with ⟨a, ha, rfl⟩ | rfl
       · exact atom_mem_vertices C p letter s a
       · exact top_mem_vertices C p letter
@@ -212,44 +296,44 @@ theorem successors_closed [Fintype Agt] [DecidableEq Agt]
       rcases sa with ⟨s, a⟩
       cases a with
       | silent q =>
-          simp [successors] at hw
+          simp only [successors, Finset.mem_singleton] at hw
           subst w
           exact state_mem_vertices C p letter q s
       | box q A =>
-          simp [successors] at hw
-          rcases hw with ⟨mu, hmu, rfl⟩ | rfl
+          simp only [successors, Finset.mem_union, Finset.mem_image, Finset.mem_singleton] at hw
+          rcases hw with ⟨mu, _, rfl⟩ | rfl
           · exact box_mem_vertices C p letter s q A mu
           · exact bot_mem_vertices C p letter
       | diamond q A =>
-          simp [successors] at hw
-          rcases hw with ⟨nu, hnu, rfl⟩ | rfl
+          simp only [successors, Finset.mem_union, Finset.mem_image, Finset.mem_singleton] at hw
+          rcases hw with ⟨nu, _, rfl⟩ | rfl
           · exact dia_mem_vertices C p letter s q A nu
           · exact top_mem_vertices C p letter
   | boxChoice x =>
       rcases x with ⟨s, q, A, mu⟩
-      simp [successors] at hw
-      rcases hw with ⟨t, ht, rfl⟩ | rfl
+      simp only [successors, Finset.mem_union, Finset.mem_image, Finset.mem_singleton] at hw
+      rcases hw with ⟨t, _, rfl⟩ | rfl
       · exact state_mem_vertices C p letter q t
       · exact top_mem_vertices C p letter
   | diaChoice x =>
       rcases x with ⟨s, q, A, nu⟩
-      simp [successors] at hw
-      rcases hw with ⟨t, ht, rfl⟩ | rfl
+      simp only [successors, Finset.mem_union, Finset.mem_image, Finset.mem_singleton] at hw
+      rcases hw with ⟨t, _, rfl⟩ | rfl
       · exact state_mem_vertices C p letter q t
       · exact bot_mem_vertices C p letter
   | top =>
-      simp [successors] at hw
+      simp only [successors, Finset.mem_singleton] at hw
       subst w
       exact top_mem_vertices C p letter
   | bot =>
-      simp [successors] at hw
+      simp only [successors, Finset.mem_singleton] at hw
       subst w
       exact bot_mem_vertices C p letter
 
 /-- Every executable position has at least one successor. -/
 theorem successors_nonempty [Fintype Agt] [DecidableEq Agt]
     [Fintype S] [DecidableEq S] (letter : S → P → Bool) (v : Vertex C p) :
-    (successors C p letter v).Nonempty := by
+    ∃ w, w ∈ successors C p letter v := by
   cases v with
   | state qs => exact ⟨.bot, by simp [successors]⟩
   | support sh => exact ⟨.top, by simp [successors]⟩
@@ -259,8 +343,8 @@ theorem successors_nonempty [Fintype Agt] [DecidableEq Agt]
       | silent q => exact ⟨.state (q, s), by simp [successors]⟩
       | box q A => exact ⟨.bot, by simp [successors]⟩
       | diamond q A => exact ⟨.top, by simp [successors]⟩
-  | boxChoice x => exact ⟨.top, by simp [successors]⟩
-  | diaChoice x => exact ⟨.bot, by simp [successors]⟩
+  | boxChoice v => exact ⟨.top, by simp [successors]⟩
+  | diaChoice v => exact ⟨.bot, by simp [successors]⟩
   | top => exact ⟨.top, by simp [successors]⟩
   | bot => exact ⟨.bot, by simp [successors]⟩
 
@@ -274,8 +358,8 @@ theorem ownerAcc_correct (v : Vertex C p) :
   | atom sa =>
       rcases sa with ⟨s, a⟩
       cases a <;> simp [ownerAcc, decodeVertex, acgArena, Atom.decode]
-  | boxChoice x => simp [ownerAcc, decodeVertex, acgArena]
-  | diaChoice x => simp [ownerAcc, decodeVertex, acgArena]
+  | boxChoice v => simp [ownerAcc, decodeVertex, acgArena]
+  | diaChoice v => simp [ownerAcc, decodeVertex, acgArena]
   | top => simp [ownerAcc, decodeVertex, acgArena]
   | bot => simp [ownerAcc, decodeVertex, acgArena]
 
@@ -285,17 +369,94 @@ theorem buchiBit_correct (v : Vertex C p) :
       acgBuchiSet (programACG decodeCoal flipCoal p) (decodeVertex C p v) := by
   cases v <;> simp [buchiBit, decodeVertex, acgBuchiSet, programACG]
 
+/-- Every enumerated executable edge is a genuine edge of the existing semantic
+acceptance arena. This is local edge soundness, not yet a global equivalence of
+games because semantic `modelPos` permits arbitrary satisfying predicates. -/
+theorem successor_sound [Fintype Agt] [DecidableEq Agt]
+    [Fintype S] [DecidableEq S]
+    (letter : S → P → Bool)
+    (hletter : ∀ s a, letter s a = true ↔ C.labeling s a)
+    {v w : Vertex C p} (hw : w ∈ successors C p letter v) :
+    acgE C (programACG decodeCoal flipCoal p) (decodeVertex C p v) (decodeVertex C p w) := by
+  cases v with
+  | state qs =>
+      rcases qs with ⟨q, s⟩
+      simp only [successors, Finset.mem_union, Finset.mem_image, Finset.mem_singleton] at hw
+      rcases hw with ⟨H, hH, rfl⟩ | rfl
+      · change s = s ∧ evalPosBool (supportPred p H)
+          ((programACG decodeCoal flipCoal p).delta q (C.labeling s))
+        refine ⟨rfl, ?_⟩
+        have hEval : evalPosBool (supportPred p H)
+            ((programACG decodeCoal flipCoal p).delta q
+              (fun a => letter s a = true)) := by
+          apply (programSupports_coverage decodeCoal flipCoal p q (letter s)
+            (supportPred p H)).2
+          exact ⟨H, hH, fun a ha => ⟨a, ha, rfl⟩⟩
+        have hsigma : (fun a => letter s a = true) = C.labeling s := by
+          funext a
+          exact propext (hletter s a)
+        simpa only [hsigma] using hEval
+      · trivial
+  | support sh =>
+      rcases sh with ⟨s, H⟩
+      simp only [successors, Finset.mem_union, Finset.mem_image, Finset.mem_singleton] at hw
+      rcases hw with ⟨a, ha, rfl⟩ | rfl
+      · exact ⟨rfl, a, ha, rfl⟩
+      · trivial
+  | atom sa =>
+      rcases sa with ⟨s, a⟩
+      cases a with
+      | silent q =>
+          simp only [successors, Finset.mem_singleton] at hw
+          subst w
+          exact ⟨rfl, rfl⟩
+      | box q A =>
+          simp only [successors, Finset.mem_union, Finset.mem_image, Finset.mem_singleton] at hw
+          rcases hw with ⟨mu, _, rfl⟩ | rfl
+          · exact ⟨rfl, rfl, rfl⟩
+          · trivial
+      | diamond q A =>
+          simp only [successors, Finset.mem_union, Finset.mem_image, Finset.mem_singleton] at hw
+          rcases hw with ⟨nu, _, rfl⟩ | rfl
+          · exact ⟨rfl, rfl, rfl⟩
+          · trivial
+  | boxChoice x =>
+      rcases x with ⟨s, q, A, mu⟩
+      simp only [successors, Finset.mem_union, Finset.mem_image, Finset.mem_singleton] at hw
+      rcases hw with ⟨t, ht, rfl⟩ | rfl
+      · apply (acg_box_response_iff C (programACG decodeCoal flipCoal p)
+          q s t (decodeCoal A) (decodeCoalition C A s mu)).2
+        exact (mem_responseStates_iff C A s t mu).1 ht
+      · trivial
+  | diaChoice x =>
+      rcases x with ⟨s, q, A, nu⟩
+      simp only [successors, Finset.mem_union, Finset.mem_image, Finset.mem_singleton] at hw
+      rcases hw with ⟨t, ht, rfl⟩ | rfl
+      · apply (acg_diamond_response_iff C (programACG decodeCoal flipCoal p)
+          q s t (decodeCoal A) (decodeComplement C A s nu)).2
+        exact (mem_diamondResponseStates_iff C A s t nu).1 ht
+      · trivial
+  | top =>
+      simp only [successors, Finset.mem_singleton] at hw
+      subst w
+      trivial
+  | bot =>
+      simp only [successors, Finset.mem_singleton] at hw
+      subst w
+      trivial
+
 /-- Silent executable atoms preserve the CGS state exactly. -/
 theorem silent_successors [Fintype Agt] [DecidableEq Agt]
     [Fintype S] [DecidableEq S] (letter : S → P → Bool)
     (s : S) (q : Q p) :
-    successors C p letter (.atom (s, .silent q)) = [.state (q, s)] := by
+    successors C p letter (.atom (s, .silent q)) = {.state (q, s)} := by
   rfl
 
 #print axioms successors_closed
 #print axioms successors_nonempty
 #print axioms ownerAcc_correct
 #print axioms buchiBit_correct
+#print axioms successor_sound
 #print axioms silent_successors
 
 end ACGFiniteArena
