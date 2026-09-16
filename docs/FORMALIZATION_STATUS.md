@@ -40,13 +40,21 @@ MAIN.tex y el PDF histórico no sustituyen al documento revisado.
   coste abstracto instrumentado, bajo su modelo explícito. No verifica
   tiempos reales, coste en bits arbitrario ni el programa Python.
 - **Solver finito de referencia:** terminación de la eliminación y victoria
-  de Accept en lo conservado ya existían. El bloque documentado abajo añade
-  victoria de Reject en TODO lo eliminado y la caracterización exacta de
-  ambas regiones. La determinación posicional uniforme para `FiniteArena n`
-  se deriva de esas pruebas, no se presupone.
-- **Todavía pendiente:** refinamiento del atractor a cola/contadores y su
-  coste; construcción efectiva de la arena finita ACG y enlace con el tipo
-  del solver; composición ejecutable completa desde ATL y CGS finito hasta
+  de Accept en lo conservado ya existían. El bloque de corrección documentado
+  abajo añade victoria de Reject en TODO lo eliminado y la caracterización
+  exacta de ambas regiones. La determinación posicional uniforme para
+  `FiniteArena n` se deriva de esas pruebas, no se presupone.
+- **Atractor FIFO y contadores:** ya existe un núcleo ejecutable con tablas
+  indexadas y está demostrada su igualdad con el atractor de referencia en
+  toda subarena total. `Worklist.attractorQueue_correct` cierra el adaptador
+  concreto; `Worklist.attractorQueue_drains` excluye truncamiento de la cola.
+  La preparación actual de tablas escanea pares de vértices: NO es todavía
+  la preparación eficiente final ni se ha probado coste lineal del conjunto.
+- **Todavía pendiente:** preparación eficiente de adyacencias y su contrato;
+  instrumentación/modelo de coste del atractor; integración de la nueva
+  función en la eliminación y transferencia de corrección/coste del solver;
+  construcción efectiva de la arena finita ACG y enlace con el tipo del
+  solver; composición ejecutable completa desde ATL y CGS finito hasta
   YES/NO. También sigue separado el tratamiento del material heredado fuera
   de las dependencias auditadas y la coordinación documental con la tesis.
 
@@ -74,7 +82,7 @@ en un certificado Büchi sobre la arena original. `retained_wins` proporciona
 UNA estrategia posicional de Accept ganadora en toda la región conservada.
 `retained_subset_winning` era una inclusión, no todavía igualdad de regiones.
 
-## Nuevo bloque: Reject, regiones exactas y determinación finita
+## Bloque verificado: Reject, regiones exactas y determinación finita
 
 Archivo nuevo: `BuchiSolverCorrectness.lean`, también en la RAÍZ.
 Importa `BuchiSolver`; no sustituye ni copia el algoritmo. `lakefile.toml`
@@ -150,26 +158,170 @@ Leanchecker/Nanoda, ni `lake test` o `lake lint` independientes. Persisten
 advertencias de estilo de otros módulos; el log no emite advertencias para
 el nuevo módulo. La generación de documentación de main se omitió.
 
-El commit documental que contiene este registro no cambia el código ni la
-configuración comprobados. Se marca `[skip ci]`; no se le atribuye una nueva
-compilación independiente. El SHA comprobado es el indicado arriba.
+El commit documental de cierre de este bloque fue
+`149ea155ea45d6548ba2e18458e2777bfc51ab95`, marcado `[skip ci]`.
+No cambió el código ni la configuración comprobados; no se le atribuye una
+nueva compilación independiente. El SHA comprobado es el indicado arriba.
 
-### Límites, conservación y siguiente paso
+### Límites, conservación y siguiente paso de aquel bloque
 
-La existencia de rangos y estrategias usa elección clásica. No se ha añadido
-un extractor ejecutable de estrategias, una implementación con cola, una
-prueba de coste del solver ni un certificado del backend de Lean.
-No se ha formalizado en este bloque la composición completa del model checker.
+La existencia de rangos y estrategias usa elección clásica. En aquel bloque
+no se añadió un extractor ejecutable de estrategias, una implementación con
+cola, una prueba de coste del solver ni un certificado del backend de Lean.
+Tampoco se formalizó la composición completa del model checker.
 
-`BuchiSolver.lean` y los demás módulos previos permanecen intactos. Solo se
-añade el módulo de corrección y su objetivo de compilación, junto al registro
-de continuidad. `main` no se modifica. No se modifica ni ejecuta Python; no
-se modifica MAIN_REVISADO.tex ni el ZIP original y no se entrega una revisión
-LaTeX nueva. El código y estos registros quedan guardados en GitHub, no solo
+`BuchiSolver.lean` y los demás módulos previos permanecieron intactos. Solo se
+añadió el módulo de corrección y su objetivo de compilación, junto al registro
+de continuidad. `main` no se modificó. No se modificó ni ejecutó Python; no
+se modificó MAIN_REVISADO.tex ni el ZIP original y no se entregó una revisión
+LaTeX nueva. El código y esos registros quedaron guardados en GitHub, no solo
 en un entorno temporal.
 
-Siguiente frente propuesto: refinar el atractor a una implementación con cola
-y contadores, demostrar equivalencia con el atractor de referencia y fijar
-su modelo de coste. Después, arena finita ejecutable ACG y composición con el
-compilador y el solver. No reabrir la victoria de Reject ni la igualdad de
-regiones como obligaciones pendientes de este solver de referencia.
+El siguiente frente propuesto entonces fue refinar el atractor a cola y
+contadores, demostrar equivalencia y fijar su modelo de coste. El bloque
+siguiente resuelve la parte funcional; preparación eficiente y coste siguen
+pendientes. No se reabre la corrección de las regiones del solver de referencia.
+
+## Nuevo bloque: atractor FIFO con contadores y equivalencia funcional
+
+Base: `149ea155ea45d6548ba2e18458e2777bfc51ab95`.
+Nuevos archivos en la RAÍZ: `BuchiAttractorQueue.lean` y
+`BuchiAttractorQueueCorrectness.lean`. Ambos se incluyen expresamente en
+`lakefile.toml`, sin retirar ninguno de los objetivos anteriores.
+Los nombres de los objetos están en `BuchiSolver.Worklist`.
+
+### Programa ejecutable y contrato de las tablas
+
+`Queue` implementa FIFO con dos listas; `push`, `pushList` y `pop` están
+conectados por teoremas a su lista lógica `view`. `Data` almacena propietarios,
+listas de predecesores sin duplicados y grados locales en vectores indexados.
+`State` almacena marcas booleanas, contadores naturales y cola.
+
+`Data.Realizes` fija la correspondencia de esas tablas con G y K: los
+predecesores son EXACTAMENTE las aristas con ambos extremos en K y el grado
+cuenta `G.succ v ∩ K`. `prepare_realizes` demuestra ese contrato para el
+adaptador concreto `prepare`; no se asume su corrección sin demostrarla.
+
+`advance` decrementa los contadores de la lista de predecesores del vértice
+extraído. Comparte la tabla resultante con el filtro que selecciona nuevos
+vértices: propietario i o contador cero, siempre que aún no estén marcados.
+Después los marca y encola. No consulta el atractor de referencia en el bucle,
+ni recalcula cardinalidades de conjuntos de sucesores en cada iteración.
+
+Referencia escrita consultada: MAIN_REVISADO, `alg:attractor-worklist` y
+`lem:attractor-worklist` de v0.29. Diferencia operativa explícita: el núcleo
+actual decrementa TAMBIÉN los contadores de vértices ya marcados y de los
+propios del jugador. Son actualizaciones adicionales sin efecto sobre qué
+vértices nuevos se seleccionan. Se recorre la lista para decrementar y para
+filtrar; no se afirma identidad instrucción por instrucción con el pseudocódigo.
+La prueba mantiene por ello la correspondencia de contadores para TODO K,
+no solo para vértices adversarios sin marcar. No hay reencolado de marcados.
+
+### Invariantes, terminación y teoremas cerrados
+
+`Inv` utiliza un conjunto P de vértices ya PROCESADOS, solo como dato de la
+prueba; P no está almacenado ni se calcula en el programa ejecutable.
+La cola contiene exactamente los marcados fuera de P, sin duplicados.
+Para todo v en K, el contador vale `card ((G.succ v ∩ K) \ P)`.
+No se confunden sucesores encolados con sucesores ya procesados.
+
+`initial_inv`, `countsAfter_spec` y `advance_inv` demuestran inicialización,
+actualización exacta de contadores y preservación del invariante completo.
+Además se conserva inclusión de marcados en el atractor de referencia y
+las condiciones de cierre correspondientes a ambos propietarios.
+`finished_correct` demuestra que, al vaciarse la cola, su resultado contiene
+el objetivo y es cerrado por predecesores; la minimalidad de la referencia
+y la inclusión anterior dan IGUALDAD, no solo una dirección.
+
+`run` es una recursión ejecutable con límite natural. `run_spec` demuestra
+que disponer de `n - P.card` iteraciones basta para vaciar la cola Y devolver
+el atractor. Cada extracción procesa un vértice nuevo. Por tanto, iniciar
+con n iteraciones no corta trabajo pendiente: esa suficiencia está probada,
+no es una selección experimental de un límite grande.
+
+- `attractorPrepared_correct`: igualdad con la referencia para CUALQUIER
+  tabla que cumpla `Data.Realizes`, con `TotalOn G K` y U incluido en K.
+- `attractorQueue_correct`: para todo `FiniteArena n`, K, jugador i y U,
+  bajo `TotalOn G K`, `attractorQueue G K i U = attractor G K i U`.
+  U puede contener puntos fuera de K: ambos procedimientos usan U ∩ K.
+- `attractorQueue_drains`: la ejecución del adaptador termina con cola vacía.
+
+El requisito de totalidad de K es el del algoritmo escrito; no se ha
+impuesto que K sea toda la arena, no vacío o cerrado por todas las aristas
+originales. No se afirma la igualdad de esta versión de cola en subconjuntos
+NO totales, para los que la referencia también tiene una definición matemática.
+
+### Comprobaciones ejecutadas y versiones
+
+Núcleo introducido en `8cda8b611a1b845ff3bf0cac26755e3dcbcc78c1`;
+CI del núcleo `35077729080` completada correctamente.
+La primera compilación con la prueba global, commit
+`8c1317461cdfd18db415cc74962ba8441560e584`, run `35078151430`, detectó dos
+problemas de elaboración: transporte de la igualdad de intersecciones en
+un argumento con prueba dependiente y campo de totalidad del ejemplo vacío.
+Se corrigieron sin cambiar el algoritmo ni los enunciados. No se presentó
+esa compilación fallida como verificación de la equivalencia global.
+
+Commit final de CÓDIGO Y CONFIGURACIÓN comprobado:
+`d781a674b1c3e3d11519e4f1b8253d7e670d5386`.
+[GitHub Actions 35078896657](https://github.com/david-arruga/ATL-LEAN/actions/runs/35078896657),
+trabajo `104737824049`: resultado `success`, 16 de septiembre de 2026.
+Lean 4.33.1 y Mathlib v4.33.1. El log incluye
+`Built BuchiAttractorQueueCorrectness (8.6s)` y
+`Build completed successfully (758 jobs)`.
+El núcleo y los módulos previos reutilizan caché; no es un build limpio desde cero.
+
+Se comprobaron OCHO regresiones `example ... := by decide` dentro del módulo:
+elección existencial frente a universal, necesidad de ambos sucesores,
+exclusión de una arista que sale de K al contar sucesores, objetivos fuera
+de K, propagación por una cadena, objetivo vacío y arena vacía.
+Estas son comprobaciones concretas en Lean, adicionales al teorema universal;
+no son experimentos Python ni sustituyen la demostración general.
+
+Se leyeron DOCE consultas explícitas `#print axioms`: `prepare_realizes`,
+`decrementMany_get`, `markMany_get`, `advance_marked`, `initial_inv`,
+`countsAfter_spec`, `advance_inv`, `finished_correct`, `run_spec`,
+`attractorPrepared_correct`, `attractorQueue_correct`, `attractorQueue_drains`.
+`markMany_get` solo muestra `propext` y `Quot.sound`; las otras once muestran
+`propext`, `Classical.choice` y `Quot.sound`. Ninguna de estas dependencias
+finales contiene `sorryAx` ni axiomas matemáticos propios/heredados.
+No se han introducido pruebas `sorry`, axiomas nuevos o hipótesis que
+supongan el resultado del algoritmo.
+
+Persisten dos advertencias menores en el núcleo sobre un argumento `simp`
+no utilizado, además de las advertencias anteriores del repositorio.
+No hay errores en el build final. La comprobación axiomática descrita son
+las consultas explícitas: no se ejecutaron la acción separada `axiom-audit`,
+verificadores externos, ni `lake test`/`lake lint` independientes.
+No se generó documentación pública: ese paso sigue reservado a main.
+
+### Límite de eficiencia y punto de continuidad
+
+La EQUIVALENCIA FUNCIONAL del atractor con cola queda cerrada. No se afirma
+que el adaptador completo ya tenga coste lineal: `prepare` escanea pares de
+vértices para construir las tablas. Esa rutina necesita refinamiento real,
+no únicamente añadir una prueba de tiempo a código ya eficiente.
+El contrato genérico `Data.Realizes` permite verificar una preparación por
+adyacencias sin repetir las pruebas del núcleo.
+
+Quedan por instrumentar y justificar el coste de preparación, inicialización,
+operaciones de cola/tablas y extracción de la salida, incluidos sus supuestos
+de representación. Tener vectores y FIFO no certifica por sí solo el tiempo
+del backend, los costes de copias o una cota en bits.
+
+No se han sustituido todavía las llamadas de `BuchiSolver.eliminate` por el
+atractor nuevo: la integración y transferencia a la eliminación son el
+siguiente nivel del refinamiento. Tampoco se ha construido aquí la arena
+finita efectiva ACG ni compuesto el model checker completo.
+
+Siguiente paso concreto propuesto: preparación de predecesores y grados
+mediante adyacencias con contrato `Data.Realizes`; después instrumentación
+y coste explícito, e integración del atractor en la eliminación ya verificada.
+No reabrir `attractorQueue_correct` ni el vaciado de la cola como pendientes.
+
+Los dos archivos nuevos, sus objetivos de compilación y este registro quedan
+guardados en GitHub, rama `codex/lean-baseline`. `BuchiSolver.lean`,
+`BuchiSolverCorrectness.lean`, main, Python, MAIN_REVISADO y ZIP original
+permanecen intactos. No se ejecuta Python ni se entrega una revisión LaTeX.
+El cierre documental se marca `[skip ci]`: no altera el código/configuración
+verificados ni se le atribuye una compilación independiente posterior.
