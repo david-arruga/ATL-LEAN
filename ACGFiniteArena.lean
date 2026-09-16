@@ -41,6 +41,46 @@ Boolean coalition, which decodes to the semantic complement. -/
 abbrev DiaChoiceCode :=
   Σ s : S, Q p × (Σ A : CoalitionCode Agt, CoalitionMoveCode C (flipCoal A) s)
 
+/-- Constructive equality for dependent box-choice payloads. -/
+instance boxChoiceCodeDecidableEq [Fintype Agt] [DecidableEq Agt] [DecidableEq S] :
+    DecidableEq (BoxChoiceCode C p) := by
+  intro x y
+  rcases x with ⟨s, q, A, mu⟩
+  rcases y with ⟨t, r, B, nu⟩
+  by_cases hs : s = t
+  · subst t
+    by_cases hq : q = r
+    · subst r
+      by_cases hA : A = B
+      · subst B
+        by_cases hm : mu = nu
+        · subst nu
+          exact isTrue rfl
+        · exact isFalse (by intro h; cases h; exact hm rfl)
+      · exact isFalse (by intro h; cases h; exact hA rfl)
+    · exact isFalse (by intro h; cases h; exact hq rfl)
+  · exact isFalse (by intro h; cases h; exact hs rfl)
+
+/-- Constructive equality for dependent diamond-choice payloads. -/
+instance diaChoiceCodeDecidableEq [Fintype Agt] [DecidableEq Agt] [DecidableEq S] :
+    DecidableEq (DiaChoiceCode C p) := by
+  intro x y
+  rcases x with ⟨s, q, A, mu⟩
+  rcases y with ⟨t, r, B, nu⟩
+  by_cases hs : s = t
+  · subst t
+    by_cases hq : q = r
+    · subst r
+      by_cases hA : A = B
+      · subst B
+        by_cases hm : mu = nu
+        · subst nu
+          exact isTrue rfl
+        · exact isFalse (by intro h; cases h; exact hm rfl)
+      · exact isFalse (by intro h; cases h; exact hA rfl)
+    · exact isFalse (by intro h; cases h; exact hq rfl)
+  · exact isFalse (by intro h; cases h; exact hs rfl)
+
 /-- Finite executable arena vertices. `support` is the executable replacement
 for the semantic game's arbitrary Prop-valued `modelPos`. -/
 inductive Vertex (C : CGS P Agt S) (p : Program P (CoalitionCode Agt))
@@ -53,19 +93,63 @@ inductive Vertex (C : CGS P Agt S) (p : Program P (CoalitionCode Agt))
   | bot
   deriving DecidableEq
 
+/-- All finite supports over the executable atom type. -/
+def supportCodes [Fintype Agt] [DecidableEq Agt] : Finset (Finset (ExecAtom p)) :=
+  (Finset.univ : Finset (ExecAtom p)).powerset
+
+@[simp] theorem mem_supportCodes [Fintype Agt] [DecidableEq Agt]
+    (H : Finset (ExecAtom p)) : H ∈ supportCodes p := by
+  simp [supportCodes]
+
+/-- Enumerate all dependent box-choice payloads without a classical `Fintype`
+instance for sigma types. -/
+def boxChoiceCodes [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S] :
+    Finset (BoxChoiceCode C p) :=
+  Finset.univ.biUnion fun s =>
+    Finset.univ.biUnion fun q =>
+      Finset.univ.biUnion fun A =>
+        (coalitionMoves C A s).image fun mu => ⟨s, q, ⟨A, mu⟩⟩
+
+@[simp] theorem mem_boxChoiceCodes [Fintype Agt] [DecidableEq Agt]
+    [Fintype S] [DecidableEq S] (x : BoxChoiceCode C p) :
+    x ∈ boxChoiceCodes C p := by
+  rcases x with ⟨s, q, A, mu⟩
+  simp [boxChoiceCodes, mem_coalitionMoves]
+
+/-- Enumerate all dependent diamond-choice payloads. -/
+def diaChoiceCodes [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S] :
+    Finset (DiaChoiceCode C p) :=
+  Finset.univ.biUnion fun s =>
+    Finset.univ.biUnion fun q =>
+      Finset.univ.biUnion fun A =>
+        (coalitionMoves C (flipCoal A) s).image fun nu => ⟨s, q, ⟨A, nu⟩⟩
+
+@[simp] theorem mem_diaChoiceCodes [Fintype Agt] [DecidableEq Agt]
+    [Fintype S] [DecidableEq S] (x : DiaChoiceCode C p) :
+    x ∈ diaChoiceCodes C p := by
+  rcases x with ⟨s, q, A, nu⟩
+  simp [diaChoiceCodes, mem_coalitionMoves]
+
 /-- Constructive enumeration of all executable vertices. No `Fintype.ofFinite`
-is used: each constructor payload is enumerated directly. -/
+is used: every constructor payload is enumerated directly. -/
 instance vertexFintype [Fintype Agt] [DecidableEq Agt]
     [Fintype S] [DecidableEq S] : Fintype (Vertex C p) where
   elems :=
-    (Finset.univ.image Vertex.state) ∪
-      (Finset.univ.image Vertex.support) ∪
-      (Finset.univ.image Vertex.atom) ∪
-      (Finset.univ.image Vertex.boxChoice) ∪
-      (Finset.univ.image Vertex.diaChoice) ∪ {Vertex.top, Vertex.bot}
+    ((Finset.univ.product Finset.univ).image Vertex.state) ∪
+      ((Finset.univ.product (supportCodes p)).image Vertex.support) ∪
+      ((Finset.univ.product Finset.univ).image Vertex.atom) ∪
+      (boxChoiceCodes C p).image Vertex.boxChoice ∪
+      (diaChoiceCodes C p).image Vertex.diaChoice ∪ {Vertex.top, Vertex.bot}
   complete := by
     intro v
-    cases v <;> simp
+    cases v with
+    | state qs => rcases qs with ⟨q, s⟩; simp
+    | support sh => rcases sh with ⟨s, H⟩; simp
+    | atom sa => rcases sa with ⟨s, a⟩; simp
+    | boxChoice x => simp
+    | diaChoice x => simp
+    | top => simp
+    | bot => simp
 
 /-- Semantic predicate represented by one finite support. -/
 def supportPred (H : Finset (ExecAtom p)) : StrategicAtom (Q p) Agt → Prop :=
@@ -148,7 +232,7 @@ theorem successors_nonempty [Fintype Agt] [DecidableEq Agt]
   | bot => exact ⟨.bot, by simp [successors]⟩
 
 /-- Ownership is exactly the ownership of the decoded semantic vertex. -/
-theorem ownerAcc_correct [Fintype Agt] (v : Vertex C p) :
+theorem ownerAcc_correct (v : Vertex C p) :
     ownerAcc C p v = true ↔
       (acgArena C (programACG decodeCoal flipCoal p)).V_acc (decodeVertex C p v) := by
   cases v with
@@ -163,7 +247,7 @@ theorem ownerAcc_correct [Fintype Agt] (v : Vertex C p) :
   | bot => simp [ownerAcc, decodeVertex, acgArena]
 
 /-- Büchi membership is exactly the semantic Büchi predicate after decoding. -/
-theorem buchiBit_correct [Fintype Agt] (v : Vertex C p) :
+theorem buchiBit_correct (v : Vertex C p) :
     buchiBit C p v = true ↔
       acgBuchiSet (programACG decodeCoal flipCoal p) (decodeVertex C p v) := by
   cases v <;> simp [buchiBit, decodeVertex, acgBuchiSet, programACG]
@@ -251,6 +335,9 @@ theorem silent_successors [Fintype Agt] [DecidableEq Agt]
     successors C p letter (.atom (s, .silent q)) = {.state (q, s)} := by
   rfl
 
+#print axioms mem_supportCodes
+#print axioms mem_boxChoiceCodes
+#print axioms mem_diaChoiceCodes
 #print axioms successors_nonempty
 #print axioms ownerAcc_correct
 #print axioms buchiBit_correct
