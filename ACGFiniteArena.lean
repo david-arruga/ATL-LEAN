@@ -43,7 +43,7 @@ abbrev DiaChoiceCode :=
 
 /-- Finite executable arena vertices. `support` is the executable replacement
 for the semantic game's arbitrary Prop-valued `modelPos`. -/
-inductive Vertex
+inductive Vertex (C : CGS P Agt S) (p : Program P (CoalitionCode Agt))
   | state : Q p × S → Vertex C p
   | support : S × Finset (ExecAtom p) → Vertex C p
   | atom : S × ExecAtom p → Vertex C p
