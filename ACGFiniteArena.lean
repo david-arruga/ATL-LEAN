@@ -87,8 +87,6 @@ inductive Vertex (C : CGS P Agt S) (p : Program P (CoalitionCode Agt))
   | top
   | bot
 
-/-- A constructor-separated code gives decidable equality without classical
-choice or an attempted global `Fintype (Vertex C p)`. -/
 abbrev VertexCode :=
   (Q p × S) ⊕
     ((S × Finset (ExecAtom p)) ⊕
@@ -108,12 +106,13 @@ theorem encodeVertex_injective : Function.Injective (encodeVertex C p) := by
   intro x y h
   cases x <;> cases y <;> simp_all [encodeVertex]
 
+/-- Executable equality: compare constructor-separated codes using their
+constructive `DecidableEq` instances. -/
 instance vertexDecidableEq [Fintype Agt] [DecidableEq Agt] [DecidableEq S] :
-    DecidableEq (Vertex C p) := by
-  intro x y
-  by_cases h : encodeVertex C p x = encodeVertex C p y
-  · exact isTrue (encodeVertex_injective C p h)
-  · exact isFalse (fun hxy => h (congrArg (encodeVertex C p) hxy))
+    DecidableEq (Vertex C p) := fun x y =>
+  match decEq (encodeVertex C p x) (encodeVertex C p y) with
+  | isTrue h => isTrue (encodeVertex_injective C p h)
+  | isFalse h => isFalse (fun hxy => h (congrArg (encodeVertex C p) hxy))
 
 def supportPred (H : Finset (ExecAtom p)) : StrategicAtom (Q p) Agt → Prop :=
   fun a => ∃ x ∈ H, Atom.decode decodeCoal x = a
