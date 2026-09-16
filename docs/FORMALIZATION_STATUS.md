@@ -20,7 +20,7 @@ el estado actual. Las referencias y líneas antiguas se conservan allí.
 Los apartados de siguientes pasos de cada bloque describen su cierre histórico;
 el resumen vigente y el último bloque distinguen lo ya resuelto después.
 
-[THESIS_LEAN_FIDELITY_AUDIT.md](THESIS_LEAN_FIDELITY_AUDIT_AUDIT.md) conserva el cotejo
+[THESIS_LEAN_FIDELITY_AUDIT.md](THESIS_LEAN_FIDELITY_AUDIT.md) conserva el cotejo
 histórico y sus actualizaciones. No se ha repetido una auditoría integral ni
 se ha reescrito el LaTeX en este bloque. La referencia documental recuperada
 sigue siendo MAIN_REVISADO.tex: cuerpo con incorporaciones v0.27–v0.29 y
@@ -966,7 +966,7 @@ de interpretación; no es un oráculo usado por el programa ejecutable.
 
 `programSupports` toma directamente `Program`, `ProgramState`, `programSchema`
 y `resolveRef` del compilador ya verificado. `programSupports_coverage` está
-enunciado sobre la transición delta de `programACG`, no sobre un automáta nuevo
+enunciado sobre la transición delta de `programACG`, no sobre un autómata nuevo
 sin conexión con la implementación anterior.
 
 `emit_shape_bounds`, `emit_supports_bounds` y `programSupports_bounds` prueban
