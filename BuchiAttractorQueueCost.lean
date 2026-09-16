@@ -49,7 +49,10 @@ def popTimed {α : Type} (q : Queue α) : Option (α × Queue α) × Nat :=
 
 theorem popTimed_value {α : Type} (q : Queue α) : (popTimed q).1 = q.pop := by
   rcases q with ⟨f, r⟩
-  cases f <;> simp [popTimed, Queue.pop, reverseTimed_value]
+  cases f with
+  | nil =>
+    cases h : r.reverse <;> simp [popTimed, Queue.pop, reverseTimed_value, h]
+  | cons v vs => rfl
 
 theorem popTimed_bound {α : Type} (q : Queue α) :
     (popTimed q).2 ≤ 4 + 2 * q.rear.length := by
@@ -69,12 +72,11 @@ theorem popTimed_potential {α : Type} (q tail : Queue α) (v : α)
     | cons w ws =>
       simp only [he] at h
       cases h
-      simp [popTimed, reverseTimed_cost]
+      simp [popTimed, reverseTimed_cost] <;> omega
   | cons w ws =>
     simp only [Queue.pop] at h
     cases h
     simp [popTimed]
-    omega
 
 def decrementTimed : List (Fin n) → Vector Nat n → Vector Nat n × Nat
   | [], a => (a, 1)
@@ -130,8 +132,10 @@ theorem selectTimed_value (d : Data n) (i : Bool) (flags : Vector Bool n)
   induction vs with
   | nil => rfl
   | cons v vs ih =>
-    by_cases h : flags[v.val] ≠ true ∧ (d.owner[v.val] = i ∨ c[v.val] = 0) <;>
-      simp [selectTimed, h, ih]
+    cases hf : flags[v.val] <;>
+      by_cases ho : d.owner[v.val] = i <;>
+      by_cases hc : c[v.val] = 0 <;>
+      simp [selectTimed, ih, hf, ho, hc]
 
 theorem selectTimed_bounds (d : Data n) (i : Bool) (flags : Vector Bool n)
     (c : Vector Nat n) (vs : List (Fin n)) :
@@ -168,7 +172,9 @@ theorem rear_pushList {α : Type} (q : Queue α) (vs : List α) :
     (q.pushList vs).rear.length = q.rear.length + vs.length := by
   induction vs generalizing q with
   | nil => simp [Queue.pushList]
-  | cons v vs ih => simp [Queue.pushList, ih, Queue.push, Nat.add_assoc, Nat.add_comm]
+  | cons v vs ih =>
+    simp only [Queue.pushList, ih, Queue.push, List.length_cons]
+    omega
 
 /-- Same two predecessor passes, marking and enqueueing as advance.
 The overhead six charges table/record accesses and assembly. -/
