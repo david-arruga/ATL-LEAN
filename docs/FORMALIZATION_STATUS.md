@@ -17,6 +17,8 @@ que sus propias secciones posteriores ya cerraban, y el último apartado no
 incluía los dos commits siguientes de eliminación Büchi. El archivo histórico
 debe leerse en secuencia; sus pendientes locales no describen por sí solos
 el estado actual. Las referencias y líneas antiguas se conservan allí.
+Los apartados de siguientes pasos de cada bloque describen su cierre histórico;
+el resumen vigente y el último bloque distinguen lo ya resuelto después.
 
 [THESIS_LEAN_FIDELITY_AUDIT.md](THESIS_LEAN_FIDELITY_AUDIT.md) conserva el cotejo
 histórico y sus actualizaciones. No se ha repetido una auditoría integral ni
@@ -44,14 +46,18 @@ MAIN.tex y el PDF histórico no sustituyen al documento revisado.
   abajo añade victoria de Reject en TODO lo eliminado y la caracterización
   exacta de ambas regiones. La determinación posicional uniforme para
   `FiniteArena n` se deriva de esas pruebas, no se presupone.
-- **Atractor FIFO y contadores:** ya existe un núcleo ejecutable con tablas
-  indexadas y está demostrada su igualdad con el atractor de referencia en
-  toda subarena total. `Worklist.attractorQueue_correct` cierra el adaptador
-  concreto; `Worklist.attractorQueue_drains` excluye truncamiento de la cola.
-  La preparación actual de tablas escanea pares de vértices: NO es todavía
-  la preparación eficiente final ni se ha probado coste lineal del conjunto.
-- **Todavía pendiente:** preparación eficiente de adyacencias y su contrato;
-  instrumentación/modelo de coste del atractor; integración de la nueva
+- **Atractor FIFO y contadores:** núcleo ejecutable con tablas indexadas e
+  igualdad con el atractor de referencia en toda subarena total.
+  `Worklist.attractorQueue_correct` y `Worklist.attractorQueue_drains` cierran
+  la igualdad y el vaciado. El adaptador por pares `prepare` se conserva.
+- **Preparación por adyacencias:** `prepareAdjacency_realizes` demuestra
+  el contrato de las tablas obtenidas de listas explícitas y máscara indexada;
+  `attractorAdjacency_correct` conecta esta entrada con el atractor de referencia.
+  `AdjacencyCost.prepareAdjacencyTimed_value` prueba borrado de instrumentación y
+  `prepareAdjacencyTimed_linear` la cota ABSTRACTA `2 + 10*n + 11*edgeCount a`
+  SOLO para preparar tablas. No es una cota del atractor completo ni del backend.
+- **Todavía pendiente:** representación e instrumentación de inicialización,
+  operaciones de cola/tablas y salida del atractor; integración de la nueva
   función en la eliminación y transferencia de corrección/coste del solver;
   construcción efectiva de la arena finita ACG y enlace con el tipo del
   solver; composición ejecutable completa desde ATL y CGS finito hasta
@@ -182,7 +188,7 @@ contadores, demostrar equivalencia y fijar su modelo de coste. El bloque
 siguiente resuelve la parte funcional; preparación eficiente y coste siguen
 pendientes. No se reabre la corrección de las regiones del solver de referencia.
 
-## Nuevo bloque: atractor FIFO con contadores y equivalencia funcional
+## Bloque verificado: atractor FIFO con contadores y equivalencia funcional
 
 Base: `149ea155ea45d6548ba2e18458e2777bfc51ab95`.
 Nuevos archivos en la RAÍZ: `BuchiAttractorQueue.lean` y
@@ -295,7 +301,7 @@ las consultas explícitas: no se ejecutaron la acción separada `axiom-audit`,
 verificadores externos, ni `lake test`/`lake lint` independientes.
 No se generó documentación pública: ese paso sigue reservado a main.
 
-### Límite de eficiencia y punto de continuidad
+### Límite de eficiencia y punto de continuidad de aquel bloque
 
 La EQUIVALENCIA FUNCIONAL del atractor con cola queda cerrada. No se afirma
 que el adaptador completo ya tenga coste lineal: `prepare` escanea pares de
@@ -324,4 +330,153 @@ guardados en GitHub, rama `codex/lean-baseline`. `BuchiSolver.lean`,
 `BuchiSolverCorrectness.lean`, main, Python, MAIN_REVISADO y ZIP original
 permanecen intactos. No se ejecuta Python ni se entrega una revisión LaTeX.
 El cierre documental se marca `[skip ci]`: no altera el código/configuración
+verificados ni se le atribuye una compilación independiente posterior.
+
+## Nuevo bloque: preparación por adyacencias y coste abstracto
+
+Base: `692c7299659f3740e3f2d31ac764f4a24b0e1cf3`, cierre documental del bloque FIFO.
+Archivos nuevos en la RAÍZ: `BuchiAttractorAdjacency.lean` y
+`BuchiAttractorAdjacencyCost.lean`, ambos añadidos a `lakefile.toml` como
+bibliotecas y objetivos. No se retira ningún objetivo anterior.
+Este bloque resuelve la preparación por adyacencias anunciada arriba, junto
+con SU coste abstracto; no el coste de todo el atractor ni del solver.
+
+### Representación explícita y contrato demostrado
+
+`Adjacency n` contiene vectores de propietarios y listas de sucesores,
+sin duplicados y con totalidad de la arena original. Estos campos de prueba
+son el contrato de entrada, no hipótesis de victoria ni de corrección del
+resultado. `Adjacency.toArena` interpreta esos datos como `FiniteArena n`.
+La pertenencia a K se recibe en una máscara booleana indexada `active`;
+`maskSet active` es su interpretación matemática.
+
+`localTargets` filtra una lista de sucesores mediante consultas a la máscara.
+`predecessorRows` recorre fuentes y `scatterPred` inserta cada fuente activa
+en las listas de sus destinos activos. No se buscan aristas enumerando pares
+de vértices. Los propietarios se conservan y los grados se calculan recorriendo
+las filas. Los bucles de preparación no consultan pertenencia a Finsets.
+
+Detalle del contrato conservado: solo aristas con AMBOS extremos en K aparecen
+en las listas de predecesores, pero el grado de CUALQUIER fuente v, también
+fuera de K, es `card (a.toArena.succ v ∩ K)`. Por eso el cálculo de grados
+recorre también filas de fuentes excluidas. La cota usa las aristas originales,
+no solo las de la subarena inducida.
+
+`scatterPred_get` caracteriza las actualizaciones de cada lista destino.
+`predecessorRows_get` caracteriza sus contenidos exactos y el orden de fuentes.
+`prepareAdjacency_realizes` prueba `Data.Realizes` para las tablas producidas,
+incluidas ausencia de duplicados, aristas exactas y grados correctos.
+Esta preparación y su contrato valen para CUALQUIER máscara, sin exigir
+que la subarena sea total. La recursión estructural termina también para n=0.
+
+`attractorAdjacency_correct` conecta la preparación nueva con el núcleo FIFO
+YA verificado. Para el atractor se conserva el requisito `TotalOn` de K y
+el tratamiento de objetivos fuera de K mediante intersección. Se obtiene
+igualdad con `attractor a.toArena K i U`. No se repite la prueba del bucle ni
+se supone que las tablas ya satisfagan el contrato sin demostrarlo.
+El viejo `prepare` por pares queda intacto como referencia; sus costes NO se
+transforman retroactivamente en lineales. La eliminación todavía no llama
+al nuevo punto de entrada.
+
+### Instrumentación y cota realmente formalizadas
+
+`BuchiAttractorAdjacencyCost.lean`, namespace
+`BuchiSolver.Worklist.AdjacencyCost`, define recorridos instrumentados para
+filtrar destinos, repartir fuentes, preparar predecesores y calcular grados.
+Se demuestra que borrar el componente de coste devuelve los mismos valores
+que los recorridos de producción, culminando en `prepareAdjacencyTimed_value`.
+`prepareAdjacencyTimed_realizes` conserva el contrato de las tablas resultantes.
+
+`prepareAdjacencyTimed_linear` demuestra, para cualquier máscara:
+
+    (prepareAdjacencyTimed a active).2 ≤ 2 + 10*n + 11*edgeCount a
+
+`edgeCount a` es la suma de longitudes de las listas de sucesores de TODA la
+entrada. La cota es lineal en vértices y entradas de adyacencia bajo el modelo
+ABSTRACTO definido: lectura/escritura de vector indexado, casos/constructores
+de listas y aritmética natural unitarios. La preparación incluye inicialización
+de listas destino, recorrido de fuentes, filtrado, inserciones y grados.
+No se obtiene la cota ajustando una curva experimental ni asignando sin más
+un coste final al resultado: se prueban las recurrencias de esos recorridos.
+
+Los datos de adyacencia y la máscara YA son entradas disponibles. No se cobra
+su construcción desde un parser, desde Finsets arbitrarios o desde un ACG.
+No se certifica el tiempo del backend Lean, copias por conteo de referencias,
+asignación física de memoria, pila, GC, ni aritmética en bits. La sobrecarga
+del programa de instrumentación, incluido el cálculo de sus propios contadores,
+no es el tiempo que el número instrumentado pretende medir.
+Tampoco se incluyen inicialización FIFO/marcas de objetivos, tratamiento de
+la salida, el recorrido completo de la cola o las iteraciones del solver.
+
+### Versiones y comprobaciones ejecutadas
+
+Preparación introducida en `b0f95745222dc362f550c0cce0fc3ea78f645ddb`;
+instrumentación en `7b74f1749f20612a0155cff143966d0c9367dd59`.
+Las CI `35082991674` y `35083299113` terminaron con fallo y NO se consideran
+verificaciones. Se leyó el primer log: una simplificación de pertenencia a
+`localTargets` impedía cerrar las dos ramas de `predecessorRows_get`.
+El commit siguiente corrigió exclusivamente esa prueba y limpió argumentos
+de simplificación, sin cambiar algoritmo, enunciados ni hipótesis.
+
+Commit de CÓDIGO Y CONFIGURACIÓN finalmente comprobado:
+`3cd4e4efacad87c2ba67aa82e4e50b169fb4cf41`.
+[GitHub Actions 35083523400](https://github.com/david-arruga/ATL-LEAN/actions/runs/35083523400),
+trabajo `104752869024`: resultado `success`, 16 de septiembre de 2026.
+Lean 4.33.1, Mathlib v4.33.1. Se leyó el log completo, que registra:
+`Built BuchiAttractorAdjacency (10s)`,
+`Built BuchiAttractorAdjacencyCost (2.5s)` y
+`Build completed successfully (762 jobs)`.
+Los módulos anteriores reutilizan caché; los dos módulos nuevos se construyen
+en esa ejecución. No se afirma un build limpio de todas las dependencias.
+
+Se comprobaron TRECE regresiones `example ... := by decide`: nueve de tablas
+y atractor (fuentes/destinos excluidos, grados fuera de K, propietarios,
+objetivos fuera de K, máscara vacía y arena vacía), y cuatro de costes/dimensión
+(valores instrumentados 61 y 87, cinco entradas de adyacencia, coste 2 en vacío).
+Son comprobaciones concretas adicionales a los teoremas generales, no pruebas
+experimentales Python ni mediciones de tiempo real.
+
+Se leyeron QUINCE consultas explícitas de `#print axioms`:
+`scatterPred_get`, `predecessorRows_get`, `prepareAdjacency_realizes`,
+`attractorAdjacency_correct`, `filterTimed_value`, `filterTimed_bounds`,
+`scatterTimed_value`, `scatterTimed_cost`, `predecessorRowsTimed_value`,
+`predecessorRowsTimed_bound`, `degreeInfo_value`, `degreeWork_bound`,
+`prepareAdjacencyTimed_value`, `prepareAdjacencyTimed_linear` y
+`prepareAdjacencyTimed_realizes`.
+Todas sus dependencias están incluidas en
+`[propext, Classical.choice, Quot.sound]`; seis de las consultas del módulo
+de coste no requieren `Classical.choice`. No hay `sorryAx` ni axiomas
+matemáticos propios/heredados en estas dependencias finales.
+No se ha introducido `sorry` ni ningún axioma nuevo.
+
+No hay errores ni advertencias en los dos módulos nuevos en el log final.
+Se mantienen las advertencias de estilo de módulos previos. No se ejecutan
+`lake test`, `lake lint`, la acción separada `axiom-audit` ni verificadores
+externos; la auditoría declarada corresponde a las quince consultas anteriores.
+La generación de documentación pública se omite según el workflow existente.
+
+### Límites, conservación y siguiente paso
+
+Quedan cerrados el contrato de preparación por adyacencias, la igualdad del
+atractor con esta entrada y la cota abstracta de PREPARACIÓN. No reabrir esos
+resultados como pendientes generales ni declarar coste lineal de la antigua
+función `prepare` por pares.
+
+Siguiente bloque propuesto: revisar/refinar la inicialización con objetivos
+indexados y la representación de salida, e instrumentar el núcleo FIFO con
+su coste amortizado y los recorridos de predecesores. La inicialización actual
+`initial` y `vertices U` consultan pertenencia a U como Finset; sus costes no
+pueden suponerse unitarios por tener vectores en otra parte del programa.
+Después, integrar el atractor refinado en la eliminación, transferir la
+corrección y justificar el coste del solver. Más adelante, arena finita
+efectiva ACG y composición completa hasta YES/NO.
+
+Solo se añaden los dos módulos y sus objetivos de compilación, y se actualiza
+este registro conservando los bloques anteriores. `BuchiSolver.lean`,
+`BuchiSolverCorrectness.lean`, `BuchiAttractorQueue.lean`,
+`BuchiAttractorQueueCorrectness.lean`, main, Python, MAIN_REVISADO y ZIP
+original permanecen intactos. No se ejecutan pruebas/experimentos del proyecto
+Python ni se entrega una revisión LaTeX. Código y registro quedan guardados
+en GitHub, rama `codex/lean-baseline`, no solo temporalmente.
+El commit documental se marca `[skip ci]`: no modifica código/configuración
 verificados ni se le atribuye una compilación independiente posterior.
