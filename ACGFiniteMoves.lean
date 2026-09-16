@@ -92,7 +92,7 @@ def encodeComplement (A : CoalitionCode Agt) (s : S)
     | ⟨a, ha⟩ => encodeLocal C a s (nu a (by
         change ¬ A a = true
         intro h
-        exact False.elim (by simpa [flipCoal, h] using ha)))
+        simp [flipCoal, h] at ha))
 
 @[simp] theorem decode_encode_complement (A : CoalitionCode Agt) (s : S)
     (nu : CoalitionMove C (fun a => ¬ decodeCoal A a) s) :
@@ -207,8 +207,14 @@ theorem mem_diamondResponseStates_iff [Fintype Agt] [DecidableEq Agt] [Decidable
       moveOutcome C (fun a => ¬ decodeCoal A a) s (decodeComplement C A s nu) t ↔
         ∃ mu : CoalitionMove C (decodeCoal A) s,
           C.tau s (combineMoves C (decodeCoal A) s mu (decodeComplement C A s nu)) = t := by
-    simpa [complement] using
-      (complementOutcome_iff_combine C (decodeCoal A) s (decodeComplement C A s nu) t)
+    constructor
+    · rintro ⟨d, hd, ht⟩
+      refine ⟨restrictJoint C s d (decodeCoal A), ?_⟩
+      rw [← hd, combine_restrictions C (decodeCoal A) s d]
+      exact ht
+    · rintro ⟨mu, ht⟩
+      exact ⟨combineMoves C (decodeCoal A) s mu (decodeComplement C A s nu),
+        restrict_combine_right C (decodeCoal A) s mu (decodeComplement C A s nu), ht⟩
   rw [hsem]
   constructor
   · intro ht
