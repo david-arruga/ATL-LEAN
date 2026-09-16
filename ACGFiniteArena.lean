@@ -22,6 +22,16 @@ variable (p : Program P (CoalitionCode Agt))
 abbrev Q := ProgramState p
 abbrev ExecAtom := Atom (CoalitionCode Agt) (Q p)
 
+/-- Explicit constructive enumeration of executable strategic atoms. -/
+instance execAtomFintype [Fintype Agt] [DecidableEq Agt] : Fintype (ExecAtom p) where
+  elems :=
+    (Finset.univ.image Atom.silent) ∪
+      (Finset.univ.product Finset.univ).image (fun x => Atom.box x.1 x.2) ∪
+      (Finset.univ.product Finset.univ).image (fun x => Atom.diamond x.1 x.2)
+  complete := by
+    intro a
+    cases a <;> simp
+
 /-- A finite box-choice payload. -/
 abbrev BoxChoiceCode :=
   Σ s : S, Q p × (Σ A : CoalitionCode Agt, CoalitionMoveCode C A s)
@@ -41,7 +51,21 @@ inductive Vertex
   | diaChoice : DiaChoiceCode C p → Vertex C p
   | top
   | bot
-  deriving DecidableEq, Fintype
+  deriving DecidableEq
+
+/-- Constructive enumeration of all executable vertices. No `Fintype.ofFinite`
+is used: each constructor payload is enumerated directly. -/
+instance vertexFintype [Fintype Agt] [DecidableEq Agt]
+    [Fintype S] [DecidableEq S] : Fintype (Vertex C p) where
+  elems :=
+    (Finset.univ.image Vertex.state) ∪
+      (Finset.univ.image Vertex.support) ∪
+      (Finset.univ.image Vertex.atom) ∪
+      (Finset.univ.image Vertex.boxChoice) ∪
+      (Finset.univ.image Vertex.diaChoice) ∪ {Vertex.top, Vertex.bot}
+  complete := by
+    intro v
+    cases v <;> simp
 
 /-- Semantic predicate represented by one finite support. -/
 def supportPred (H : Finset (ExecAtom p)) : StrategicAtom (Q p) Agt → Prop :=
