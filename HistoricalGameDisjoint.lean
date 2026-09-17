@@ -1,15 +1,54 @@
 import Games
 
 /-!
-Disjointness between a positional Accept winner and a historical Reject winner.
+Disjointness between a positional Accept winner and a historical Reject winner,
+plus the Reject-owned dual of the `GameMemory` validity/invariant lemmas.
 
-`Games.winningRegions_disjoint` treats two positional strategies.  For the
-finite-to-semantic ACG transport the Reject strategy naturally carries the
-finite arena index as history-reconstructed memory.  The result below pairs a
-positional Accept strategy with such a historical Reject strategy directly; it
-does not assume positional determinacy for the semantic arena.
+These results are generic game infrastructure used by the finite-to-semantic ACG
+transport. They do not assume positional determinacy for the semantic arena.
 -/
 namespace HistoricalGameDisjoint
+
+namespace RejectMemory
+
+/-- `GameMemory.strategy` is globally legal when its chooser is legal at every
+Reject-owned vertex. -/
+theorem strategy_valid {V X : Type} (A : Arena V)
+    (step : X → V → V → X) (initial : X) (choose : X → V → V)
+    (hlegal : ∀ x v, A.V_rej v → A.E v (choose x v)) :
+    validHistoryStrategy A A.V_rej (GameMemory.strategy step initial choose) :=
+  fun _ v hv => hlegal _ v hv
+
+/-- Reject-owned dual of `GameMemory.invariant`: the memory invariant advances
+through the chosen edge at Reject vertices and through an arbitrary observed
+legal edge at Accept vertices. -/
+theorem invariant {V X : Type} (A : Arena V)
+    (step : X → V → V → X) (initial : X) (choose : X → V → V)
+    (I : X → V → Prop) (start : V) (hstart : I initial start)
+    (hrej : ∀ x v, I x v → A.V_rej v →
+      I (step x v (choose x v)) (choose x v))
+    (hacc : ∀ x v w, I x v → A.V_acc v → A.E v w → I (step x v w) w)
+    (rho : GamePlay V) (hzero : rho 0 = start)
+    (hcons : historyPlayConsistent A A.V_rej
+      (GameMemory.strategy step initial choose) rho) :
+    ∀ n, I (GameMemory.trace step initial rho n) (rho n) := by
+  intro n
+  induction n with
+  | zero => simpa only [GameMemory.trace, hzero] using hstart
+  | succ n ih =>
+    change I (step (GameMemory.trace step initial rho n) (rho n) (rho (n + 1)))
+      (rho (n + 1))
+    rcases arena_owner_cases A (rho n) with ha | hr
+    · exact hacc _ _ _ ih ha (hcons.1 n)
+    · have he := hcons.2 n hr
+      rw [GameMemory.strategy_on_play] at he
+      rw [he]
+      exact hrej _ _ ih hr
+
+#print axioms strategy_valid
+#print axioms invariant
+
+end RejectMemory
 
 /-- The unique play obtained by using the positional Accept strategy at
 Accept-owned vertices and the historical Reject strategy at Reject-owned
