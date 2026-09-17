@@ -50,20 +50,74 @@ theorem invariant {V X : Type} (A : Arena V)
 
 end RejectMemory
 
-/-- The unique play obtained by using the positional Accept strategy at
-Accept-owned vertices and the historical Reject strategy at Reject-owned
-vertices. -/
-noncomputable def pairedPosHistoryPlay {V : Type} (A : Arena V)
+/-- Prefix state for the unique play obtained by combining one positional
+Accept strategy with one historical Reject strategy.  The first component is
+exactly the history strictly before the current vertex; the second component is
+the current vertex.  Keeping the prefix explicitly makes the construction
+structurally recursive on `Nat`. -/
+noncomputable def pairedPosHistoryState {V : Type} (A : Arena V)
     (sigma : MemorylessStrategy V) (tau : HistoryStrategy V) (v : V) :
-    GamePlay V
-  | 0 => v
+    Nat → List V × V
+  | 0 => ([], v)
   | n + 1 => by
       classical
-      exact if A.V_acc (pairedPosHistoryPlay A sigma tau v n) then
-        sigma (pairedPosHistoryPlay A sigma tau v n)
-      else
-        tau ((List.range n).map (pairedPosHistoryPlay A sigma tau v))
-          (pairedPosHistoryPlay A sigma tau v n)
+      let st := pairedPosHistoryState A sigma tau v n
+      let h := st.1
+      let x := st.2
+      let y := if A.V_acc x then sigma x else tau h x
+      exact (h ++ [x], y)
+
+/-- Current vertex extracted from the explicit prefix state. -/
+noncomputable def pairedPosHistoryPlay {V : Type} (A : Arena V)
+    (sigma : MemorylessStrategy V) (tau : HistoryStrategy V) (v : V) :
+    GamePlay V :=
+  fun n => (pairedPosHistoryState A sigma tau v n).2
+
+/-- The stored prefix is exactly the usual chronological history of the play. -/
+theorem pairedPosHistoryState_history {V : Type} (A : Arena V)
+    (sigma : MemorylessStrategy V) (tau : HistoryStrategy V) (v : V) (n : Nat) :
+    (pairedPosHistoryState A sigma tau v n).1 =
+      (List.range n).map (pairedPosHistoryPlay A sigma tau v) := by
+  classical
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+      simp [pairedPosHistoryState, pairedPosHistoryPlay, List.range_succ, ih]
+
+@[simp] theorem pairedPosHistoryPlay_zero {V : Type} (A : Arena V)
+    (sigma : MemorylessStrategy V) (tau : HistoryStrategy V) (v : V) :
+    pairedPosHistoryPlay A sigma tau v 0 = v := by
+  rfl
+
+/-- At an Accept-owned current vertex the next paired-play vertex is exactly the
+positional Accept strategy move. -/
+theorem pairedPosHistoryPlay_succ_acc {V : Type} (A : Arena V)
+    (sigma : MemorylessStrategy V) (tau : HistoryStrategy V) (v : V) (n : Nat)
+    (ha : A.V_acc (pairedPosHistoryPlay A sigma tau v n)) :
+    pairedPosHistoryPlay A sigma tau v (n + 1) =
+      sigma (pairedPosHistoryPlay A sigma tau v n) := by
+  classical
+  simpa [pairedPosHistoryPlay, pairedPosHistoryState, ha]
+
+/-- At a non-Accept current vertex the next paired-play vertex is exactly the
+historical Reject strategy move on the chronological prefix. -/
+theorem pairedPosHistoryPlay_succ_rej {V : Type} (A : Arena V)
+    (sigma : MemorylessStrategy V) (tau : HistoryStrategy V) (v : V) (n : Nat)
+    (hna : ¬ A.V_acc (pairedPosHistoryPlay A sigma tau v n)) :
+    pairedPosHistoryPlay A sigma tau v (n + 1) =
+      tau ((List.range n).map (pairedPosHistoryPlay A sigma tau v))
+        (pairedPosHistoryPlay A sigma tau v n) := by
+  classical
+  change
+    (if A.V_acc (pairedPosHistoryState A sigma tau v n).2 then
+      sigma (pairedPosHistoryState A sigma tau v n).2
+    else
+      tau (pairedPosHistoryState A sigma tau v n).1
+        (pairedPosHistoryState A sigma tau v n).2) = _
+  have hna' : ¬ A.V_acc (pairedPosHistoryState A sigma tau v n).2 := by
+    simpa [pairedPosHistoryPlay] using hna
+  rw [if_neg hna', pairedPosHistoryState_history]
+  rfl
 
 /-- The paired play is simultaneously consistent with the positional Accept
 strategy and the historical Reject strategy. -/
@@ -73,33 +127,26 @@ theorem pairedPosHistoryPlay_consistent {V : Type} (A : Arena V)
     (ht : validHistoryStrategy A A.V_rej tau) :
     playConsistentAcc A sigma (pairedPosHistoryPlay A sigma tau v) ∧
       historyPlayConsistent A A.V_rej tau (pairedPosHistoryPlay A sigma tau v) := by
-  classical
   let rho := pairedPosHistoryPlay A sigma tau v
   have hvalid : validPlay A rho := by
     intro n
-    change A.E (rho n) (rho (n + 1))
-    change A.E (rho n)
-      (if A.V_acc (rho n) then sigma (rho n)
-       else tau ((List.range n).map rho) (rho n))
     by_cases ha : A.V_acc (rho n)
-    · rw [if_pos ha]
+    · rw [show rho (n + 1) = sigma (rho n) by
+        exact pairedPosHistoryPlay_succ_acc A sigma tau v n ha]
       exact hs (rho n) ha
-    · rw [if_neg ha]
+    · rw [show rho (n + 1) =
+          tau ((List.range n).map rho) (rho n) by
+        exact pairedPosHistoryPlay_succ_rej A sigma tau v n ha]
       exact ht ((List.range n).map rho) (rho n)
         (arena_rej_of_not_acc A (rho n) ha)
   refine ⟨⟨hvalid, ?_⟩, ⟨hvalid, ?_⟩⟩
   · intro n ha
-    change (if A.V_acc (rho n) then sigma (rho n)
-      else tau ((List.range n).map rho) (rho n)) = sigma (rho n)
-    rw [if_pos ha]
+    exact pairedPosHistoryPlay_succ_acc A sigma tau v n ha
   · intro n hr
     have hna : ¬ A.V_acc (rho n) := by
       intro ha
       exact arena_owners_disjoint A (rho n) ⟨ha, hr⟩
-    change (if A.V_acc (rho n) then sigma (rho n)
-      else tau ((List.range n).map rho) (rho n)) =
-        tau ((List.range n).map rho) (rho n)
-    rw [if_neg hna]
+    exact pairedPosHistoryPlay_succ_rej A sigma tau v n hna
 
 /-- Positional Accept victory and historical Reject victory are disjoint from
 one and the same start vertex. -/
@@ -109,10 +156,14 @@ theorem positionalAcc_historyRej_disjoint {V : Type} (G : Game V) (v : V) :
   rintro ⟨⟨sigma, hs⟩, ⟨tau, ht⟩⟩
   let rho := pairedPosHistoryPlay G.arena sigma tau v
   have hc := pairedPosHistoryPlay_consistent G.arena sigma tau v hs.1 ht.1
-  have hz : rho 0 = v := rfl
+  have hz : rho 0 = v := by
+    simp [rho]
   have hw := hs.2 rho ⟨hz, hc.1⟩
   exact ht.2 rho ⟨hz, hc.2⟩ hw
 
+#print axioms pairedPosHistoryState_history
+#print axioms pairedPosHistoryPlay_succ_acc
+#print axioms pairedPosHistoryPlay_succ_rej
 #print axioms pairedPosHistoryPlay_consistent
 #print axioms positionalAcc_historyRej_disjoint
 
