@@ -5,8 +5,8 @@ Infrastructure for transporting winning strategies between the solver-facing
 finite arena and the full semantic ACG acceptance game.
 
 The transport keeps one `VertexIndex` as explicit memory while following a
-semantic play.  Local edge round-trip and state-support pruning are converted
-here into solver-indexed statements.  Whole-game winning preservation is proved
+semantic play. Local edge round-trip and state-support pruning are converted
+here into solver-indexed statements. Whole-game winning preservation is proved
 in subsequent sub-blocks; it is not assumed by these bridge lemmas.
 -/
 namespace ACGFiniteStrategyTransport
@@ -83,6 +83,50 @@ theorem indexed_successor_complete_nonstate
   · rw [hj]
     exact hdecode
 
+/-- A semantic Reject-owned decoded index cannot be a state vertex, since state
+vertices are Accept-owned in the existing ACG arena. -/
+theorem indexed_reject_not_state
+    (E : Listing C) (letter : S → P → Bool)
+    {i : VertexIndex C p E letter}
+    (hrej : (acgArena C (programACG decodeCoal flipCoal p)).V_rej
+      (decodeVertex C p (vertexAt C p E letter i))) :
+    ∀ q s, vertexAt C p E letter i ≠ Vertex.state (q, s) := by
+  intro q s hi
+  rw [hi] at hrej
+  simp [decodeVertex, acgArena] at hrej
+
+/-- Hence every semantic move made from a Reject-owned decoded index can be
+followed by an actual finite successor index. -/
+theorem indexed_reject_successor_complete
+    (E : Listing C) (letter : S → P → Bool)
+    {i : VertexIndex C p E letter}
+    (hrej : (acgArena C (programACG decodeCoal flipCoal p)).V_rej
+      (decodeVertex C p (vertexAt C p E letter i)))
+    {z : ACGGamePos C (Q p)}
+    (hz : acgE C (programACG decodeCoal flipCoal p)
+      (decodeVertex C p (vertexAt C p E letter i)) z) :
+    ∃ j : VertexIndex C p E letter,
+      (adjacency C p E letter).toArena.toArena.E i j ∧
+      decodeVertex C p (vertexAt C p E letter j) = z := by
+  exact indexed_successor_complete_nonstate C p E letter
+    (indexed_reject_not_state C p E letter hrej) hz
+
+/-- A legal finite Accept strategy move decodes to a legal semantic move. -/
+theorem indexed_accept_move_sound
+    (E : Listing C) (letter : S → P → Bool)
+    (hletter : ∀ s a, letter s a = true ↔ C.labeling s a)
+    (sigma : MemorylessStrategy (VertexIndex C p E letter))
+    (hsigma : validMemorylessStrategy
+      (adjacency C p E letter).toArena.toArena
+      (adjacency C p E letter).toArena.toArena.V_acc sigma)
+    {i : VertexIndex C p E letter}
+    (hi : (adjacency C p E letter).toArena.toArena.V_acc i) :
+    acgE C (programACG decodeCoal flipCoal p)
+      (decodeVertex C p (vertexAt C p E letter i))
+      (decodeVertex C p (vertexAt C p E letter (sigma i))) := by
+  apply indexed_edge_sound C p E letter hletter
+  exact hsigma i hi
+
 /-- State pruning plus concrete enumeration: an arbitrary semantic satisfying
 model yields an indexed executable support whose every atom is allowed by that
 model. -/
@@ -107,6 +151,9 @@ theorem satisfying_model_has_support_index
 #print axioms support_index_exists
 #print axioms indexed_buchi_semantic_iff
 #print axioms indexed_successor_complete_nonstate
+#print axioms indexed_reject_not_state
+#print axioms indexed_reject_successor_complete
+#print axioms indexed_accept_move_sound
 #print axioms satisfying_model_has_support_index
 
 end ACGFiniteStrategyTransport
