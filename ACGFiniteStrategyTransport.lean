@@ -4,13 +4,15 @@ import ACGFiniteStatePruning
 Infrastructure for transporting winning strategies between the solver-facing
 finite arena and the full semantic ACG acceptance game.
 
-This first sub-block only establishes the inverse lookup facts needed to keep a
-finite vertex index as explicit memory while following a semantic play.  The
-actual winning-strategy transport is proved later in this module.
+The transport keeps one `VertexIndex` as explicit memory while following a
+semantic play.  Local edge round-trip and state-support pruning are converted
+here into solver-indexed statements.  Whole-game winning preservation is proved
+in subsequent sub-blocks; it is not assumed by these bridge lemmas.
 -/
 namespace ACGFiniteStrategyTransport
 
 open ATLExecutable ACGFiniteArena ACGFiniteEnumeration ACGFiniteAdjacency
+open ACGFiniteArenaRoundtrip ACGFiniteStatePruning
 
 variable {P Agt S : Type}
 variable (C : CGS P Agt S)
@@ -44,8 +46,67 @@ theorem support_index_exists
   exact exists_index_of_mem C p E letter
     (support_mem_vertexList C p E letter q s H hH)
 
+/-- The solver Büchi mask is exactly the semantic ACG Büchi predicate after
+index decoding. -/
+theorem indexed_buchi_semantic_iff
+    (E : Listing C) (letter : S → P → Bool)
+    (i : VertexIndex C p E letter) :
+    i ∈ BuchiSolver.Worklist.maskSet (buchiVector C p E letter) ↔
+      acgBuchiSet (programACG decodeCoal flipCoal p)
+        (decodeVertex C p (vertexAt C p E letter i)) := by
+  rw [BuchiSolver.Worklist.mem_maskSet]
+  exact indexed_buchi_correct C p E letter i
+
+/-- Away from state/model selection, every semantic successor of the decoded
+indexed vertex has an actual finite successor index with exactly that semantic
+decoding. -/
+theorem indexed_successor_complete_nonstate
+    (E : Listing C) (letter : S → P → Bool)
+    {i : VertexIndex C p E letter}
+    (hstate : ∀ q s, vertexAt C p E letter i ≠ Vertex.state (q, s))
+    {z : ACGGamePos C (Q p)}
+    (hz : acgE C (programACG decodeCoal flipCoal p)
+      (decodeVertex C p (vertexAt C p E letter i)) z) :
+    ∃ j : VertexIndex C p E letter,
+      (adjacency C p E letter).toArena.toArena.E i j ∧
+      decodeVertex C p (vertexAt C p E letter j) = z := by
+  obtain ⟨w, hw, hdecode⟩ :=
+    successor_complete_nonstate C p letter hstate hz
+  have hwList : w ∈ vertexList C p E letter :=
+    successors_mem_vertexList C p E letter hw
+  obtain ⟨j, hj⟩ := exists_index_of_mem C p E letter hwList
+  refine ⟨j, ?_, ?_⟩
+  · change j ∈ (adjacency C p E letter).toArena.succ i
+    apply (mem_toArena_succ C p E letter i j).2
+    rw [hj]
+    exact hw
+  · rw [hj]
+    exact hdecode
+
+/-- State pruning plus concrete enumeration: an arbitrary semantic satisfying
+model yields an indexed executable support whose every atom is allowed by that
+model. -/
+theorem satisfying_model_has_support_index
+    (E : Listing C) (letter : S → P → Bool)
+    (hletter : ∀ s a, letter s a = true ↔ C.labeling s a)
+    (q : Q p) (s : S)
+    (L : StrategicAtom (Q p) Agt → Prop)
+    (hL : evalPosBool L
+      ((programACG decodeCoal flipCoal p).delta q (C.labeling s))) :
+    ∃ (H : Finset (ExecAtom p)) (i : VertexIndex C p E letter),
+      vertexAt C p E letter i = Vertex.support (s, H) ∧
+      H ∈ programSupports flipCoal p q (letter s) ∧
+      ∀ a ∈ H, L (Atom.decode decodeCoal a) := by
+  obtain ⟨H, hH, hsub⟩ :=
+    satisfying_model_has_executable_support C p letter hletter q s L hL
+  obtain ⟨i, hi⟩ := support_index_exists C p E letter q s H hH
+  exact ⟨H, i, hi, hH, hsub⟩
+
 #print axioms exists_index_of_mem
 #print axioms state_index_exists
 #print axioms support_index_exists
+#print axioms indexed_buchi_semantic_iff
+#print axioms indexed_successor_complete_nonstate
+#print axioms satisfying_model_has_support_index
 
 end ACGFiniteStrategyTransport
