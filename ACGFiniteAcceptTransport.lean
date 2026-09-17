@@ -4,8 +4,8 @@ import ACGFiniteStrategyTransport
 Transport of Accept winning strategies from the indexed executable arena to the
 full semantic ACG acceptance game.
 
-The semantic strategy uses the current finite index as explicit memory.  At
-Accept vertices it decodes the finite positional move.  At Reject vertices the
+The semantic strategy uses the current finite index as explicit memory. At
+Accept vertices it decodes the finite positional move. At Reject vertices the
 memory follows an indexed preimage of the semantic reply, whose existence is
 provided by `indexed_reject_successor_complete`.
 -/
@@ -19,7 +19,7 @@ variable (C : CGS P Agt S)
 variable (p : Program P (CoalitionCode Agt))
 variable [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S]
 
-abbrev SemPos := ACGGamePos C (Q p)
+abbrev SemPos := ACGGamePos C (ProgramState p)
 
 abbrev FinArena (E : Listing C) (letter : S → P → Bool) :
     Arena (VertexIndex C p E letter) :=
@@ -33,7 +33,7 @@ abbrev decodeIndex (E : Listing C) (letter : S → P → Bool)
   decodeVertex C p (vertexAt C p E letter i)
 
 /-- On a Reject-owned finite memory state, follow any semantic reply by choosing
-one finite successor index decoding to that reply.  Outside the invariant this
+one finite successor index decoding to that reply. Outside the invariant this
 function is allowed to fall back to the old index. -/
 noncomputable def rejectFollow
     (E : Listing C) (letter : S → P → Bool)
@@ -54,7 +54,7 @@ noncomputable def accStep
     if (FinArena C p E letter).V_acc i then sigma i
     else rejectFollow C p E letter i w
 
-/-- Semantic move selected from the finite memory.  Histories violating the
+/-- Semantic move selected from the finite memory. Histories violating the
 memory/position invariant use the semantic arena's default legal move so that
 the resulting history strategy remains globally legal. -/
 noncomputable def accChoose
