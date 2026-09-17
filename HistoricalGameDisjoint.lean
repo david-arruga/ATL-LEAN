@@ -57,8 +57,9 @@ noncomputable def pairedPosHistoryPlay {V : Type} (A : Arena V)
     (sigma : MemorylessStrategy V) (tau : HistoryStrategy V) (v : V) :
     GamePlay V
   | 0 => v
-  | n + 1 =>
-      if A.V_acc (pairedPosHistoryPlay A sigma tau v n) then
+  | n + 1 => by
+      classical
+      exact if A.V_acc (pairedPosHistoryPlay A sigma tau v n) then
         sigma (pairedPosHistoryPlay A sigma tau v n)
       else
         tau ((List.range n).map (pairedPosHistoryPlay A sigma tau v))
@@ -72,6 +73,7 @@ theorem pairedPosHistoryPlay_consistent {V : Type} (A : Arena V)
     (ht : validHistoryStrategy A A.V_rej tau) :
     playConsistentAcc A sigma (pairedPosHistoryPlay A sigma tau v) ∧
       historyPlayConsistent A A.V_rej tau (pairedPosHistoryPlay A sigma tau v) := by
+  classical
   let rho := pairedPosHistoryPlay A sigma tau v
   have hvalid : validPlay A rho := by
     intro n
