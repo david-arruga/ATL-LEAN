@@ -4,10 +4,10 @@ import ACGFiniteEnumeration
 Move-volume accounting for the finite CGS representation.
 
 The thesis uses `d_s` for the number of complete joint decisions at a CGS state
-`s` and `T = sum_s d_s`.  The executable arena, however, stores coalition and
-complementary move codes separately.  This module bridges those two views.
+`s` and `T = sum_s d_s`. The executable arena, however, stores coalition and
+complementary move codes separately. This module bridges those two views.
 
-No new semantic assumption is introduced.  The existing `CGS.num_moves_pos`
+No new semantic assumption is introduced. The existing `CGS.num_moves_pos`
 field supplies a legal zero-based default code for every local move set.
 -/
 namespace ACGFiniteMoveVolume
@@ -90,6 +90,10 @@ nonempty by the existing `num_moves_pos` field. -/
 def defaultLocalCode (a : Agt) (s : S) : LocalMoveCode C a s :=
   ⟨0, lt_of_lt_of_le Nat.zero_lt_one (C.num_moves_pos a s)⟩
 
+/-- A default complete joint code, obtained independently at every agent. -/
+def defaultJointMoveCode (s : S) : JointMoveCode C s :=
+  fun a => defaultLocalCode C a s
+
 /-- Default executable code for every selected agent of a coalition. -/
 def defaultCoalitionCode (A : CoalitionCode Agt) (s : S) :
     CoalitionMoveCode C A s :=
@@ -139,6 +143,14 @@ theorem coalition_card_le_joint (A : CoalitionCode Agt) (s : S) :
 def jointMoveCount (s : S) : Nat :=
   Fintype.card (JointMoveCode C s)
 
+/-- Every state has at least one complete joint decision. This is derived from
+`CGS.num_moves_pos`; no extra model assumption is introduced. -/
+theorem one_le_jointMoveCount (s : S) : 1 ≤ jointMoveCount C s := by
+  have h : Fintype.card PUnit ≤ Fintype.card (JointMoveCode C s) :=
+    Fintype.card_le_of_injective (fun _ : PUnit => defaultJointMoveCode C s)
+      (by intro x y _; cases x; cases y; rfl)
+  simpa [jointMoveCount] using h
+
 /-- Number of executable coalition moves for one Boolean coalition. -/
 def coalitionMoveCount (A : CoalitionCode Agt) (s : S) : Nat :=
   Fintype.card (CoalitionMoveCode C A s)
@@ -182,12 +194,36 @@ state listing used by the executable finite input. -/
 def moveVolume [DecidableEq S] (E : Listing C) : Nat :=
   (E.states.map (jointMoveCount C)).sum
 
+private theorem list_length_le_sum_map_of_one_le {X : Type}
+    (xs : List X) (f : X → Nat) (h : ∀ x ∈ xs, 1 ≤ f x) :
+    xs.length ≤ (xs.map f).sum := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+      simp only [List.length_cons, List.map_cons, List.sum_cons]
+      have hx : 1 ≤ f x := h x (by simp)
+      have hxs : ∀ y ∈ xs, 1 ≤ f y := by
+        intro y hy
+        exact h y (by simp [hy])
+      exact Nat.add_le_add hx (ih hxs)
+
+/-- The number of listed CGS states is at most the total joint-move volume `T`.
+This is the finite form of the written observation `m ≤ T` when every local
+move set is nonempty. -/
+theorem states_length_le_moveVolume [DecidableEq S] (E : Listing C) :
+    E.states.length ≤ moveVolume C E := by
+  unfold moveVolume
+  exact list_length_le_sum_map_of_one_le E.states (jointMoveCount C)
+    (fun s _ => one_le_jointMoveCount C s)
+
 #print axioms restrict_merge_left
 #print axioms restrict_merge_right
 #print axioms merge_restrict
 #print axioms coalition_complement_card_mul_eq_joint
 #print axioms coalition_card_le_joint
+#print axioms one_le_jointMoveCount
 #print axioms listing_moves_length
 #print axioms listing_moves_pair_eq_joint
+#print axioms states_length_le_moveVolume
 
 end ACGFiniteMoveVolume
