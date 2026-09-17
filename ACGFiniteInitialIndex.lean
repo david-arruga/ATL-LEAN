@@ -3,11 +3,15 @@ import ACGFinitePipeline
 /-!
 Executable lookup of the concrete initial solver index.
 
-The logical pipeline theorem only needs an index certified to decode to the
-semantic initial state.  Here we make that index concrete: it is the `idxOf`
-of the initial state vertex in the already verified duplicate-free
-`vertexList`.  Thus the executable-facing theorem below no longer contains an
-existential or a `Classical.choose` for the initial solver position.
+For a concrete executable `Program`, the initial solver position is obtained by
+`idxOf` in the already verified duplicate-free `vertexList`.  The generic
+correctness theorem below is therefore executable-facing and contains no
+existential or `Classical.choose` for the initial position.
+
+The final ATL theorem is a logical specialization through `encodedProgram`.
+That specialization inherits the deliberately noncomputable abstract encoding
+of predicate-valued ATL coalitions; this is kept distinct from computability of
+the concrete finite-program index lookup itself.
 -/
 namespace ACGFiniteInitialIndex
 
@@ -43,9 +47,26 @@ def initialIndex
   exact List.idxOf_get (List.idxOf_lt_length_iff.mpr
     (initialVertex_mem C p E letter))
 
-/-- Fully concrete end-to-end logical theorem for the encoded ATL front-end:
-the Boolean solver bit at the executable initial index is true iff the original
-ATL formula holds at the CGS initial state. -/
+/-- For any concrete compiled program, the solver bit at the executable initial
+index is true exactly when that program ACG accepts the CGS. -/
+theorem solveMask_initialIndex_iff_accepts
+    (p : Program P (CoalitionCode Agt))
+    (E : Listing C) (letter : S → P → Bool)
+    (hletter : ∀ s a, letter s a = true ↔ C.labeling s a) :
+    (BuchiSolver.Indexed.solveMask
+      (adjacency C p E letter)
+      (buchiVector C p E letter))
+        [(initialIndex C p E letter).val] = true ↔
+      AcceptsCGS C (programACG decodeCoal flipCoal p) := by
+  apply solveMask_initial_state_iff_accepts C p E letter hletter
+    (initialIndex C p E letter)
+  simpa [initialVertex] using (vertexAt_initialIndex C p E letter)
+
+/-- Logical ATL specialization of the concrete-program theorem: the solver bit
+at the concrete initial index is true iff the original ATL formula holds at the
+CGS initial state.  `encodedProgram` itself is noncomputable because it encodes
+abstract predicate-valued coalitions; the index lookup above remains concrete
+for any supplied `Program`. -/
 theorem atl_solveMask_iff_models
     (f : ATLForm P Agt)
     (E : Listing C) (letter : S → P → Bool)
@@ -62,6 +83,7 @@ theorem atl_solveMask_iff_models
 
 #print axioms initialVertex_mem
 #print axioms vertexAt_initialIndex
+#print axioms solveMask_initialIndex_iff_accepts
 #print axioms atl_solveMask_iff_models
 
 end ACGFiniteInitialIndex
