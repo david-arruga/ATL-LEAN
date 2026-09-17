@@ -1,7 +1,7 @@
 name = "ATL_LEAN"
 version = "0.1.0"
 keywords = ["math"]
-defaultTargets = ["CGS", "ATL", "Automata", "Games", "ACG", "LTLtoAutomata", "Centraltheorem2", "ATLCompilation", "ATLExecutable", "BuchiSolver", "BuchiSolverCorrectness", "BuchiAttractorQueue", "BuchiAttractorQueueCorrectness", "BuchiAttractorAdjacency", "BuchiAttractorAdjacencyCost", "BuchiAttractorIndexed", "BuchiAttractorQueueCost", "BuchiAttractorCost", "BuchiSolverIndexed", "BuchiSolverIndexedCost", "ACGMinimalSupports", "ACGExecutableTransition", "ACGFiniteMoves", "ACGFiniteArena", "ACGFiniteEnumeration", "ACGFiniteAdjacency", "ACGFiniteArenaRoundtrip", "ACGFiniteStatePruning"]
+defaultTargets = ["CGS", "ATL", "Automata", "Games", "ACG", "LTLtoAutomata", "Centraltheorem2", "ATLCompilation", "ATLExecutable", "BuchiSolver", "BuchiSolverCorrectness", "BuchiAttractorQueue", "BuchiAttractorQueueCorrectness", "BuchiAttractorAdjacency", "BuchiAttractorAdjacencyCost", "BuchiAttractorIndexed", "BuchiAttractorQueueCost", "BuchiAttractorCost", "BuchiSolverIndexed", "BuchiSolverIndexedCost", "ACGMinimalSupports", "ACGExecutableTransition", "ACGFiniteMoves", "ACGFiniteArena", "ACGFiniteEnumeration", "ACGFiniteAdjacency", "ACGFiniteArenaRoundtrip", "ACGFiniteStatePruning", "ACGFiniteStrategyTransport", "ACGFiniteAcceptTransport"]
 
 [leanOptions]
 pp.unicode.fun = true # pretty-prints `fun a ↦ b`
@@ -97,3 +97,9 @@ name = "ACGFiniteArenaRoundtrip"
 
 [[lean_lib]]
 name = "ACGFiniteStatePruning"
+
+[[lean_lib]]
+name = "ACGFiniteStrategyTransport"
+
+[[lean_lib]]
+name = "ACGFiniteAcceptTransport"
