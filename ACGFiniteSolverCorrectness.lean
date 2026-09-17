@@ -65,7 +65,7 @@ theorem solveMask_true_iff_semantic_accept
         exact False.elim
           ((finite_reject_implies_not_semantic_accept
             C p E letter hletter i tau htau) hsem)
-    | true => exact hbit
+    | true => rfl
 
 #print axioms solveMask_true_iff_semantic_accept
 
