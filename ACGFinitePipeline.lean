@@ -40,7 +40,7 @@ theorem solveMask_initial_state_iff_accepts
   rw [hdecode]
   rfl
 
-abbrev encodedProgram (f : ATLForm P Agt) : Program P (CoalitionCode Agt) :=
+noncomputable abbrev encodedProgram (f : ATLForm P Agt) : Program P (CoalitionCode Agt) :=
   compileInput (encodeInput encodeCoal f)
 
 /-- Logical end-to-end theorem at a certified concrete initial index:
