@@ -121,7 +121,6 @@ theorem successor_complete_nonstate
           simp [successors, ht]
       | topPos =>
           exact ⟨Vertex.top, by simp [successors], rfl⟩
-      | statePos _ _ => contradiction
       | modelPos _ _ => simp [decodeVertex, acgE] at hz
       | atomPos _ _ => simp [decodeVertex, acgE] at hz
       | boxChoice _ _ _ _ => simp [decodeVertex, acgE] at hz
@@ -146,7 +145,6 @@ theorem successor_complete_nonstate
           simp [successors, ht]
       | botPos =>
           exact ⟨Vertex.bot, by simp [successors], rfl⟩
-      | statePos _ _ => contradiction
       | modelPos _ _ => simp [decodeVertex, acgE] at hz
       | atomPos _ _ => simp [decodeVertex, acgE] at hz
       | boxChoice _ _ _ _ => simp [decodeVertex, acgE] at hz
