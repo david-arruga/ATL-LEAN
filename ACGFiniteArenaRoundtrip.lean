@@ -67,7 +67,7 @@ theorem successor_complete_nonstate
                 (programACG decodeCoal flipCoal p) q0 r s0 t).1 hs with ⟨rfl, rfl⟩
               refine ⟨Vertex.state (q0, s0), ?_, ?_⟩
               · simp [successors, s0, q0]
-              · simp [decodeVertex]
+              · simp [decodeVertex, s0, q0]
           | modelPos _ _ => simp [decodeVertex, Atom.decode, acgE] at hz
           | atomPos _ _ => simp [decodeVertex, Atom.decode, acgE] at hz
           | boxChoice _ _ _ _ => simp [decodeVertex, Atom.decode, acgE] at hz
@@ -131,7 +131,7 @@ theorem successor_complete_nonstate
             (mem_responseStates_iff C A s t mu).2 hm
           refine ⟨Vertex.state (q0, t), ?_, ?_⟩
           · simp [successors, ht, q0]
-          · simp [decodeVertex]
+          · simp [decodeVertex, q0]
       | topPos =>
           exact ⟨Vertex.top, by simp [successors], rfl⟩
       | modelPos _ _ => simp [decodeVertex, acgE] at hz
@@ -157,7 +157,7 @@ theorem successor_complete_nonstate
             (mem_diamondResponseStates_iff C A s t nu).2 hm
           refine ⟨Vertex.state (q0, t), ?_, ?_⟩
           · simp [successors, ht, q0]
-          · simp [decodeVertex]
+          · simp [decodeVertex, q0]
       | botPos =>
           exact ⟨Vertex.bot, by simp [successors], rfl⟩
       | modelPos _ _ => simp [decodeVertex, acgE] at hz
