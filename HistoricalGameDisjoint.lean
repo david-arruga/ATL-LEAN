@@ -51,9 +51,9 @@ theorem invariant {V X : Type} (A : Arena V)
 end RejectMemory
 
 /-- Prefix state for the unique play obtained by combining one positional
-Accept strategy with one historical Reject strategy.  The first component is
+Accept strategy with one historical Reject strategy. The first component is
 exactly the history strictly before the current vertex; the second component is
-the current vertex.  Keeping the prefix explicitly makes the construction
+the current vertex. Keeping the prefix explicitly makes the construction
 structurally recursive on `Nat`. -/
 noncomputable def pairedPosHistoryState {V : Type} (A : Arena V)
     (sigma : MemorylessStrategy V) (tau : HistoryStrategy V) (v : V) :
@@ -97,7 +97,16 @@ theorem pairedPosHistoryPlay_succ_acc {V : Type} (A : Arena V)
     pairedPosHistoryPlay A sigma tau v (n + 1) =
       sigma (pairedPosHistoryPlay A sigma tau v n) := by
   classical
-  simpa [pairedPosHistoryPlay, pairedPosHistoryState, ha]
+  have ha' : A.V_acc (pairedPosHistoryState A sigma tau v n).2 := by
+    simpa [pairedPosHistoryPlay] using ha
+  change
+    (if A.V_acc (pairedPosHistoryState A sigma tau v n).2 then
+      sigma (pairedPosHistoryState A sigma tau v n).2
+    else
+      tau (pairedPosHistoryState A sigma tau v n).1
+        (pairedPosHistoryState A sigma tau v n).2) =
+      sigma (pairedPosHistoryState A sigma tau v n).2
+  rw [if_pos ha']
 
 /-- At a non-Accept current vertex the next paired-play vertex is exactly the
 historical Reject strategy move on the chronological prefix. -/
