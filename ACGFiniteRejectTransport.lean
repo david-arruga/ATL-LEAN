@@ -56,6 +56,7 @@ theorem related_accept_implies_finite_accept
     (FinArena C p E letter).V_acc i := by
   rcases hrel with hexact | hmodel
   · apply (indexed_owner_correct C p E letter i).2
+    change (SemArena C p).V_acc (decodeIndex C p E letter i)
     rw [hexact]
     exact hacc
   · obtain ⟨s, H, L, hi, hv, hsub⟩ := hmodel
@@ -78,8 +79,10 @@ theorem related_reject_implies_finite_reject
   · rw [hexact] at hdecAcc
     exact arena_owners_disjoint (SemArena C p) v ⟨hdecAcc, hrej⟩
   · obtain ⟨s, H, L, hi, hv, hsub⟩ := hmodel
+    change (SemArena C p).V_acc
+      (decodeVertex C p (vertexAt C p E letter i)) at hdecAcc
     rw [hi] at hdecAcc
-    simp [decodeIndex, decodeVertex, SemArena, acgArena] at hdecAcc
+    simp [decodeVertex, SemArena, acgArena] at hdecAcc
 
 /-- Büchi membership transfers from a related semantic position to the finite
 solver mask. The relaxed support/model phase is non-Büchi on both sides. -/
@@ -91,6 +94,8 @@ theorem related_semantic_buchi_implies_finite
     i ∈ BuchiSolver.Worklist.maskSet (buchiVector C p E letter) := by
   rcases hrel with hexact | hmodel
   · apply (indexed_buchi_semantic_iff C p E letter i).2
+    change acgBuchiSet (programACG decodeCoal flipCoal p)
+      (decodeIndex C p E letter i)
     rw [hexact]
     exact hb
   · obtain ⟨s, H, L, hi, hv, hsub⟩ := hmodel
@@ -174,6 +179,7 @@ theorem related_accept_successor_exists
           rw [hi, hj]
           simp [successors]
         refine ⟨j, hij, Or.inl ?_⟩
+        change decodeVertex C p (vertexAt C p E letter j) = .botPos
         rw [hj]
         rfl
     · have hstate : ∀ q s, vertexAt C p E letter i ≠ Vertex.state (q, s) := by
