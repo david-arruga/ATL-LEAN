@@ -46,14 +46,19 @@ theorem related_finite_accept_implies_semantic_accept
   rcases hrel with hexact | hmodel
   · have hsem : (SemArena C p).V_acc (decodeIndex C p E letter i) :=
       (indexed_owner_correct C p E letter i).1 hacc
+    change (SemArena C p).V_acc
+      (decodeVertex C p (vertexAt C p E letter i)) at hsem
+    change decodeVertex C p (vertexAt C p E letter i) = v at hexact
     rw [hexact] at hsem
     exact hsem
   · obtain ⟨s, H, L, hi, hv, hsub⟩ := hmodel
     subst v
     have hsem : (SemArena C p).V_acc (decodeIndex C p E letter i) :=
       (indexed_owner_correct C p E letter i).1 hacc
+    change (SemArena C p).V_acc
+      (decodeVertex C p (vertexAt C p E letter i)) at hsem
     rw [hi] at hsem
-    simp [decodeIndex, decodeVertex, SemArena, acgArena] at hsem
+    simp [decodeVertex, SemArena, acgArena] at hsem
 
 /-- At an observed semantic Accept move, choose any finite successor preserving
 `Related` when one exists.  The proof below only uses this function under the
@@ -107,7 +112,10 @@ theorem related_reject_move_sound
   have hedge : (FinArena C p E letter).E i (tau i) := htau i hfin
   rcases hrel with hexact | hmodel
   · have hsem := indexed_edge_sound C p E letter hletter hedge
-    rw [hexact] at hsem
+    change decodeVertex C p (vertexAt C p E letter i) = v at hexact
+    change acgE C (programACG decodeCoal flipCoal p) v
+      (decodeVertex C p (vertexAt C p E letter (tau i)))
+    rw [← hexact]
     exact hsem
   · obtain ⟨s, H, L, hi, hv, hsub⟩ := hmodel
     subst v
@@ -206,6 +214,7 @@ theorem finite_reject_implies_semantic_history
     intro n
     by_cases hr : (FinArena C p E letter).V_rej (pi n)
     · have htau := hwin.1 (pi n) hr
+      change (FinArena C p E letter).E (pi n) (tau (pi n)) at htau
       change (FinArena C p E letter).E (pi n) (pi (n + 1))
       change (FinArena C p E letter).E (pi n)
         (step (pi n) (rho n) (rho (n + 1)))
