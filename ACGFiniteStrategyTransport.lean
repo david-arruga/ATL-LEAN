@@ -13,6 +13,7 @@ namespace ACGFiniteStrategyTransport
 
 open ATLExecutable ACGFiniteArena ACGFiniteEnumeration ACGFiniteAdjacency
 open ACGFiniteArenaRoundtrip ACGFiniteStatePruning
+open ACGExecutableTransition
 
 variable {P Agt S : Type}
 variable (C : CGS P Agt S)
@@ -30,7 +31,7 @@ theorem exists_index_of_mem
 
 /-- In particular every automaton/CGS state vertex has a solver index. -/
 theorem state_index_exists
-    (E : Listing C) (letter : S → P → Bool) (q : Q p) (s : S) :
+    (E : Listing C) (letter : S → P → Bool) (q : ProgramState p) (s : S) :
     ∃ i : VertexIndex C p E letter,
       vertexAt C p E letter i = Vertex.state (q, s) := by
   exact exists_index_of_mem C p E letter
@@ -39,7 +40,8 @@ theorem state_index_exists
 /-- Every executable support selected by `programSupports` has a solver index. -/
 theorem support_index_exists
     (E : Listing C) (letter : S → P → Bool)
-    (q : Q p) (s : S) (H : Finset (ExecAtom p))
+    (q : ProgramState p) (s : S)
+    (H : Finset (ACGFiniteArena.ExecAtom p))
     (hH : H ∈ programSupports flipCoal p q (letter s)) :
     ∃ i : VertexIndex C p E letter,
       vertexAt C p E letter i = Vertex.support (s, H) := by
@@ -64,7 +66,7 @@ theorem indexed_successor_complete_nonstate
     (E : Listing C) (letter : S → P → Bool)
     {i : VertexIndex C p E letter}
     (hstate : ∀ q s, vertexAt C p E letter i ≠ Vertex.state (q, s))
-    {z : ACGGamePos C (Q p)}
+    {z : ACGGamePos C (ProgramState p)}
     (hz : acgE C (programACG decodeCoal flipCoal p)
       (decodeVertex C p (vertexAt C p E letter i)) z) :
     ∃ j : VertexIndex C p E letter,
@@ -102,7 +104,7 @@ theorem indexed_reject_successor_complete
     {i : VertexIndex C p E letter}
     (hrej : (acgArena C (programACG decodeCoal flipCoal p)).V_rej
       (decodeVertex C p (vertexAt C p E letter i)))
-    {z : ACGGamePos C (Q p)}
+    {z : ACGGamePos C (ProgramState p)}
     (hz : acgE C (programACG decodeCoal flipCoal p)
       (decodeVertex C p (vertexAt C p E letter i)) z) :
     ∃ j : VertexIndex C p E letter,
@@ -133,14 +135,15 @@ model. -/
 theorem satisfying_model_has_support_index
     (E : Listing C) (letter : S → P → Bool)
     (hletter : ∀ s a, letter s a = true ↔ C.labeling s a)
-    (q : Q p) (s : S)
-    (L : StrategicAtom (Q p) Agt → Prop)
+    (q : ProgramState p) (s : S)
+    (L : StrategicAtom (ProgramState p) Agt → Prop)
     (hL : evalPosBool L
       ((programACG decodeCoal flipCoal p).delta q (C.labeling s))) :
-    ∃ (H : Finset (ExecAtom p)) (i : VertexIndex C p E letter),
+    ∃ (H : Finset (ACGFiniteArena.ExecAtom p))
+      (i : VertexIndex C p E letter),
       vertexAt C p E letter i = Vertex.support (s, H) ∧
       H ∈ programSupports flipCoal p q (letter s) ∧
-      ∀ a ∈ H, L (Atom.decode decodeCoal a) := by
+      ∀ a ∈ H, L (ACGExecutableTransition.Atom.decode decodeCoal a) := by
   obtain ⟨H, hH, hsub⟩ :=
     satisfying_model_has_executable_support C p letter hletter q s L hL
   obtain ⟨i, hi⟩ := support_index_exists C p E letter q s H hH
