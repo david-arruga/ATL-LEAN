@@ -5,10 +5,11 @@ A syntax-directed enumeration of the strategic atoms that actually occur in a
 compiled transition schema.
 
 This is deliberately introduced in parallel with the already verified generic
-finite arena.  It does not replace `ACGFiniteEnumeration` yet.  The purpose of
-this module is to establish the local completeness fact needed by a later
-reduced arena: every atom appearing in an executable minimal support is listed
-by the schema that generated that transition.
+finite arena. It does not replace `ACGFiniteEnumeration` yet. The purpose of
+this module is to establish the local completeness and size facts needed by a
+later reduced arena: every atom appearing in an executable minimal support is
+listed by the schema that generated that transition, and a compiled transition
+uses only constantly many such atoms.
 -/
 namespace ACGFiniteUsedAtoms
 
@@ -27,6 +28,23 @@ def schemaAtomList (resolve : R → Q) : Schema P C R → List (Atom C Q)
   | .diamond r A => [.diamond (resolve r) A]
   | .conj f g => schemaAtomList resolve f ++ schemaAtomList resolve g
   | .disj f g => schemaAtomList resolve f ++ schemaAtomList resolve g
+
+/-- A schema-directed atom list is never longer than the schema itself. -/
+theorem schemaAtomList_length_le_schemaSize
+    (resolve : R → Q) (d : Schema P C R) :
+    (schemaAtomList resolve d).length ≤ schemaSize d := by
+  induction d with
+  | truth b => simp [schemaAtomList, schemaSize]
+  | test b p => simp [schemaAtomList, schemaSize]
+  | silent r => simp [schemaAtomList, schemaSize]
+  | box r A => simp [schemaAtomList, schemaSize]
+  | diamond r A => simp [schemaAtomList, schemaSize]
+  | conj f g ihf ihg =>
+      simp only [schemaAtomList, List.length_append, schemaSize]
+      omega
+  | disj f g ihf ihg =>
+      simp only [schemaAtomList, List.length_append, schemaSize]
+      omega
 
 /-- The native syntax-directed list contains exactly the finite set of atoms
 of the evaluated positive Boolean transition. Letter evaluation can erase
@@ -74,6 +92,13 @@ def programUsedAtomList : List (ExecAtom p) :=
   (programStateList p).flatMap fun q =>
     schemaAtomList (resolveRef p) (programSchema flipCoal p q)
 
+/-- Every compiled program state emits at most five executable strategic/silent
+atoms. The constant comes from the verified local compiler schema bound. -/
+theorem programState_usedAtoms_le_five (q : ProgramState p) :
+    (schemaAtomList (resolveRef p) (programSchema flipCoal p q)).length ≤ 5 :=
+  (schemaAtomList_length_le_schemaSize (resolveRef p)
+    (programSchema flipCoal p q)).trans (programSchema_size flipCoal p q)
+
 /-- Any atom selected by a minimal support of any concrete program transition
 is present in the program-wide used-atom list. -/
 theorem support_atom_mem_programUsedAtomList
@@ -89,8 +114,10 @@ theorem support_atom_mem_programUsedAtomList
 
 end Program
 
+#print axioms schemaAtomList_length_le_schemaSize
 #print axioms mem_schemaAtomList_iff_atoms
 #print axioms support_atom_mem_schema
+#print axioms programState_usedAtoms_le_five
 #print axioms support_atom_mem_programUsedAtomList
 
 end ACGFiniteUsedAtoms
