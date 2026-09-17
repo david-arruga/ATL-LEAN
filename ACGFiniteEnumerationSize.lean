@@ -1,4 +1,5 @@
 import ACGFiniteEnumeration
+import Mathlib.Data.Fintype.BigOperators
 
 /-!
 Size facts for the current generic solver-facing arena enumeration.
@@ -22,8 +23,9 @@ variable [Fintype Agt] [DecidableEq Agt] [DecidableEq S]
 /-- Boolean coalition codes form the full powerset-sized function space. -/
 theorem coalitionCode_card :
     Fintype.card (CoalitionCode Agt) = 2 ^ Fintype.card Agt := by
-  rw [Fintype.card_fun]
-  simp [CoalitionCode, Fintype.card_bool]
+  change Fintype.card (Agt → Bool) = 2 ^ Fintype.card Agt
+  rw [Fintype.card_pi]
+  simp
 
 /-- Because `Listing.coalitions` is duplicate-free and complete, its length is
 exactly the size of the Boolean coalition universe, hence exponential in the
@@ -46,7 +48,7 @@ theorem atomCodeList_length (E : Listing C) :
     (atomCodeList C p E).length =
       (programStateList p).length * (1 + 2 * E.coalitions.length) := by
   simp [atomCodeList, List.length_flatMap, Nat.mul_add]
-  ring
+  ac_rfl
 
 /-- Agent-count-specialized form of `atomCodeList_length`. -/
 theorem atomCodeList_length_agents (E : Listing C) :
