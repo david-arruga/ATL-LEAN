@@ -116,15 +116,66 @@ set is part of the asymptotic input. The fixed-agent specialization may absorb
 this factor as a constant; alternatively, a later optimization can enumerate
 only coalition codes actually occurring in compiled transitions.
 
+## First verified arena-size checkpoints
+
+`ACGFiniteEnumerationSize.lean` is now verified in the default build. At commit
+`94e7ae20f7073f8891fa44b774b4664bcaa9b0b3`, GitHub Actions run
+`35239691029` succeeded and the explicit axiom queries contain only `propext`,
+`Classical.choice`, and `Quot.sound`.
+
+It proves, for the current generic `Listing` representation,
+
+- `Fintype.card (CoalitionCode Agt) = 2 ^ Fintype.card Agt`;
+- every duplicate-free complete `E.coalitions` list has exactly that length;
+- `atomCodeList` inherits the same factor explicitly.
+
+Thus the variable-agent exponential factor is now a Lean theorem about the
+current representation, not merely a code-audit observation.
+
+A parallel local reduction has also been verified without replacing the green
+arena. `ACGFiniteUsedAtoms.lean`, first built successfully in run `35240846037`,
+proves that `schemaAtomList` lists exactly the atoms of the evaluated compiled
+schema and that every atom in every executable minimal support belongs to that
+syntax-directed list. Consequently, unrelated Boolean coalition codes are not
+mathematically needed for the local support-to-atom phase.
+
+The branch head `8571b5957d1ac527b783304e4a9857e9740ffc3c` additionally contains
+size lemmas stating that `schemaAtomList` has length at most `schemaSize` and
+that each compiled program state therefore uses at most five such atoms, via
+`programSchema_size`. Those two newest lemmas are intentionally recorded as
+**pending CI verification** until a non-skipped build compiles that exact head
+or a descendant containing it.
+
+## Current complexity route
+
+For the final thesis-level composition, the preferred route is currently to
+preserve the already verified generic arena and formalize its general size with
+the explicit `2^|Agt|` factor, then derive the fixed-agent specialization where
+that factor is constant. This avoids reopening the complete correctness chain
+solely for an executable enumeration optimization.
+
+The syntax-directed used-atom construction remains a verified local foundation
+for a later reduced-arena optimization, but no claim is made yet that the
+solver-facing `vertexList` has been replaced by it.
+
+The next mathematical bridge is the CGS move volume. Define a full joint move
+code at state `s`, prove that a coalition move and its complementary move combine
+bijectively to a full joint move, and use this to relate choice/response products
+to the thesis quantity `d_s`; summing these over the explicit state listing gives
+`T`. This uses the existing `CGS.num_moves_pos` nonemptiness fact and requires no
+new semantic hypothesis.
+
 ## Next development block
 
-Formalize the size/cost boundary of the current arena first, including the
-`2^|Agt|` coalition universe. Then choose explicitly between:
+Formalize the move-volume bridge and then derive vertex/edge bounds for the
+current solver-facing arena in terms of program-state count, finite-state count,
+`2^|Agt|`, and `T`. After that, specialize to fixed agents and compose with the
+already verified compiler and solver bounds.
 
-1. proving the intended thesis bound under the fixed-agent/prepared-input scope;
-   or
-2. refining the executable enumeration to occurring coalitions and proving the
-   optimized arena correct before composing the stronger bound.
+The exact v0.28 constants for the reduced written arena remain written-mathematics
+evidence unless separately proved for that same representation; an asymptotic
+bound proved for the expanded executable arena must not be reported as those
+exact constants.
 
 No change to the mathematical acceptance theorem, no weakening of hypotheses,
 and no `sorry`/new axioms are authorized for that complexity work.
