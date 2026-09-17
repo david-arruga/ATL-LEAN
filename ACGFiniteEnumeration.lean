@@ -4,15 +4,17 @@ import ACGFiniteArena
 Executable list enumeration for the concrete finite ACG × CGS arena.
 
 A mathematical `Fintype` packages a finite set, but turning an unordered
-`Finset` into an execution order is not the representation used here.  The
+`Finset` into an execution order is not the representation used here. The
 solver-facing layer instead receives an explicit complete listing of CGS
-states, coalition codes and local coalition-move codes.  This keeps the
+states, coalition codes and local coalition-move codes. This keeps the
 numbering data executable and exposes, rather than hides, the representation
 contract needed by the later `Fin n` indexing step.
 
-This module still does NOT construct `BuchiSolver.Worklist.Adjacency n` and does
-NOT prove whole-game winning-region equivalence with the full Prop-valued
-semantic acceptance arena.
+The list deliberately enumerates the same closed vertex universe as
+`ACGFiniteArena.vertices`, including locally well-typed atoms and move choices
+that need not be reachable from a compiled transition. This module still does
+NOT construct `BuchiSolver.Worklist.Adjacency n` and does NOT prove whole-game
+winning-region equivalence with the reduced/full semantic acceptance game.
 -/
 namespace ACGFiniteEnumeration
 
@@ -26,40 +28,28 @@ variable (p : Program P (CoalitionCode Agt))
 abbrev Q := ProgramState p
 abbrev ExecAtom := Atom (CoalitionCode Agt) (Q p)
 
-/-- A native ordered list containing exactly the minimal supports.  The list is
+/-- A native ordered list containing exactly the minimal supports. The list is
 obtained by filtering the native candidate list, not by converting the output
 `Finset` to a list. -/
 def minimalSupportList {X : Type} [DecidableEq X] (f : PosBool X) :
     List (Finset X) :=
-  (candidateList f).filter fun H => H ∈ minimalSupports f
+  (candidateList f).filter fun H => decide (H ∈ minimalSupports f)
 
 theorem mem_minimalSupportList_iff {X : Type} [DecidableEq X]
     (f : PosBool X) (H : Finset X) :
     H ∈ minimalSupportList f ↔ H ∈ minimalSupports f := by
   constructor
   · intro h
-    exact (List.mem_filter.mp h).2
+    have hd : decide (H ∈ minimalSupports f) = true :=
+      (List.mem_filter.mp h).2
+    simpa using hd
   · intro h
     apply List.mem_filter.mpr
-    refine ⟨?_, h⟩
-    exact List.mem_toFinset.mp (Finset.mem_filter.mp h).1
+    refine ⟨?_, ?_⟩
+    · exact List.mem_toFinset.mp (Finset.mem_filter.mp h).1
+    · simpa using h
 
-/-- Native occurrence list of atoms in a positive Boolean transition. -/
-def atomList {X : Type} : PosBool X → List X
-  | .top | .bot => []
-  | .var x => [x]
-  | .and f g | .or f g => atomList f ++ atomList g
-
-theorem mem_atomList_iff {X : Type} (f : PosBool X) (x : X) :
-    x ∈ atomList f ↔ x ∈ atoms f := by
-  induction f with
-  | top => simp [atomList, atoms]
-  | bot => simp [atomList, atoms]
-  | var y => simp [atomList, atoms]
-  | and f g ihf ihg => simp [atomList, atoms, ihf, ihg]
-  | or f g ihf ihg => simp [atomList, atoms, ihf, ihg]
-
-/-- Ordered program-state enumeration.  `ProgramState p` is definitionally
+/-- Ordered program-state enumeration. `ProgramState p` is definitionally
 `Fin p.store.next × Bool`, so no finite-choice principle is needed. -/
 def programStateList : List (Q p) :=
   (List.finRange p.store.next).flatMap fun i => [(i, false), (i, true)]
@@ -80,7 +70,7 @@ def programSupportList [Fintype Agt] (q : Q p) (letter : P → Bool) :
       H ∈ programSupports flipCoal p q letter := by
   exact mem_minimalSupportList_iff _ _
 
-/-- Explicit execution-order contract for a finite CGS.  Completeness is the
+/-- Explicit execution-order contract for a finite CGS. Completeness is the
 important semantic requirement; no ordering of the mathematical state type is
 assumed. -/
 structure Listing [Fintype Agt] [DecidableEq Agt] where
@@ -96,7 +86,7 @@ structure Listing [Fintype Agt] [DecidableEq Agt] where
 
 variable [Fintype Agt] [DecidableEq Agt] [DecidableEq S]
 
-/-- Every executable atom code.  Coalition masks are taken from the explicit
+/-- Every executable atom code. Coalition masks are taken from the explicit
 listing, while program states use their canonical native enumeration. -/
 def atomCodeList (E : Listing C) : List (ExecAtom p) :=
   (programStateList p).flatMap fun q =>
@@ -106,15 +96,25 @@ def atomCodeList (E : Listing C) : List (ExecAtom p) :=
     a ∈ atomCodeList C p E := by
   cases a with
   | silent q =>
-      simp [atomCodeList, mem_programStateList]
+      apply List.mem_flatMap.mpr
+      refine ⟨q, mem_programStateList p q, ?_⟩
+      simp
   | box q A =>
-      have hq := mem_programStateList p q
-      have hA := E.coalitions_complete A
-      simp [atomCodeList, hq, hA]
+      apply List.mem_flatMap.mpr
+      refine ⟨q, mem_programStateList p q, ?_⟩
+      simp only [List.mem_cons]
+      right
+      apply List.mem_flatMap.mpr
+      refine ⟨A, E.coalitions_complete A, ?_⟩
+      simp
   | diamond q A =>
-      have hq := mem_programStateList p q
-      have hA := E.coalitions_complete A
-      simp [atomCodeList, hq, hA]
+      apply List.mem_flatMap.mpr
+      refine ⟨q, mem_programStateList p q, ?_⟩
+      simp only [List.mem_cons]
+      right
+      apply List.mem_flatMap.mpr
+      refine ⟨A, E.coalitions_complete A, ?_⟩
+      simp
 
 /-- State vertices. -/
 def stateVertexList (E : Listing C) : List (Vertex C p) :=
@@ -123,9 +123,10 @@ def stateVertexList (E : Listing C) : List (Vertex C p) :=
 
 @[simp] theorem state_mem_stateVertexList (E : Listing C) (q : Q p) (s : S) :
     Vertex.state (q, s) ∈ stateVertexList C p E := by
-  have hs := E.states_complete s
-  have hq := mem_programStateList p q
-  simp [stateVertexList, hs, hq]
+  unfold stateVertexList
+  apply List.mem_flatMap.mpr
+  refine ⟨s, E.states_complete s, ?_⟩
+  exact List.mem_map.mpr ⟨q, mem_programStateList p q, rfl⟩
 
 /-- Minimal-support vertices for all listed CGS and program states. -/
 def supportVertexList (E : Listing C) (letter : S → P → Bool) :
@@ -138,11 +139,14 @@ def supportVertexList (E : Listing C) (letter : S → P → Bool) :
     (letter : S → P → Bool) (q : Q p) (s : S) (H : Finset (ExecAtom p))
     (hH : H ∈ programSupports flipCoal p q (letter s)) :
     Vertex.support (s, H) ∈ supportVertexList C p E letter := by
-  have hs := E.states_complete s
-  have hq := mem_programStateList p q
   have hHL : H ∈ programSupportList p q (letter s) :=
     (mem_programSupportList_iff p q (letter s) H).2 hH
-  simp [supportVertexList, hs, hq, hHL]
+  unfold supportVertexList
+  apply List.mem_flatMap.mpr
+  refine ⟨s, E.states_complete s, ?_⟩
+  apply List.mem_flatMap.mpr
+  refine ⟨q, mem_programStateList p q, ?_⟩
+  exact List.mem_map.mpr ⟨H, hHL, rfl⟩
 
 /-- Atom vertices. -/
 def atomVertexList (E : Listing C) : List (Vertex C p) :=
@@ -151,9 +155,10 @@ def atomVertexList (E : Listing C) : List (Vertex C p) :=
 
 @[simp] theorem atom_mem_atomVertexList (E : Listing C) (s : S) (a : ExecAtom p) :
     Vertex.atom (s, a) ∈ atomVertexList C p E := by
-  have hs := E.states_complete s
-  have ha := mem_atomCodeList C p E a
-  simp [atomVertexList, hs, ha]
+  unfold atomVertexList
+  apply List.mem_flatMap.mpr
+  refine ⟨s, E.states_complete s, ?_⟩
+  exact List.mem_map.mpr ⟨a, mem_atomCodeList C p E a, rfl⟩
 
 /-- First-player choices for box atoms. -/
 def boxVertexList (E : Listing C) : List (Vertex C p) :=
@@ -165,11 +170,14 @@ def boxVertexList (E : Listing C) : List (Vertex C p) :=
 @[simp] theorem box_mem_boxVertexList (E : Listing C) (s : S) (q : Q p)
     (A : CoalitionCode Agt) (mu : CoalitionMoveCode C A s) :
     Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩ ∈ boxVertexList C p E := by
-  have hs := E.states_complete s
-  have hq := mem_programStateList p q
-  have hA := E.coalitions_complete A
-  have hm := E.moves_complete A s mu
-  simp [boxVertexList, hs, hq, hA, hm]
+  unfold boxVertexList
+  apply List.mem_flatMap.mpr
+  refine ⟨s, E.states_complete s, ?_⟩
+  apply List.mem_flatMap.mpr
+  refine ⟨q, mem_programStateList p q, ?_⟩
+  apply List.mem_flatMap.mpr
+  refine ⟨A, E.coalitions_complete A, ?_⟩
+  exact List.mem_map.mpr ⟨mu, E.moves_complete A s mu, rfl⟩
 
 /-- First-player choices for diamond atoms use a move of the Boolean complement. -/
 def diaVertexList (E : Listing C) : List (Vertex C p) :=
@@ -181,11 +189,14 @@ def diaVertexList (E : Listing C) : List (Vertex C p) :=
 @[simp] theorem dia_mem_diaVertexList (E : Listing C) (s : S) (q : Q p)
     (A : CoalitionCode Agt) (nu : CoalitionMoveCode C (flipCoal A) s) :
     Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩ ∈ diaVertexList C p E := by
-  have hs := E.states_complete s
-  have hq := mem_programStateList p q
-  have hA := E.coalitions_complete A
-  have hm := E.moves_complete (flipCoal A) s nu
-  simp [diaVertexList, hs, hq, hA, hm]
+  unfold diaVertexList
+  apply List.mem_flatMap.mpr
+  refine ⟨s, E.states_complete s, ?_⟩
+  apply List.mem_flatMap.mpr
+  refine ⟨q, mem_programStateList p q, ?_⟩
+  apply List.mem_flatMap.mpr
+  refine ⟨A, E.coalitions_complete A, ?_⟩
+  exact List.mem_map.mpr ⟨nu, E.moves_complete (flipCoal A) s nu, rfl⟩
 
 /-- Raw concatenation before duplicate elimination. -/
 def rawVertexList (E : Listing C) (letter : S → P → Bool) : List (Vertex C p) :=
@@ -193,45 +204,45 @@ def rawVertexList (E : Listing C) (letter : S → P → Bool) : List (Vertex C p
     atomVertexList C p E ++ boxVertexList C p E ++ diaVertexList C p E ++
     [.top, .bot]
 
-/-- Canonical list used by the future `Fin n` layer. -/
+/-- Canonical duplicate-free list used by the future `Fin n` layer. -/
 def vertexList (E : Listing C) (letter : S → P → Bool) : List (Vertex C p) :=
-  (rawVertexList C p E letter).eraseDups
+  (rawVertexList C p E letter).dedup
 
 theorem raw_mem_vertexList (E : Listing C) (letter : S → P → Bool)
     {v : Vertex C p} (hv : v ∈ rawVertexList C p E letter) :
     v ∈ vertexList C p E letter := by
-  simpa [vertexList] using hv
+  exact List.mem_dedup.mpr hv
 
 @[simp] theorem state_mem_vertexList (E : Listing C) (letter : S → P → Bool)
     (q : Q p) (s : S) : Vertex.state (q, s) ∈ vertexList C p E letter := by
   apply raw_mem_vertexList C p E letter
-  simp [rawVertexList, state_mem_stateVertexList]
+  simp [rawVertexList]
 
 @[simp] theorem support_mem_vertexList (E : Listing C) (letter : S → P → Bool)
     (q : Q p) (s : S) (H : Finset (ExecAtom p))
     (hH : H ∈ programSupports flipCoal p q (letter s)) :
     Vertex.support (s, H) ∈ vertexList C p E letter := by
   apply raw_mem_vertexList C p E letter
-  simp [rawVertexList, support_mem_supportVertexList, hH]
+  simp [rawVertexList, hH]
 
 @[simp] theorem atom_mem_vertexList (E : Listing C) (letter : S → P → Bool)
     (s : S) (a : ExecAtom p) :
     Vertex.atom (s, a) ∈ vertexList C p E letter := by
   apply raw_mem_vertexList C p E letter
-  simp [rawVertexList, atom_mem_atomVertexList]
+  simp [rawVertexList]
 
 @[simp] theorem box_mem_vertexList (E : Listing C) (letter : S → P → Bool)
     (s : S) (q : Q p) (A : CoalitionCode Agt) (mu : CoalitionMoveCode C A s) :
     Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩ ∈ vertexList C p E letter := by
   apply raw_mem_vertexList C p E letter
-  simp [rawVertexList, box_mem_boxVertexList]
+  simp [rawVertexList]
 
 @[simp] theorem dia_mem_vertexList (E : Listing C) (letter : S → P → Bool)
     (s : S) (q : Q p) (A : CoalitionCode Agt)
     (nu : CoalitionMoveCode C (flipCoal A) s) :
     Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩ ∈ vertexList C p E letter := by
   apply raw_mem_vertexList C p E letter
-  simp [rawVertexList, dia_mem_diaVertexList]
+  simp [rawVertexList]
 
 @[simp] theorem top_mem_vertexList (E : Listing C) (letter : S → P → Bool) :
     (Vertex.top : Vertex C p) ∈ vertexList C p E letter := by
@@ -245,10 +256,10 @@ theorem raw_mem_vertexList (E : Listing C) (letter : S → P → Bool)
 
 theorem vertexList_nodup (E : Listing C) (letter : S → P → Bool) :
     (vertexList C p E letter).Nodup := by
-  exact List.nodup_eraseDups _
+  exact List.nodup_dedup _
 
 /-- Every locally generated successor has an executable list index waiting for
-it.  This is the list-level closure theorem used by the future adjacency rows. -/
+it. This is the list-level closure theorem used by the future adjacency rows. -/
 theorem successors_mem_vertexList [Fintype S]
     (E : Listing C) (letter : S → P → Bool)
     {v w : Vertex C p} (hw : w ∈ successors C p letter v) :
@@ -305,7 +316,6 @@ theorem successors_mem_vertexList [Fintype S]
       exact bot_mem_vertexList C p E letter
 
 #print axioms mem_minimalSupportList_iff
-#print axioms mem_atomList_iff
 #print axioms mem_programStateList
 #print axioms mem_programSupportList_iff
 #print axioms mem_atomCodeList
