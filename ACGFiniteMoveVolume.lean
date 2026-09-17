@@ -107,7 +107,7 @@ theorem extendCoalitionCode_injective (A : CoalitionCode Agt) (s : S) :
   have h' := congrArg (restrictCoalitionCode C A s) h
   simpa [extendCoalitionCode] using h'
 
-instance jointMoveCodeFintype [Fintype Agt] (s : S) :
+instance jointMoveCodeFintype [Fintype Agt] [DecidableEq Agt] (s : S) :
     Fintype (JointMoveCode C s) := by
   unfold JointMoveCode LocalMoveCode
   infer_instance
