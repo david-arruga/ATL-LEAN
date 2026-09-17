@@ -44,15 +44,8 @@ cache restoration; the full workflow spent substantially longer restoring and
 saving the ~2.4 GB Lake cache, so wall-clock CI time is not an implementation
 runtime measurement.
 
-The explicit axiom queries for the final initial-index module report only:
-
-- `propext`
-- `Classical.choice`
-- `Quot.sound`
-
-for `initialVertex_mem`, `vertexAt_initialIndex`,
-`solveMask_initialIndex_iff_accepts`, and `atl_solveMask_iff_models`.
-No query contains `sorryAx`.
+The explicit axiom queries for the final initial-index module report only
+`propext`, `Classical.choice`, and `Quot.sound`. No query contains `sorryAx`.
 
 The final logical statement has the form
 
@@ -78,99 +71,125 @@ assumptions.
 The theorem specializing an abstract `ATLForm` uses the deliberately
 noncomputable logical encoder `encodeCoal` for predicate-valued coalitions.
 Actual executable front-end inputs supply Boolean coalition codes directly.
-Therefore:
-
-- correctness of the mathematical ATL specialization is verified;
-- the initial-index lookup for a concrete `Program` is executable;
-- no claim is made that arbitrary Prop-valued coalitions can be computed from
-  black-box propositions.
 
 ## Complexity status after correctness closure
 
 Already verified independently in Lean:
 
-1. Compiler cost: `ATLExecutable.compileTimed_linear`
-   gives an explicit linear abstract-operation bound
-   `(12 + 4*k) * inputNodeCount` when coalition-complement cost is bounded by
-   `k`.
+1. Compiler cost: `ATLExecutable.compileTimed_linear` gives an explicit linear
+   abstract-operation bound `(12 + 4*k) * inputNodeCount` when coalition
+   complement cost is bounded by `k`.
 2. Indexed Buchi solver cost: `BuchiSolver.Indexed.Cost.solveMaskTimed_bound`
-   gives
-   `n + 5 + (n + 1) * (60 + 100*n + 82*m)`, where `m` is the adjacency edge
-   count; for a nonempty total arena, `solveMaskTimed_nm` gives the simpler
-   bound `600 * (n*m)`.
+   gives `n + 5 + (n + 1) * (60 + 100*n + 82*m)`; for a nonempty total arena,
+   `solveMaskTimed_nm` gives `600 * (n*m)`.
 
 Not yet closed end-to-end:
 
 - a verified construction-time bound for the *current* solver-facing finite
   arena;
-- a formal relation from its concrete vertex/edge counts to the thesis symbols
-  `q`, `T`, and formula size;
-- the thesis reduced-arena `O(qT)` construction bound in the variable-agent
-  setting.
+- the full formal relation from its concrete vertex/edge counts to `q`, `T`,
+  and formula size;
+- the reduced-arena v0.28 constants for the variable-agent setting.
 
 The current `Listing` deliberately enumerates every Boolean coalition code.
 Since `CoalitionCode Agt = Agt -> Bool`, this is potentially exponential in the
 number of agents. Therefore the present generic implementation must not be
 advertised as having the thesis `O(qT)` arena-construction bound when the agent
-set is part of the asymptotic input. The fixed-agent specialization may absorb
-this factor as a constant; alternatively, a later optimization can enumerate
-only coalition codes actually occurring in compiled transitions.
+set is part of the asymptotic input. The fixed-agent specialization can absorb
+this factor as a constant.
 
-## First verified arena-size checkpoints
+## Verified arena-size checkpoints
 
-`ACGFiniteEnumerationSize.lean` is now verified in the default build. At commit
+### Full coalition enumeration
+
+`ACGFiniteEnumerationSize.lean` was first verified at commit
 `94e7ae20f7073f8891fa44b774b4664bcaa9b0b3`, GitHub Actions run
-`35239691029` succeeded and the explicit axiom queries contain only `propext`,
-`Classical.choice`, and `Quot.sound`.
-
-It proves, for the current generic `Listing` representation,
+`35239691029`. It proves:
 
 - `Fintype.card (CoalitionCode Agt) = 2 ^ Fintype.card Agt`;
 - every duplicate-free complete `E.coalitions` list has exactly that length;
-- `atomCodeList` inherits the same factor explicitly.
+- `atomCodeList` inherits that factor explicitly.
 
-Thus the variable-agent exponential factor is now a Lean theorem about the
-current representation, not merely a code-audit observation.
+Thus the variable-agent exponential factor is a Lean theorem about the current
+representation, not merely a code-audit observation.
 
-A parallel local reduction has also been verified without replacing the green
-arena. `ACGFiniteUsedAtoms.lean`, first built successfully in run `35240846037`,
-proves that `schemaAtomList` lists exactly the atoms of the evaluated compiled
-schema and that every atom in every executable minimal support belongs to that
-syntax-directed list. Consequently, unrelated Boolean coalition codes are not
-mathematically needed for the local support-to-atom phase.
+The current branch additionally contains two list-level counting lemmas pending
+verification in the next build:
 
-The branch head `8571b5957d1ac527b783304e4a9857e9740ffc3c` additionally contains
-size lemmas stating that `schemaAtomList` has length at most `schemaSize` and
-that each compiled program state therefore uses at most five such atoms, via
-`programSchema_size`. Those two newest lemmas are intentionally recorded as
-**pending CI verification** until a non-skipped build compiles that exact head
-or a descendant containing it.
+- `programStateList.length = 2 * p.store.next`;
+- each native `programSupportList` has length at most two.
+
+The second fact is proved directly from the compiler's candidate bound, so it
+is a bound on the actual list before any later `dedup`, not merely on a Finset.
+
+### Syntax-directed used atoms
+
+`ACGFiniteUsedAtoms.lean` is verified. GitHub Actions run `35241573817`, job
+`105271054869`, built the extended module successfully and its explicit axiom
+queries contain no `sorryAx`.
+
+It proves:
+
+- `schemaAtomList` lists exactly the strategic/silent atoms of the evaluated
+  compiled schema;
+- every atom of every executable minimal support lies in that list;
+- `schemaAtomList.length <= schemaSize`;
+- each compiled program state uses at most five such atoms, by
+  `programSchema_size`.
+
+This demonstrates that unrelated Boolean coalitions are not mathematically
+needed for the local support-to-atom phase. The verified solver-facing arena has
+not been replaced by this reduced representation.
+
+## Move-volume bridge
+
+`ACGFiniteMoveVolume.lean` is the active complexity sub-block. Its purpose is to
+identify the thesis quantity `d_s` with the cardinality of complete executable
+joint decisions at state `s` and `T` with their sum over the explicit state
+listing.
+
+The module defines restriction/merge maps between a full joint decision and the
+pair consisting of a coalition move plus its complementary move. The first CI
+attempt showed that the dependent inverse lemmas themselves compile; the only
+root failure was a missing `[DecidableEq Agt]` requirement on the Fintype
+instance for dependent joint-move functions in Mathlib 4.33.1. That instance
+has been corrected without changing any theorem statement.
+
+The current branch also derives, pending the next build:
+
+- exact factorization `|Moves_A(s)| * |Moves_complement(s)| = d_s`;
+- `|Moves_A(s)| <= d_s`;
+- exact lengths for the explicit `Listing.moves` lists;
+- `d_s >= 1` from the existing `CGS.num_moves_pos` field;
+- `E.states.length <= T`.
+
+These are counting facts for the existing finite representation; no new ATL or
+CGS semantic hypothesis has been added.
 
 ## Current complexity route
 
-For the final thesis-level composition, the preferred route is currently to
-preserve the already verified generic arena and formalize its general size with
-the explicit `2^|Agt|` factor, then derive the fixed-agent specialization where
-that factor is constant. This avoids reopening the complete correctness chain
-solely for an executable enumeration optimization.
+The preferred route is to preserve the already verified generic arena, prove a
+general bound with the explicit factor `c = 2^|Agt|`, then specialize to a
+fixed agent set where `c` is constant. This avoids reopening the complete
+correctness chain solely for an executable enumeration optimization.
 
-The syntax-directed used-atom construction remains a verified local foundation
-for a later reduced-arena optimization, but no claim is made yet that the
-solver-facing `vertexList` has been replaced by it.
+The expected structural form for the current expanded arena is
+`O(q*m + c*q*T)` for both vertices and edges. Together with `m <= T`, this gives
+`O(c*q*T)`, and therefore `O(q*T)` for fixed agents. These asymptotic statements
+are still targets, not yet claimed as Lean theorems.
 
-The next mathematical bridge is the CGS move volume. Define a full joint move
-code at state `s`, prove that a coalition move and its complementary move combine
-bijectively to a full joint move, and use this to relate choice/response products
-to the thesis quantity `d_s`; summing these over the explicit state listing gives
-`T`. This uses the existing `CGS.num_moves_pos` nonemptiness fact and requires no
-new semantic hypothesis.
+The solver-facing adjacency constructor itself currently builds each row by
+filtering `List.finRange n`, so its concrete construction runtime must be
+accounted for separately from the number of graph edges. A vertex/edge count
+bound must not be silently reported as an implementation runtime bound.
 
 ## Next development block
 
-Formalize the move-volume bridge and then derive vertex/edge bounds for the
-current solver-facing arena in terms of program-state count, finite-state count,
-`2^|Agt|`, and `T`. After that, specialize to fixed agents and compose with the
-already verified compiler and solver bounds.
+After the current move-volume/list-count CI is green, derive explicit upper
+bounds for `rawVertexList` and hence `vertexList`, then connect indexed
+`succRow` lengths to structural successor counts and derive an edge-count bound.
+After that, specialize to fixed agents and compose the resulting `n,m` bounds
+with the already verified solver and compiler cost theorems.
 
 The exact v0.28 constants for the reduced written arena remain written-mathematics
 evidence unless separately proved for that same representation; an asymptotic
