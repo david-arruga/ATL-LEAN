@@ -25,7 +25,7 @@ abbrev FinArena (E : Listing C) (letter : S → P → Bool) :
     Arena (VertexIndex C p E letter) :=
   (adjacency C p E letter).toArena.toArena
 
-abbrev SemArena : Arena (SemPos C p) :=
+noncomputable abbrev SemArena : Arena (SemPos C p) :=
   acgArena C (programACG decodeCoal flipCoal p)
 
 abbrev decodeIndex (E : Listing C) (letter : S → P → Bool)
@@ -38,8 +38,9 @@ function is allowed to fall back to the old index. -/
 noncomputable def rejectFollow
     (E : Listing C) (letter : S → P → Bool)
     (i : VertexIndex C p E letter) (w : SemPos C p) :
-    VertexIndex C p E letter :=
-  if h : ∃ j : VertexIndex C p E letter,
+    VertexIndex C p E letter := by
+  classical
+  exact if h : ∃ j : VertexIndex C p E letter,
       (FinArena C p E letter).E i j ∧ decodeIndex C p E letter j = w then
     Classical.choose h
   else i
@@ -49,8 +50,9 @@ noncomputable def accStep
     (E : Listing C) (letter : S → P → Bool)
     (sigma : MemorylessStrategy (VertexIndex C p E letter)) :
     VertexIndex C p E letter → SemPos C p → SemPos C p →
-      VertexIndex C p E letter :=
-  fun i _ w =>
+      VertexIndex C p E letter := by
+  classical
+  exact fun i _ w =>
     if (FinArena C p E letter).V_acc i then sigma i
     else rejectFollow C p E letter i w
 
@@ -60,8 +62,9 @@ the resulting history strategy remains globally legal. -/
 noncomputable def accChoose
     (E : Listing C) (letter : S → P → Bool)
     (sigma : MemorylessStrategy (VertexIndex C p E letter)) :
-    VertexIndex C p E letter → SemPos C p → SemPos C p :=
-  fun i v =>
+    VertexIndex C p E letter → SemPos C p → SemPos C p := by
+  classical
+  exact fun i v =>
     if h : v = decodeIndex C p E letter i ∧ (FinArena C p E letter).V_acc i then
       decodeIndex C p E letter (sigma i)
     else
