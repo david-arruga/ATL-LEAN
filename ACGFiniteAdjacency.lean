@@ -67,7 +67,10 @@ theorem succRow_nonempty (E : Listing C) (letter : S → P → Bool)
     successors_mem_vertexList C p E letter hw
   obtain ⟨j, hj⟩ := List.mem_iff_get.mp hwList
   refine ⟨j, (mem_succRow C p E letter i j).2 ?_⟩
-  simpa [vertexAt, hj] using hw
+  change (vertexList C p E letter).get j ∈
+    successors C p letter (vertexAt C p E letter i)
+  rw [hj]
+  exact hw
 
 /-- Solver owner vector: `true` means Accept owns the vertex. -/
 def ownerVector (E : Listing C) (letter : S → P → Bool) :
