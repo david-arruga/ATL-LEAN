@@ -79,8 +79,7 @@ theorem atl_solveMask_iff_models
     (hletter : ∀ s a, letter s a = true ↔ C.labeling s a) :
     (BuchiSolver.Indexed.solveMask
       (adjacency C (encodedProgram f) E letter)
-      (buchiVector C (encodedProgram f) E letter))
-        [(initialIndex C (encodedProgram f) E letter).val] = true ↔
+      (buchiVector C (encodedProgram f) E letter))[(initialIndex C (encodedProgram f) E letter).val] = true ↔
       models C C.s0 f := by
   apply atl_solveMask_initial_iff_models C f E letter hletter
     (initialIndex C (encodedProgram f) E letter)
