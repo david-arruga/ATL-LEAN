@@ -22,7 +22,8 @@ variable [Fintype Agt] [DecidableEq Agt] [DecidableEq S]
 /-- Boolean coalition codes form the full powerset-sized function space. -/
 theorem coalitionCode_card :
     Fintype.card (CoalitionCode Agt) = 2 ^ Fintype.card Agt := by
-  simp [CoalitionCode]
+  rw [Fintype.card_fun]
+  simp [CoalitionCode, Fintype.card_bool]
 
 /-- Because `Listing.coalitions` is duplicate-free and complete, its length is
 exactly the size of the Boolean coalition universe, hence exponential in the
@@ -44,7 +45,8 @@ coalition. -/
 theorem atomCodeList_length (E : Listing C) :
     (atomCodeList C p E).length =
       (programStateList p).length * (1 + 2 * E.coalitions.length) := by
-  simp [atomCodeList, List.length_flatMap, Nat.mul_add, Nat.add_mul]
+  simp [atomCodeList, List.length_flatMap, Nat.mul_add]
+  ring
 
 /-- Agent-count-specialized form of `atomCodeList_length`. -/
 theorem atomCodeList_length_agents (E : Listing C) :
