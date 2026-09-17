@@ -222,8 +222,10 @@ theorem raw_mem_vertexList (E : Listing C) (letter : S → P → Bool)
     (q : Q p) (s : S) (H : Finset (ExecAtom p))
     (hH : H ∈ programSupports flipCoal p q (letter s)) :
     Vertex.support (s, H) ∈ vertexList C p E letter := by
+  have hs : Vertex.support (s, H) ∈ supportVertexList C p E letter :=
+    support_mem_supportVertexList C p E letter q s H hH
   apply raw_mem_vertexList C p E letter
-  simp [rawVertexList, hH]
+  simp [rawVertexList, hs]
 
 @[simp] theorem atom_mem_vertexList (E : Listing C) (letter : S → P → Bool)
     (s : S) (a : ExecAtom p) :
