@@ -45,6 +45,58 @@ def Related (E : Listing C) (letter : S → P → Bool)
       v = .modelPos s L ∧
       ∀ a ∈ H, L (ACGExecutableTransition.Atom.decode decodeCoal a)
 
+/-- A related semantic Accept vertex always carries an Accept-owned finite
+index. The relaxed support/model alternative is impossible here because model
+positions are Reject-owned. -/
+theorem related_accept_implies_finite_accept
+    (E : Listing C) (letter : S → P → Bool)
+    {i : VertexIndex C p E letter} {v : SemPos C p}
+    (hrel : Related C p E letter i v)
+    (hacc : (SemArena C p).V_acc v) :
+    (FinArena C p E letter).V_acc i := by
+  rcases hrel with hexact | hmodel
+  · apply (indexed_owner_correct C p E letter i).2
+    rw [hexact]
+    exact hacc
+  · obtain ⟨s, H, L, hi, hv, hsub⟩ := hmodel
+    subst v
+    simp [SemArena, acgArena] at hacc
+
+/-- A related semantic Reject vertex always carries a Reject-owned finite
+index. In the relaxed phase the finite vertex is a support, hence Reject-owned. -/
+theorem related_reject_implies_finite_reject
+    (E : Listing C) (letter : S → P → Bool)
+    {i : VertexIndex C p E letter} {v : SemPos C p}
+    (hrel : Related C p E letter i v)
+    (hrej : (SemArena C p).V_rej v) :
+    (FinArena C p E letter).V_rej i := by
+  apply arena_rej_of_not_acc (FinArena C p E letter) i
+  intro hfinAcc
+  have hdecAcc : (SemArena C p).V_acc (decodeIndex C p E letter i) :=
+    (indexed_owner_correct C p E letter i).1 hfinAcc
+  rcases hrel with hexact | hmodel
+  · rw [hexact] at hdecAcc
+    exact arena_owners_disjoint (SemArena C p) v ⟨hdecAcc, hrej⟩
+  · obtain ⟨s, H, L, hi, hv, hsub⟩ := hmodel
+    rw [hi] at hdecAcc
+    simp [decodeIndex, decodeVertex, SemArena, acgArena] at hdecAcc
+
+/-- Büchi membership transfers from a related semantic position to the finite
+solver mask. The relaxed support/model phase is non-Büchi on both sides. -/
+theorem related_semantic_buchi_implies_finite
+    (E : Listing C) (letter : S → P → Bool)
+    {i : VertexIndex C p E letter} {v : SemPos C p}
+    (hrel : Related C p E letter i v)
+    (hb : acgBuchiSet (programACG decodeCoal flipCoal p) v) :
+    i ∈ BuchiSolver.Worklist.maskSet (buchiVector C p E letter) := by
+  rcases hrel with hexact | hmodel
+  · apply (indexed_buchi_semantic_iff C p E letter i).2
+    rw [hexact]
+    exact hb
+  · obtain ⟨s, H, L, hi, hv, hsub⟩ := hmodel
+    subst v
+    simp [acgBuchiSet] at hb
+
 /-- A finite move out of a support `H` remains a legal semantic move from every
 larger semantic model `L` containing all decoded atoms of `H`. -/
 theorem support_successor_sound_under_model
@@ -93,10 +145,7 @@ theorem related_accept_successor_exists
     ∃ j : VertexIndex C p E letter,
       (FinArena C p E letter).E i j ∧ Related C p E letter j w := by
   rcases hrel with hexact | hmodel
-  · have haccDec : (SemArena C p).V_acc (decodeIndex C p E letter i) := by
-      rw [hexact]
-      exact hacc
-    by_cases hs : ∃ q s, vertexAt C p E letter i = Vertex.state (q, s)
+  · by_cases hs : ∃ q s, vertexAt C p E letter i = Vertex.state (q, s)
     · obtain ⟨q, s, hi⟩ := hs
       have hz : acgE C (programACG decodeCoal flipCoal p) (.statePos q s) w := by
         have hz0 := hew
@@ -141,6 +190,9 @@ theorem related_accept_successor_exists
     subst v
     simp [SemArena, acgArena] at hacc
 
+#print axioms related_accept_implies_finite_accept
+#print axioms related_reject_implies_finite_reject
+#print axioms related_semantic_buchi_implies_finite
 #print axioms support_successor_sound_under_model
 #print axioms indexed_support_move_sound_under_model
 #print axioms related_accept_successor_exists
