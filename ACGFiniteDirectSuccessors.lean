@@ -20,12 +20,12 @@ variable [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S]
 /-- Executable ordering of the atoms of one finite support.  The global
 `atomCodeList` supplies a canonical order without converting a Finset to a
 list. -/
-def supportAtomList (E : Listing C) (H : Finset (ExecAtom p)) :
-    List (ExecAtom p) :=
+def supportAtomList (E : Listing C) (H : Finset (ACGFiniteArena.ExecAtom p)) :
+    List (ACGFiniteArena.ExecAtom p) :=
   (atomCodeList C p E).filter fun a => decide (a ∈ H)
 
 @[simp] theorem mem_supportAtomList_iff
-    (E : Listing C) (H : Finset (ExecAtom p)) (a : ExecAtom p) :
+    (E : Listing C) (H : Finset (ACGFiniteArena.ExecAtom p)) (a : ACGFiniteArena.ExecAtom p) :
     a ∈ supportAtomList C p E H ↔ a ∈ H := by
   simp [supportAtomList]
 
