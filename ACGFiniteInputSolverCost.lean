@@ -10,7 +10,7 @@ encoding is kept separate from the executable front-end claim.
 namespace ACGFiniteInputSolverCost
 
 open ATLExecutable ACGFiniteEnumeration ACGFiniteEnumerationSize
-open ACGFiniteVertexSize ACGFiniteSolverPipelineCost
+open ACGFiniteMoveVolume ACGFiniteVertexSize ACGFiniteSolverPipelineCost
 
 variable {P Agt S : Type}
 variable (C : CGS P Agt S)
