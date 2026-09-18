@@ -18,7 +18,7 @@ def model : CGS Unit Unit Unit where
   tau := fun _ _ => ()
 
 def onlyMove (A : CoalitionCode Unit) (s : Unit) : CoalitionMoveCode model A s :=
-  fun _ => ⟨0, by decide⟩
+  fun _ => ⟨0, Nat.zero_lt_one⟩
 
 def listing : Listing model where
   states := [()]
