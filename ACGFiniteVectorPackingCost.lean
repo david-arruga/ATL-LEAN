@@ -40,9 +40,9 @@ this body. Allocation starts with an empty array and visits each list entry. -/
 def vectorTimed {n : Nat} (xs : List X) (h : xs.length = n) : Vector X n × Nat :=
   let a := arrayAccTimed xs #[]
   (⟨a.1, by
-    have hv := arrayAccTimed_value xs (#[] : Array X)
-    have hs := congrArg List.length hv
-    simpa [h] using hs⟩, a.2 + 1)
+    have hs := congrArg List.length (arrayAccTimed_value xs (#[] : Array X))
+    simpa only [Array.length_toList, Array.size_empty, List.length_append,
+      Nat.zero_add, h] using hs⟩, a.2 + 1)
 
 @[simp] theorem vectorTimed_value {n : Nat} (xs : List X) (h : xs.length = n) :
     (vectorTimed xs h).1.toList = xs := by
@@ -51,6 +51,22 @@ def vectorTimed {n : Nat} (xs : List X) (h : xs.length = n) : Vector X n × Nat 
 theorem vectorTimed_cost {n : Nat} (xs : List X) (h : xs.length = n) :
     (vectorTimed xs h).2 = 2 + 3 * xs.length := by
   simp [vectorTimed, arrayAccTimed_cost]; omega
+
+/-- Compute the runtime dimension from the generated list, not by evaluating
+ArenaSize's reference enumeration a second time. -/
+def lengthTimed : List X → Nat × Nat
+  | [] => (0, 1)
+  | _ :: xs =>
+      let t := lengthTimed xs
+      (t.1 + 1, t.2 + 3)
+
+@[simp] theorem lengthTimed_value (xs : List X) : (lengthTimed xs).1 = xs.length := by
+  induction xs <;> simp_all [lengthTimed]
+
+theorem lengthTimed_cost (xs : List X) : (lengthTimed xs).2 = 1 + 3 * xs.length := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => simp [lengthTimed, ih]; omega
 
 /-- A real traversal converting only the stored index values. -/
 def finRowTimed (n : Nat) : (xs : List Nat) → (∀ j ∈ xs, j < n) → List (Fin n) × Nat
@@ -131,12 +147,14 @@ theorem finRowsTimed_roundtrip {n : Nat} (rows : List (List (Fin n)))
 
 example : (vectorTimed ([4, 1, 4] : List Nat) rfl).1.toList = [4, 1, 4] := by decide
 example : (vectorTimed ([4, 1, 4] : List Nat) rfl).2 = 11 := by decide
-example : (finRowsTimed 3 [[2, 0], [1]] (by simp; omega)).2 = 18 := by decide
+example : (finRowsTimed 3 [[2, 0], [1]] (by simp)).2 = 18 := by decide
 
 #print axioms arrayAccTimed_value
 #print axioms arrayAccTimed_cost
 #print axioms vectorTimed_value
 #print axioms vectorTimed_cost
+#print axioms lengthTimed_value
+#print axioms lengthTimed_cost
 #print axioms finRowTimed_value
 #print axioms finRowTimed_length
 #print axioms finRowTimed_cost
