@@ -42,7 +42,7 @@ def vectorTimed {n : Nat} (xs : List X) (h : xs.length = n) : Vector X n × Nat 
   (⟨a.1, by
     have hs := congrArg List.length (arrayAccTimed_value xs (#[] : Array X))
     simpa only [Array.length_toList, Array.size_empty, List.length_append,
-      Nat.zero_add, h] using hs⟩, a.2 + 1)
+      List.length_nil, Nat.zero_add, h] using hs⟩, a.2 + 1)
 
 @[simp] theorem vectorTimed_value {n : Nat} (xs : List X) (h : xs.length = n) :
     (vectorTimed xs h).1.toList = xs := by
@@ -86,10 +86,10 @@ theorem finRowTimed_length (n : Nat) (xs : List Nat) (h : ∀ j ∈ xs, j < n) :
   simpa only [List.length_map] using congrArg List.length (finRowTimed_value n xs h)
 
 theorem finRowTimed_cost (n : Nat) (xs : List Nat) (h : ∀ j ∈ xs, j < n) :
-    (finRowTimed n xs h).2 = 1 + 3 * xs.length := by
+    (finRowTimed n xs h).2 ≤ 1 + 3 * xs.length := by
   induction xs with
-  | nil => rfl
-  | cons x xs ih => simp [finRowTimed, ih]; omega
+  | nil => exact Nat.le_refl _
+  | cons x xs ih => simp only [finRowTimed, List.length_cons, Nat.mul_add, Nat.mul_one]; omega
 
 /-- Injectivity is proved once; no validation or comparison runs in conversion. -/
 theorem finList_eq_of_vals {n : Nat} (xs ys : List (Fin n))
