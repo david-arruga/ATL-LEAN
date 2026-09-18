@@ -1,7 +1,7 @@
 name = "ATL_LEAN"
 version = "0.1.0"
 keywords = ["math"]
-defaultTargets = ["CGS", "ATL", "Automata", "Games", "ACG", "LTLtoAutomata", "Centraltheorem2", "ATLCompilation", "ATLExecutable", "BuchiSolver", "BuchiSolverCorrectness", "BuchiAttractorQueue", "BuchiAttractorQueueCorrectness", "BuchiAttractorAdjacency", "BuchiAttractorAdjacencyCost", "BuchiAttractorIndexed", "BuchiAttractorQueueCost", "BuchiAttractorCost", "BuchiSolverIndexed", "BuchiSolverIndexedCost", "ACGMinimalSupports", "ACGExecutableTransition", "ACGFiniteMoves", "ACGFiniteArena", "ACGFiniteEnumeration", "ACGFiniteEnumerationSize", "ACGFiniteUsedAtoms", "ACGFiniteMoveVolume", "ACGFiniteVertexSize", "ACGFiniteEdgeLocal", "ACGFiniteEdgeSize", "ACGFiniteEdgeFamilies", "ACGFiniteSolverPipelineCost", "ACGFiniteInputSolverCost", "ACGFiniteATLSolverCost", "ACGFiniteATLDecisionCertificate", "ACGFiniteAdjacency", "ACGFiniteArenaRoundtrip", "ACGFiniteStatePruning", "ACGFiniteStrategyTransport", "ACGFiniteAcceptTransport", "HistoricalGameDisjoint", "ACGFiniteRejectTransport", "ACGFiniteRejectWinning", "ACGFiniteSolverCorrectness", "ACGFinitePipeline", "ACGFiniteInitialIndex", "ACGFiniteDirectSuccessors", "ACGFiniteDirectAdjacency", "ACGFiniteDirectSolver", "ACGFiniteDirectIndexCost", "ACGFiniteListCost", "ACGFiniteDirectRowCost", "ACGFinitePreparedRowsCost"]
+defaultTargets = ["CGS", "ATL", "Automata", "Games", "ACG", "LTLtoAutomata", "Centraltheorem2", "ATLCompilation", "ATLExecutable", "BuchiSolver", "BuchiSolverCorrectness", "BuchiAttractorQueue", "BuchiAttractorQueueCorrectness", "BuchiAttractorAdjacency", "BuchiAttractorAdjacencyCost", "BuchiAttractorIndexed", "BuchiAttractorQueueCost", "BuchiAttractorCost", "BuchiSolverIndexed", "BuchiSolverIndexedCost", "ACGMinimalSupports", "ACGExecutableTransition", "ACGFiniteMoves", "ACGFiniteArena", "ACGFiniteEnumeration", "ACGFiniteEnumerationSize", "ACGFiniteUsedAtoms", "ACGFiniteMoveVolume", "ACGFiniteVertexSize", "ACGFiniteEdgeLocal", "ACGFiniteEdgeSize", "ACGFiniteEdgeFamilies", "ACGFiniteSolverPipelineCost", "ACGFiniteInputSolverCost", "ACGFiniteATLSolverCost", "ACGFiniteATLDecisionCertificate", "ACGFiniteAdjacency", "ACGFiniteArenaRoundtrip", "ACGFiniteStatePruning", "ACGFiniteStrategyTransport", "ACGFiniteAcceptTransport", "HistoricalGameDisjoint", "ACGFiniteRejectTransport", "ACGFiniteRejectWinning", "ACGFiniteSolverCorrectness", "ACGFinitePipeline", "ACGFiniteInitialIndex", "ACGFiniteDirectSuccessors", "ACGFiniteDirectAdjacency", "ACGFiniteDirectSolver", "ACGFiniteDirectIndexCost", "ACGFiniteListCost", "ACGFiniteDirectRowCost", "ACGFinitePreparedRowsCost", "ACGFinitePreparationPrimitives", "ACGFiniteSupportPreparationCost"]
 
 [leanOptions]
 pp.unicode.fun = true
@@ -175,3 +175,9 @@ name = "ACGFiniteDirectRowCost"
 
 [[lean_lib]]
 name = "ACGFinitePreparedRowsCost"
+
+[[lean_lib]]
+name = "ACGFinitePreparationPrimitives"
+
+[[lean_lib]]
+name = "ACGFiniteSupportPreparationCost"
