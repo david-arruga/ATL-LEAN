@@ -10,8 +10,8 @@ actual raw vertex families.
 namespace ACGFiniteEdgeFamilies
 
 open ATLExecutable ACGExecutableTransition ACGFiniteArena ACGFiniteEnumeration
-open ACGFiniteAdjacency ACGFiniteMoveVolume ACGFiniteVertexSize
-open ACGFiniteEdgeLocal ACGFiniteEdgeSize
+open ACGFiniteAdjacency ACGFiniteEnumerationSize ACGFiniteMoveVolume
+open ACGFiniteVertexSize ACGFiniteEdgeLocal ACGFiniteEdgeSize
 
 variable {P Agt S : Type}
 variable (C : CGS P Agt S)
@@ -127,7 +127,7 @@ theorem atomVertexList_outMass_le
         ((atomCodeList C p E).map
           fun a => (Vertex.atom (s, a) : Vertex C p)).length = k := by
       simp [k, atomCodeList_length C p E]
-    simpa [hlen]
+    simpa [hlen] using hsum
   have hflat := outMass_flatMap_le_sum C p letter E.states
     (fun s => (atomCodeList C p E).map fun a => Vertex.atom (s, a))
     (fun s => k * (2 * jointMoveCount C s)) hstate
@@ -185,8 +185,11 @@ private theorem boxMoveFamily_outMass_le_two_joint
       coalitionMoveCount C A s *
           (coalitionMoveCount C (flipCoal A) s + 1) ≤
         2 * jointMoveCount C s := by
-    rw [hmul, two_mul]
-    exact Nat.add_le_add_left hpart (jointMoveCount C s)
+    calc
+      _ = jointMoveCount C s + coalitionMoveCount C A s := hmul
+      _ ≤ jointMoveCount C s + jointMoveCount C s :=
+        Nat.add_le_add_left hpart (jointMoveCount C s)
+      _ = 2 * jointMoveCount C s := by omega
   exact hsum.trans hbound
 
 private theorem diaMoveFamily_outMass_le_two_joint
@@ -231,8 +234,11 @@ private theorem diaMoveFamily_outMass_le_two_joint
       coalitionMoveCount C (flipCoal A) s *
           (coalitionMoveCount C A s + 1) ≤
         2 * jointMoveCount C s := by
-    rw [hmul, two_mul]
-    exact Nat.add_le_add_left hpart (jointMoveCount C s)
+    calc
+      _ = jointMoveCount C s + coalitionMoveCount C (flipCoal A) s := hmul
+      _ ≤ jointMoveCount C s + jointMoveCount C s :=
+        Nat.add_le_add_left hpart (jointMoveCount C s)
+      _ = 2 * jointMoveCount C s := by omega
   exact hsum.trans hbound
 
 /-- The entire box-choice family contributes at most `2*q*c*T`. -/
@@ -399,8 +405,14 @@ theorem raw_outMass_le_nineteen
     simpa [Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc] using h
   have hatomX :
       ((q * (1 + 2 * cc)) * 2) * t ≤ 6 * x := by
-    have h := Nat.mul_le_mul_right (2 * t) hatomCoef
-    simpa [x, Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc] using h
+    calc
+      ((q * (1 + 2 * cc)) * 2) * t
+          = (q * (1 + 2 * cc)) * (2 * t) := by ac_rfl
+      _ ≤ (3 * (q * cc)) * (2 * t) :=
+        Nat.mul_le_mul_right (2 * t) hatomCoef
+      _ = 6 * x := by
+        simp [x]
+        ac_rfl
   have hstateX : (m * q) * 3 ≤ 3 * x := by
     have h := Nat.mul_le_mul_right 3 hmq
     simpa [Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc] using h
@@ -410,15 +422,23 @@ theorem raw_outMass_le_nineteen
   have hchoice :
       ((q * cc) * 2) * t = 2 * x := by
     simp [x, Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc]
-  change outMass C p letter (rawVertexList C p E letter) ≤ 19 * x + 2
   have hraw' :
       outMass C p letter (rawVertexList C p E letter) ≤
         (m * q) * 3 + (m * (q * 2)) * 3 +
         ((q * (1 + 2 * cc)) * 2) * t +
         ((q * cc) * 2) * t + ((q * cc) * 2) * t + 2 := by
     simpa [q, m, cc, t] using hraw
-  rw [hchoice, hchoice] at hraw'
-  omega
+  have hstruct :
+      (m * q) * 3 + (m * (q * 2)) * 3 +
+        ((q * (1 + 2 * cc)) * 2) * t +
+        ((q * cc) * 2) * t + ((q * cc) * 2) * t + 2 ≤
+      19 * x + 2 := by
+    rw [hchoice, hchoice]
+    omega
+  have hgoal :
+      outMass C p letter (rawVertexList C p E letter) ≤ 19 * x + 2 :=
+    hraw'.trans hstruct
+  simpa [x, q, cc, t] using hgoal
 
 /-- The exact adjacency edge count consumed by the indexed solver inherits the
 same `19*q*c*T+2` bound. -/
