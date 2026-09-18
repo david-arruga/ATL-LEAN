@@ -12,7 +12,8 @@ materialized.  It does NOT charge for constructing `vertexList`, `succRow`,
 namespace ACGFiniteSolverPipelineCost
 
 open ATLExecutable ACGFiniteArena ACGFiniteEnumeration ACGFiniteAdjacency
-open ACGFiniteMoveVolume ACGFiniteVertexSize ACGFiniteEdgeFamilies
+open ACGFiniteEnumerationSize ACGFiniteMoveVolume ACGFiniteVertexSize
+open ACGFiniteEdgeFamilies
 open BuchiSolver.Worklist
 
 variable {P Agt S : Type}
