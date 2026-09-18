@@ -254,6 +254,52 @@ theorem vertexList_length_le_agents (E : Listing C) (letter : S → P → Bool) 
   simpa [coalitionCount, listing_coalitions_length C E] using
     vertexList_length_le_moveVolume C p E letter
 
+/-- Single-parameter form of the expanded solver-facing vertex bound.
+With `X = q*c*T`, where `c` is the explicitly listed coalition count,
+the actual indexed vertex universe satisfies `|V| <= 8*X + 2`. -/
+theorem vertexList_length_le_eight
+    (E : Listing C) (letter : S → P → Bool) :
+    (vertexList C p E letter).length ≤
+      8 * ((programStateCount p * coalitionCount C E) * moveVolume C E) + 2 := by
+  have hv := vertexList_length_le_moveVolume C p E letter
+  let A0 : CoalitionCode Agt := fun _ => false
+  have hmem : A0 ∈ E.coalitions := E.coalitions_complete A0
+  have hcpos : 0 < coalitionCount C E := by
+    change 0 < E.coalitions.length
+    exact List.length_pos.mpr ⟨A0, hmem⟩
+  have hc : 1 ≤ coalitionCount C E := Nat.succ_le_iff.mpr hcpos
+  let q := programStateCount p
+  let cc := coalitionCount C E
+  let t := moveVolume C E
+  let x := (q * cc) * t
+  have hq : q ≤ q * cc := by
+    simpa using Nat.mul_le_mul_left q hc
+  have hqt : q * t ≤ x := by
+    have h := Nat.mul_le_mul_right t hq
+    simpa [x, Nat.mul_assoc] using h
+  have hcoef : 1 + 2 * cc ≤ 3 * cc := by omega
+  have hthird : t * (q * (1 + 2 * cc)) ≤ 3 * x := by
+    have h0 := Nat.mul_le_mul_left q hcoef
+    have h1 := Nat.mul_le_mul_left t h0
+    simpa [x, Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc] using h1
+  have hfirst : t * q ≤ x := by
+    simpa [Nat.mul_comm] using hqt
+  have hsecond : t * (q * 2) ≤ 2 * x := by
+    have h := Nat.mul_le_mul_left 2 hqt
+    simpa [Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc] using h
+  have hchoice1 : (q * cc) * t = x := rfl
+  have hchoice2 : (q * cc) * t = x := rfl
+  have hv' :
+      (vertexList C p E letter).length ≤
+        t * q + t * (q * 2) + t * (q * (1 + 2 * cc)) +
+        (q * cc) * t + (q * cc) * t + 2 := by
+    simpa [q, cc, t] using hv
+  rw [hchoice1, hchoice2] at hv'
+  change (vertexList C p E letter).length ≤ 8 * x + 2
+  omega
+
+#print axioms vertexList_length_le_eight
+
 #print axioms vertexList_length_le_agents
 
 #print axioms stateVertexList_length_le
