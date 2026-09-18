@@ -146,10 +146,9 @@ def jointMoveCount (s : S) : Nat :=
 /-- Every state has at least one complete joint decision. This is derived from
 `CGS.num_moves_pos`; no extra model assumption is introduced. -/
 theorem one_le_jointMoveCount (s : S) : 1 ≤ jointMoveCount C s := by
-  have h : Fintype.card PUnit ≤ Fintype.card (JointMoveCode C s) :=
-    Fintype.card_le_of_injective (fun _ : PUnit => defaultJointMoveCode C s)
-      (by intro x y _; cases x; cases y; rfl)
-  simpa [jointMoveCount] using h
+  have hpos : 0 < Fintype.card (JointMoveCode C s) :=
+    Fintype.card_pos_iff.mpr ⟨defaultJointMoveCode C s⟩
+  simpa [jointMoveCount] using hpos
 
 /-- Number of executable coalition moves for one Boolean coalition. -/
 def coalitionMoveCount (A : CoalitionCode Agt) (s : S) : Nat :=
@@ -205,7 +204,8 @@ private theorem list_length_le_sum_map_of_one_le {X : Type}
       have hxs : ∀ y ∈ xs, 1 ≤ f y := by
         intro y hy
         exact h y (by simp [hy])
-      exact Nat.add_le_add hx (ih hxs)
+      simpa [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using
+        Nat.add_le_add hx (ih hxs)
 
 /-- The number of listed CGS states is at most the total joint-move volume `T`.
 This is the finite form of the written observation `m ≤ T` when every local
