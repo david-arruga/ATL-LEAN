@@ -387,11 +387,12 @@ theorem raw_outMass_le_nineteen
   let x := (q * cc) * t
   have hmq : m * q ≤ x := by
     have hmq0 : m * q ≤ t * q := Nat.mul_le_mul_right q hm
+    have hmq1 : m * q ≤ q * t := by
+      simpa [Nat.mul_comm] using hmq0
     have hqc : q ≤ q * cc := by
       simpa using Nat.mul_le_mul_left q hc
     have hqt : q * t ≤ (q * cc) * t := Nat.mul_le_mul_right t hqc
-    simpa [x, q, m, cc, t, Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc] using
-      hmq0.trans hqt
+    exact hmq1.trans hqt
   have hcoef : 1 + 2 * cc ≤ 3 * cc := by omega
   have hatomCoef : q * (1 + 2 * cc) ≤ 3 * (q * cc) := by
     have h := Nat.mul_le_mul_left q hcoef
@@ -410,8 +411,6 @@ theorem raw_outMass_le_nineteen
       ((q * cc) * 2) * t = 2 * x := by
     simp [x, Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc]
   change outMass C p letter (rawVertexList C p E letter) ≤ 19 * x + 2
-  change outMass C p letter (rawVertexList C p E letter) ≤
-    19 * ((q * cc) * t) + 2 at hraw
   have hraw' :
       outMass C p letter (rawVertexList C p E letter) ≤
         (m * q) * 3 + (m * (q * 2)) * 3 +
