@@ -226,8 +226,23 @@ def jobOf (E : Listing C) (letter : S → P → Bool) : Vertex C p → RowJob C 
     (v : Vertex C p) :
     rawJobValue C p (jobOf C p E letter v) = rawSuccessorList C p E letter v := by
   cases v with
-  | atom sa => rcases sa with ⟨s, a⟩; cases a <;> rfl
-  | _ => rfl
+  | state qs =>
+      rcases qs with ⟨q, s⟩
+      simp [rawJobValue, jobOf, rawSuccessorList]
+  | support sh =>
+      rcases sh with ⟨s, H⟩
+      simp [rawJobValue, jobOf, rawSuccessorList, supportAtomList]
+  | atom sa =>
+      rcases sa with ⟨s, a⟩
+      cases a <;> simp [rawJobValue, jobOf, rawSuccessorList]
+  | boxChoice v =>
+      rcases v with ⟨s, q, A, mu⟩
+      simp [rawJobValue, jobOf, rawSuccessorList, responseStateList]
+  | diaChoice v =>
+      rcases v with ⟨s, q, A, nu⟩
+      simp [rawJobValue, jobOf, rawSuccessorList, diamondResponseStateList]
+  | top => rfl
+  | bot => rfl
 
 /-- Exact LIST equality, including order, with the existing direct enumerator. -/
 @[simp] theorem runJobTimed_jobOf (c : Prices) (E : Listing C)
@@ -246,8 +261,10 @@ theorem runJobTimed_nodup (c : Prices) (j : RowJob C p) :
   rw [runJobTimed_value]
   exact List.nodup_dedup _
 
-example (c : Prices) : runJobTimed C p c .top = ([Vertex.top], 8) := by rfl
-example (c : Prices) : runJobTimed C p c .bot = ([Vertex.bot], 8) := by rfl
+example (c : Prices) : runJobTimed C p c (.top : RowJob C p) =
+    (([Vertex.top] : List (Vertex C p)), 8) := by rfl
+example (c : Prices) : runJobTimed C p c (.bot : RowJob C p) =
+    (([Vertex.bot] : List (Vertex C p)), 8) := by rfl
 
 #print axioms filterSinkTimed_value
 #print axioms filterSinkTimed_bound
