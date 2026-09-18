@@ -98,7 +98,6 @@ theorem atomVertexList_length_le (E : Listing C) :
     (programStateCount p * (1 + 2 * coalitionCount C E))
   intro s hs
   rw [List.length_map, atomCodeList_length C p E]
-  rfl
 
 /-- Box-choice vertices are bounded by `(q*c) * T`: for each coalition the
 number of partial moves is at most the complete joint-move count `d_s`. -/
@@ -233,8 +232,13 @@ theorem vertexList_length_le_moveVolume (E : Listing C) (letter : S → P → Bo
   have h2 := Nat.mul_le_mul_right (programStateCount p * 2) hm
   have h3 := Nat.mul_le_mul_right
     (programStateCount p * (1 + 2 * coalitionCount C E)) hm
-  have hsum := Nat.add_le_add (Nat.add_le_add h1 h2) h3
-  omega
+  have h123 := Nat.add_le_add (Nat.add_le_add h1 h2) h3
+  have h4 := Nat.add_le_add_right h123
+    ((programStateCount p * coalitionCount C E) * moveVolume C E)
+  have h5 := Nat.add_le_add_right h4
+    ((programStateCount p * coalitionCount C E) * moveVolume C E)
+  have h6 := Nat.add_le_add_right h5 2
+  exact hv.trans h6
 
 /-- Agent-count-explicit form of the solver-facing vertex bound.  The only
 agent-universe dependence of the current generic enumeration is now visible as
