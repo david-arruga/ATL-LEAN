@@ -72,6 +72,78 @@ theorem supportVertexList_outMass_le
   exact hsum.trans
     (Nat.mul_le_mul_right 3 (supportVertexList_length_le C p E letter))
 
+
+private theorem outMass_flatMap_le_sum {X : Type}
+    (letter : S → P → Bool) (xs : List X)
+    (g : X → List (Vertex C p)) (b : X → Nat)
+    (h : ∀ x ∈ xs, outMass C p letter (g x) ≤ b x) :
+    outMass C p letter (xs.flatMap g) ≤ (xs.map b).sum := by
+  induction xs with
+  | nil => simp [outMass]
+  | cons x xs ih =>
+      have hx := h x (by simp)
+      have hxs : ∀ y ∈ xs, outMass C p letter (g y) ≤ b y := by
+        intro y hy
+        exact h y (by simp [hy])
+      simpa [outMass, List.map_append, List.sum_append] using
+        Nat.add_le_add hx (ih hxs)
+
+private theorem sum_map_mul_left {X : Type}
+    (xs : List X) (f : X → Nat) (k : Nat) :
+    (xs.map (fun x => k * f x)).sum = k * (xs.map f).sum := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+      simp [ih, Nat.mul_add]
+
+/-- The generic atom universe at each model state has
+`q * (1 + 2*c)` entries.  Every such atom has degree at most `d_s + 1`,
+which is at most `2*d_s` because `d_s >= 1`. -/
+theorem atomVertexList_outMass_le
+    (E : Listing C) (letter : S → P → Bool) :
+    outMass C p letter (atomVertexList C p E) ≤
+      ((programStateCount p * (1 + 2 * coalitionCount C E)) * 2) *
+        moveVolume C E := by
+  let k := programStateCount p * (1 + 2 * coalitionCount C E)
+  have hstate :
+      ∀ s ∈ E.states,
+        outMass C p letter
+          ((atomCodeList C p E).map fun a => Vertex.atom (s, a)) ≤
+        k * (2 * jointMoveCount C s) := by
+    intro s hs
+    unfold outMass
+    have hdeg :
+        ∀ v ∈ (atomCodeList C p E).map (fun a => Vertex.atom (s, a)),
+          outDegree C p letter v ≤ 2 * jointMoveCount C s := by
+      intro v hv
+      rcases List.mem_map.mp hv with ⟨a, ha, rfl⟩
+      have hlocal := outDegree_atom_le_joint_succ C p letter s a
+      have hone := one_le_jointMoveCount C s
+      omega
+    have hsum := sum_map_le_mul_length
+      ((atomCodeList C p E).map fun a => Vertex.atom (s, a))
+      (outDegree C p letter) (2 * jointMoveCount C s) hdeg
+    have hlen :
+        ((atomCodeList C p E).map fun a => Vertex.atom (s, a)).length = k := by
+      simp [k, atomCodeList_length C p E]
+    simpa [hlen]
+  have hflat := outMass_flatMap_le_sum C p letter E.states
+    (fun s => (atomCodeList C p E).map fun a => Vertex.atom (s, a))
+    (fun s => k * (2 * jointMoveCount C s)) hstate
+  have hsum :
+      (E.states.map (fun s => k * (2 * jointMoveCount C s))).sum =
+        (k * 2) * moveVolume C E := by
+    calc
+      _ = (E.states.map (fun s => (k * 2) * jointMoveCount C s)).sum := by
+        apply congrArg List.sum
+        apply List.map_congr_left
+        intro s hs
+        simp [Nat.mul_assoc]
+      _ = (k * 2) * (E.states.map (jointMoveCount C)).sum :=
+        sum_map_mul_left E.states (jointMoveCount C) (k * 2)
+      _ = (k * 2) * moveVolume C E := rfl
+  simpa [atomVertexList, k] using hflat.trans_eq hsum
+
 /-- The two explicit sinks contribute exactly two self-loop rows in the raw
 enumeration. -/
 @[simp] theorem sink_outMass
