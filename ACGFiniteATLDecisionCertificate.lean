@@ -25,9 +25,9 @@ theorem atl_solveMaskTimed_iff_models
     (f : ATLForm P Agt)
     (E : Listing C) (letter : S → P → Bool)
     (hletter : ∀ s a, letter s a = true ↔ C.labeling s a) :
-    (BuchiSolver.Indexed.Cost.solveMaskTimed
+    ((BuchiSolver.Indexed.Cost.solveMaskTimed
       (adjacency C (encodedProgram f) E letter)
-      (buchiVector C (encodedProgram f) E letter)).1
+      (buchiVector C (encodedProgram f) E letter)).1)
         [(initialIndex C (encodedProgram f) E letter).val] = true ↔
       models C C.s0 f := by
   rw [BuchiSolver.Indexed.Cost.solveMaskTimed_value]
@@ -39,9 +39,9 @@ theorem atl_timed_solver_certificate
     (f : ATLForm P Agt)
     (E : Listing C) (letter : S → P → Bool)
     (hletter : ∀ s a, letter s a = true ↔ C.labeling s a) :
-    ((BuchiSolver.Indexed.Cost.solveMaskTimed
+    (((BuchiSolver.Indexed.Cost.solveMaskTimed
         (adjacency C (encodedProgram f) E letter)
-        (buchiVector C (encodedProgram f) E letter)).1
+        (buchiVector C (encodedProgram f) E letter)).1)
           [(initialIndex C (encodedProgram f) E letter).val] = true ↔
         models C C.s0 f) ∧
     (BuchiSolver.Indexed.Cost.solveMaskTimed
