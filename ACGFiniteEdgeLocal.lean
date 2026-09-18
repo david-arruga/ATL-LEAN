@@ -84,6 +84,152 @@ theorem diamondResponseStates_card_le
       simp [coalitionMoves]
     _ = coalitionMoveCount C A s := rfl
 
+/-- State positions have at most two minimal supports plus the explicit
+surrender edge to `.bot`. -/
+theorem outDegree_state_le_three
+    (letter : S → P → Bool) (q : ProgramState p) (s : S) :
+    outDegree C p letter (.state (q, s)) ≤ 3 := by
+  change
+    ((programSupports flipCoal p q (letter s)).image
+        (fun H => Vertex.support (s, H)) ∪ {Vertex.bot}).card ≤ 3
+  calc
+    _ ≤ ((programSupports flipCoal p q (letter s)).image
+          (fun H => Vertex.support (s, H))).card + ({Vertex.bot} : Finset (Vertex C p)).card :=
+      Finset.card_union_le
+    _ ≤ (programSupports flipCoal p q (letter s)).card + 1 := by
+      exact Nat.add_le_add Finset.card_image_le (by simp)
+    _ ≤ 3 := by
+      have h := (programSupports_bounds flipCoal p q (letter s)).1
+      omega
+
+/-- A support position exposes at most one edge per support atom plus the
+explicit `.top` edge. -/
+theorem outDegree_support_le
+    (letter : S → P → Bool) (s : S) (H : Finset (ExecAtom p)) :
+    outDegree C p letter (.support (s, H)) ≤ H.card + 1 := by
+  change
+    (H.image (fun a => Vertex.atom (s, a)) ∪ {Vertex.top}).card ≤ H.card + 1
+  calc
+    _ ≤ (H.image (fun a => Vertex.atom (s, a))).card +
+        ({Vertex.top} : Finset (Vertex C p)).card := Finset.card_union_le
+    _ ≤ H.card + 1 := by
+      exact Nat.add_le_add Finset.card_image_le (by simp)
+
+/-- A support that actually comes from the compiled transition has degree at
+most three because emitted minimal supports have cardinality at most two. -/
+theorem outDegree_compiled_support_le_three
+    (letter : S → P → Bool) (q : ProgramState p) (s : S)
+    (H : Finset (ExecAtom p))
+    (hH : H ∈ programSupports flipCoal p q (letter s)) :
+    outDegree C p letter (.support (s, H)) ≤ 3 := by
+  have hd := outDegree_support_le C p letter s H
+  have hh := (programSupports_bounds flipCoal p q (letter s)).2 H hH
+  omega
+
+@[simp] theorem outDegree_silent
+    (letter : S → P → Bool) (s : S) (q : ProgramState p) :
+    outDegree C p letter (.atom (s, .silent q)) = 1 := by
+  simp [outDegree, successors]
+
+/-- A box atom branches over coalition moves plus the explicit surrender edge. -/
+theorem outDegree_box_le
+    (letter : S → P → Bool) (s : S) (q : ProgramState p)
+    (A : CoalitionCode Agt) :
+    outDegree C p letter (.atom (s, .box q A)) ≤
+      coalitionMoveCount C A s + 1 := by
+  change
+    ((coalitionMoves C A s).image
+        (fun mu => Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩) ∪ {Vertex.bot}).card ≤
+      coalitionMoveCount C A s + 1
+  calc
+    _ ≤ ((coalitionMoves C A s).image
+          (fun mu => Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩)).card +
+        ({Vertex.bot} : Finset (Vertex C p)).card := Finset.card_union_le
+    _ ≤ (coalitionMoves C A s).card + 1 := by
+      exact Nat.add_le_add Finset.card_image_le (by simp)
+    _ = coalitionMoveCount C A s + 1 := by
+      simp [coalitionMoves, coalitionMoveCount]
+
+/-- A diamond atom branches over complement moves plus the explicit top edge. -/
+theorem outDegree_diamond_le
+    (letter : S → P → Bool) (s : S) (q : ProgramState p)
+    (A : CoalitionCode Agt) :
+    outDegree C p letter (.atom (s, .diamond q A)) ≤
+      coalitionMoveCount C (flipCoal A) s + 1 := by
+  change
+    ((coalitionMoves C (flipCoal A) s).image
+        (fun nu => Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩) ∪ {Vertex.top}).card ≤
+      coalitionMoveCount C (flipCoal A) s + 1
+  calc
+    _ ≤ ((coalitionMoves C (flipCoal A) s).image
+          (fun nu => Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩)).card +
+        ({Vertex.top} : Finset (Vertex C p)).card := Finset.card_union_le
+    _ ≤ (coalitionMoves C (flipCoal A) s).card + 1 := by
+      exact Nat.add_le_add Finset.card_image_le (by simp)
+    _ = coalitionMoveCount C (flipCoal A) s + 1 := by
+      simp [coalitionMoves, coalitionMoveCount]
+
+/-- A box-choice response row is bounded by complement move codes plus the
+explicit top edge. -/
+theorem outDegree_boxChoice_le
+    (letter : S → P → Bool) (s : S) (q : ProgramState p)
+    (A : CoalitionCode Agt) (mu : CoalitionMoveCode C A s) :
+    outDegree C p letter (.boxChoice ⟨s, q, ⟨A, mu⟩⟩) ≤
+      coalitionMoveCount C (flipCoal A) s + 1 := by
+  change
+    ((responseStates C A s mu).image
+        (fun t => Vertex.state (q, t)) ∪ {Vertex.top}).card ≤
+      coalitionMoveCount C (flipCoal A) s + 1
+  calc
+    _ ≤ ((responseStates C A s mu).image
+          (fun t => Vertex.state (q, t))).card +
+        ({Vertex.top} : Finset (Vertex C p)).card := Finset.card_union_le
+    _ ≤ (responseStates C A s mu).card + 1 := by
+      exact Nat.add_le_add Finset.card_image_le (by simp)
+    _ ≤ coalitionMoveCount C (flipCoal A) s + 1 := by
+      exact Nat.add_le_add_right (responseStates_card_le C A s mu) 1
+
+/-- Diamond-choice response rows are bounded symmetrically. -/
+theorem outDegree_diaChoice_le
+    (letter : S → P → Bool) (s : S) (q : ProgramState p)
+    (A : CoalitionCode Agt)
+    (nu : CoalitionMoveCode C (flipCoal A) s) :
+    outDegree C p letter (.diaChoice ⟨s, q, ⟨A, nu⟩⟩) ≤
+      coalitionMoveCount C A s + 1 := by
+  change
+    ((diamondResponseStates C A s nu).image
+        (fun t => Vertex.state (q, t)) ∪ {Vertex.bot}).card ≤
+      coalitionMoveCount C A s + 1
+  calc
+    _ ≤ ((diamondResponseStates C A s nu).image
+          (fun t => Vertex.state (q, t))).card +
+        ({Vertex.bot} : Finset (Vertex C p)).card := Finset.card_union_le
+    _ ≤ (diamondResponseStates C A s nu).card + 1 := by
+      exact Nat.add_le_add Finset.card_image_le (by simp)
+    _ ≤ coalitionMoveCount C A s + 1 := by
+      exact Nat.add_le_add_right (diamondResponseStates_card_le C A s nu) 1
+
+@[simp] theorem outDegree_top
+    (letter : S → P → Bool) :
+    outDegree C p letter (Vertex.top : Vertex C p) = 1 := by
+  simp [outDegree, successors]
+
+@[simp] theorem outDegree_bot
+    (letter : S → P → Bool) :
+    outDegree C p letter (Vertex.bot : Vertex C p) = 1 := by
+  simp [outDegree, successors]
+
+#print axioms outDegree_state_le_three
+#print axioms outDegree_support_le
+#print axioms outDegree_compiled_support_le_three
+#print axioms outDegree_silent
+#print axioms outDegree_box_le
+#print axioms outDegree_diamond_le
+#print axioms outDegree_boxChoice_le
+#print axioms outDegree_diaChoice_le
+#print axioms outDegree_top
+#print axioms outDegree_bot
+
 #print axioms vertexAt_injective
 #print axioms succRow_length_le_outDegree
 #print axioms responseStates_card_le
