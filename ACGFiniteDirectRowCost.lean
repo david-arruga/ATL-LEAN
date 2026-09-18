@@ -206,7 +206,7 @@ theorem runJobTimed_bound (c : Prices) (j : RowJob C p) :
   have hd := dedupTimed_bound c.vertexEq (rawJobTimed C p c j).1
   rw [rawJobTimed_value] at hd
   have hd' := hd.trans (dedupBudget_mono c.vertexEq (rawJobValue_length_le C p j))
-  simp only [runJobTimed, jobBudget]
+  simp only [runJobTimed, jobBudget, rawJobTimed_value]
   omega
 
 /-- Input preparation, OUTSIDE the runJobTimed cost boundary. The expensive
