@@ -433,7 +433,6 @@ theorem raw_outMass_le_nineteen
         ((q * (1 + 2 * cc)) * 2) * t +
         ((q * cc) * 2) * t + ((q * cc) * 2) * t + 2 ≤
       19 * x + 2 := by
-    rw [hchoice, hchoice]
     omega
   have hgoal :
       outMass C p letter (rawVertexList C p E letter) ≤ 19 * x + 2 :=
