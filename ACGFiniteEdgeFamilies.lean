@@ -320,6 +320,98 @@ theorem raw_outMass_decompose
   simp [outMass, rawVertexList, List.map_append, List.sum_append,
     outDegree_top, outDegree_bot, Nat.add_assoc]
 
+
+/-- Structural sum of all five raw vertex families.  This is still stated with
+the explicit model-state count `m` and coalition count `c`. -/
+theorem raw_outMass_structural_bound
+    (E : Listing C) (letter : S → P → Bool) :
+    outMass C p letter (rawVertexList C p E letter) ≤
+      (modelStateCount C E * programStateCount p) * 3 +
+      (modelStateCount C E * (programStateCount p * 2)) * 3 +
+      ((programStateCount p * (1 + 2 * coalitionCount C E)) * 2) *
+        moveVolume C E +
+      ((programStateCount p * coalitionCount C E) * 2) * moveVolume C E +
+      ((programStateCount p * coalitionCount C E) * 2) * moveVolume C E + 2 := by
+  rw [raw_outMass_decompose C p E letter]
+  have hstate := stateVertexList_outMass_le C p E letter
+  have hsupport := supportVertexList_outMass_le C p E letter
+  have hatom := atomVertexList_outMass_le C p E letter
+  have hbox := boxVertexList_outMass_le C p E letter
+  have hdia := diaVertexList_outMass_le C p E letter
+  omega
+
+/-- The explicit coalition list is nonempty because it is complete. -/
+theorem one_le_coalitionCount (E : Listing C) :
+    1 ≤ coalitionCount C E := by
+  let A0 : CoalitionCode Agt := fun _ => false
+  have hmem : A0 ∈ E.coalitions := E.coalitions_complete A0
+  have hpos : 0 < E.coalitions.length := List.length_pos.mpr ⟨A0, hmem⟩
+  exact Nat.succ_le_iff.mpr hpos
+
+/-- Fixed-agent-ready edge bound for the expanded solver-facing arena:
+`E <= 19*q*c*T + 2`. -/
+theorem raw_outMass_le_nineteen
+    (E : Listing C) (letter : S → P → Bool) :
+    outMass C p letter (rawVertexList C p E letter) ≤
+      19 * ((programStateCount p * coalitionCount C E) * moveVolume C E) + 2 := by
+  have hraw := raw_outMass_structural_bound C p E letter
+  have hm := states_length_le_moveVolume C E
+  have hc := one_le_coalitionCount C p E
+  let q := programStateCount p
+  let m := modelStateCount C E
+  let cc := coalitionCount C E
+  let t := moveVolume C E
+  let x := (q * cc) * t
+  have hmq : m * q ≤ x := by
+    have hmq0 : m * q ≤ t * q := Nat.mul_le_mul_right q hm
+    have hqc : q ≤ q * cc := by
+      simpa using Nat.mul_le_mul_left q hc
+    have hqt : q * t ≤ (q * cc) * t := Nat.mul_le_mul_right t hqc
+    simpa [x, q, m, cc, t, Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc] using
+      hmq0.trans hqt
+  have hcoef : 1 + 2 * cc ≤ 3 * cc := by omega
+  have hatomCoef : q * (1 + 2 * cc) ≤ 3 * (q * cc) := by
+    have h := Nat.mul_le_mul_left q hcoef
+    simpa [Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc] using h
+  have hatomX :
+      ((q * (1 + 2 * cc)) * 2) * t ≤ 6 * x := by
+    have h := Nat.mul_le_mul_right (2 * t) hatomCoef
+    simpa [x, Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc] using h
+  have hstateX : (m * q) * 3 ≤ 3 * x := by
+    have h := Nat.mul_le_mul_right 3 hmq
+    simpa [Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc] using h
+  have hsupportX : (m * (q * 2)) * 3 ≤ 6 * x := by
+    have h := Nat.mul_le_mul_right 6 hmq
+    simpa [Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc] using h
+  have hchoice :
+      ((q * cc) * 2) * t = 2 * x := by
+    simp [x, Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc]
+  change outMass C p letter (rawVertexList C p E letter) ≤ 19 * x + 2
+  change outMass C p letter (rawVertexList C p E letter) ≤
+    19 * ((q * cc) * t) + 2 at hraw
+  have hraw' :
+      outMass C p letter (rawVertexList C p E letter) ≤
+        (m * q) * 3 + (m * (q * 2)) * 3 +
+        ((q * (1 + 2 * cc)) * 2) * t +
+        ((q * cc) * 2) * t + ((q * cc) * 2) * t + 2 := by
+    simpa [q, m, cc, t] using hraw
+  rw [hchoice, hchoice] at hraw'
+  omega
+
+/-- The exact adjacency edge count consumed by the indexed solver inherits the
+same `19*q*c*T+2` bound. -/
+theorem edgeCount_le_nineteen
+    (E : Listing C) (letter : S → P → Bool) :
+    BuchiSolver.Worklist.AdjacencyCost.edgeCount (adjacency C p E letter) ≤
+      19 * ((programStateCount p * coalitionCount C E) * moveVolume C E) + 2 :=
+  (edgeCount_le_raw_outMass C p E letter).trans
+    (raw_outMass_le_nineteen C p E letter)
+
+#print axioms raw_outMass_structural_bound
+#print axioms one_le_coalitionCount
+#print axioms raw_outMass_le_nineteen
+#print axioms edgeCount_le_nineteen
+
 #print axioms stateVertexList_outMass_le
 #print axioms supportVertexList_outMass_le
 #print axioms sink_outMass
