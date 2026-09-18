@@ -71,7 +71,8 @@ theorem mapIndicesTimed_bound (k : Nat) (vertices xs : List α) :
   | nil => simp [mapIndicesTimed]
   | cons x xs ih =>
     have hx := idxOfTimed_bound k x vertices
-    simp only [mapIndicesTimed, List.length_cons, Nat.add_mul, Nat.one_mul]
+    simp only [mapIndicesTimed, List.length_cons]
+    rw [Nat.add_mul xs.length 1 (4 + (k + 3) * vertices.length), Nat.one_mul]
     omega
 
 /-- Number of entries in already prepared rows, used only by the proof. -/
@@ -102,8 +103,9 @@ theorem indexRowsTimed_bound (k : Nat) (vertices : List α) (rows : List (List �
   | nil => simp [indexRowsTimed, rowMass]
   | cons xs xss ih =>
     have hx := mapIndicesTimed_bound k vertices xs
-    simp only [indexRowsTimed, List.length_cons, rowMass,
-      Nat.mul_add, Nat.add_mul, Nat.mul_one]
+    simp only [indexRowsTimed, List.length_cons, rowMass]
+    rw [Nat.mul_add 4 xss.length 1, Nat.mul_one,
+      Nat.add_mul xs.length (rowMass xss) (4 + (k + 3) * vertices.length)]
     omega
 
 -- Kernel-checked computation examples, not asymptotic evidence by sampling.
