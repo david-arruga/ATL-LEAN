@@ -24,7 +24,7 @@ variable [Fintype Agt] [DecidableEq Agt] [DecidableEq S]
 pair, hence exactly twice the allocator counter. -/
 theorem programStateList_length :
     (programStateList p).length = 2 * p.store.next := by
-  simp [programStateList, List.length_flatMap]
+  simp [programStateList, List.length_flatMap, Nat.mul_comm]
 
 /-- Filtering a candidate list cannot increase its length. -/
 private theorem minimalSupportList_length_le {X : Type} [DecidableEq X]
