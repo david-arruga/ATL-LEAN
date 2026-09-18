@@ -82,7 +82,9 @@ def pruneOrderedTimed (kSubset : Nat) (xs : List (Finset X)) : List (Finset X) �
   apply List.filter_congr
   intro H hH
   apply Bool.eq_iff_iff.mpr
-  simp [minimalTestTimed, prune, hH, imp_iff_not_or]
+  simp only [minimalTestTimed, allTimed_value, List.all_eq_true,
+    decide_eq_true_eq, prune, Finset.mem_filter, List.mem_toFinset]
+  exact ⟨fun h => ⟨hH, h⟩, fun h => h.2⟩
 
 def pruneBudget (kSubset n : Nat) : Nat := 1 + (5 + (2 * kSubset + 5) * n) * n
 
