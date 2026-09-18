@@ -35,7 +35,7 @@ def inputArenaVolumeUpper
 theorem arenaVolume_compileInput_le
     (f : Input P (CoalitionCode Agt)) (E : Listing C) :
     arenaVolume C (compileInput f) E ≤ inputArenaVolumeUpper C f E := by
-  have hq := compiled_programStateCount_le_four (C := C) f
+  have hq := compiled_programStateCount_le_four f
   have h1 := Nat.mul_le_mul_right (coalitionCount C E) hq
   have h2 := Nat.mul_le_mul_right (moveVolume C E) h1
   simpa [arenaVolume, inputArenaVolumeUpper, Nat.mul_assoc] using h2
