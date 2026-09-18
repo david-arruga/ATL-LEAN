@@ -148,7 +148,7 @@ def jointMoveCount (s : S) : Nat :=
 theorem one_le_jointMoveCount (s : S) : 1 ≤ jointMoveCount C s := by
   have hpos : 0 < Fintype.card (JointMoveCode C s) :=
     Fintype.card_pos_iff.mpr ⟨defaultJointMoveCode C s⟩
-  simpa [jointMoveCount] using hpos
+  exact Nat.succ_le_iff.mpr hpos
 
 /-- Number of executable coalition moves for one Boolean coalition. -/
 def coalitionMoveCount (A : CoalitionCode Agt) (s : S) : Nat :=
