@@ -23,17 +23,24 @@ example : (built true).1.2.arena.succ.toList.flatten.length = 40 := by decide
 example : (built false).1.2.arena.succ.toList.flatten.length = 40 := by decide
 
 /-- These execute the existing solver on the NEWLY constructed input.
-Index zero is the concrete model's initial state/polarity in this regression. -/
-example : (BuchiSolver.Indexed.solveMask (built true).1.2.arena
-    (built true).1.2.buchi)[0]? = some true := by decide
-example : (BuchiSolver.Indexed.solveMask (built false).1.2.arena
-    (built false).1.2.buchi)[0]? = some false := by decide
+Index zero is the concrete model's initial state/polarity in this regression.
+Kernel reduction avoids duplicating this computation in the elaborator; no
+native evaluation axiom or external-checker assumption is introduced. -/
+theorem packed_true_decision :
+    (BuchiSolver.Indexed.solveMask (built true).1.2.arena
+      (built true).1.2.buchi)[0]? = some true := by decide +kernel
+
+theorem packed_false_decision :
+    (BuchiSolver.Indexed.solveMask (built false).1.2.arena
+      (built false).1.2.buchi)[0]? = some false := by decide +kernel
 
 theorem concrete_packing_bound :
     (built true).2 ≤ arenaBudget model program 1 prep access rowPrices listing
       (fun _ _ => true) :=
   prepareArenaTimed_bound model program 1 prep access rowPrices listing (fun _ _ => true)
 
+#print axioms packed_true_decision
+#print axioms packed_false_decision
 #print axioms concrete_packing_bound
 
 end ACGFinitePackedArenaRegression
