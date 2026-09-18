@@ -266,7 +266,7 @@ theorem vertexList_length_le_eight
   have hmem : A0 ∈ E.coalitions := E.coalitions_complete A0
   have hcpos : 0 < coalitionCount C E := by
     change 0 < E.coalitions.length
-    exact List.length_pos.mpr ⟨A0, hmem⟩
+    exact List.length_pos_iff_exists_mem.mpr ⟨A0, hmem⟩
   have hc : 1 ≤ coalitionCount C E := Nat.succ_le_iff.mpr hcpos
   let q := programStateCount p
   let cc := coalitionCount C E
