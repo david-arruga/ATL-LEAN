@@ -75,7 +75,7 @@ theorem prepareJobTimed_bound (prep : ACGFiniteProgramSupportCost.Prices)
   | atom sa =>
       rcases sa with ⟨s, x⟩
       cases x <;> simp [prepareJobTimed, localJobBudget] <;> omega
-  | _ => simp [prepareJobTimed, localJobBudget]; omega
+  | _ => simp [prepareJobTimed, localJobBudget] <;> omega
 
 def prepareJobsTimed (prep : ACGFiniteProgramSupportCost.Prices) (a : AccessPrices)
     (E : Listing C) (letter : S → P → Bool)
@@ -87,7 +87,7 @@ def prepareJobsTimed (prep : ACGFiniteProgramSupportCost.Prices) (a : AccessPric
     (a : AccessPrices) (E : Listing C) (letter : S → P → Bool) (vs : List (Vertex C p)) :
     (prepareJobsTimed C p prep a E letter (atomCodeList C p E) vs).1 =
       vs.map (jobOf C p E letter) := by
-  simp [prepareJobsTimed]
+  simp only [prepareJobsTimed, traverseTimed_value, prepareJobTimed_value]
 
 private theorem chargeSum_constant {X : Type} (k : Nat) (xs : List X) :
     chargeSum (fun _ => k) xs = k * xs.length := by
@@ -203,7 +203,7 @@ example (prep : ACGFiniteProgramSupportCost.Prices) (a : AccessPrices)
     (prepareJobsTimed C p prep a E letter atoms [.top, .bot]).2 = 11 := by rfl
 
 example (prep : ACGFiniteProgramSupportCost.Prices) (a : AccessPrices)
-    (E : Listing C) (letter : S → P → Bool) (atoms : List (ACGFiniteEnumeration.ExecAtom p))
+    (E : Listing C) (letter : S → P →Bool) (atoms : List (ACGFiniteEnumeration.ExecAtom p))
     (s : S) (H : Finset (ACGFiniteEnumeration.ExecAtom p)) :
     prepareJobTimed C p prep a E letter atoms (.support (s, H)) = (.support s H atoms, 2) := by rfl
 
