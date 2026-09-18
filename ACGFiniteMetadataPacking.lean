@@ -38,7 +38,7 @@ theorem buchiBitTimed_bound (v : Vertex C p) :
       have h := programNodeTimed_bound p qs.1
       simp only [buchiBitTimed]
       omega
-  | _ => simp [buchiBitTimed]
+  | _ => simp only [buchiBitTimed]; omega
 
 def buchiListTimed (vs : List (Vertex C p)) : List Bool × Nat :=
   traverseTimed (buchiBitTimed C p) vs
@@ -70,8 +70,8 @@ def packVectorsTimed {n : Nat} (vs : List (Vertex C p)) (rows : List (List Nat))
   let own := mapTimed 2 (ownerAcc C p) vs
   let b := buchiListTimed C p vs
   let rs := finRowsTimed n rows hvalid
-  let ov := vectorTimed own.1 (by simpa using hvs)
-  let bv := vectorTimed b.1 (by simpa using hvs)
+  let ov := vectorTimed own.1 (by simpa [own] using hvs)
+  let bv := vectorTimed b.1 (by simpa [b] using hvs)
   let sv := vectorTimed rs.1 (by rw [finRowsTimed_length]; exact hrs)
   (⟨ov.1, bv.1, sv.1⟩, own.2 + b.2 + rs.2 + ov.2 + bv.2 + sv.2 + 4)
 
