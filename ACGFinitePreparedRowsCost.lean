@@ -117,9 +117,10 @@ theorem prepared_rows_certificate (k : Nat) (c : Prices) (E : Listing C)
             (4 + (k + 3) * ArenaSize C p E letter)) + 1 :=
   ⟨rowsThenIndex_value C p k c E letter _, rowsThenIndex_all_bound C p k c E letter⟩
 
-example (c : Prices) : runJobsTimed C p c [] = ([], 1) := by rfl
-example (c : Prices) : runJobsTimed C p c [.top, .bot] =
-    ([[Vertex.top], [Vertex.bot]], 23) := by rfl
+example (c : Prices) : runJobsTimed C p c ([] : List (RowJob C p)) =
+    (([] : List (List (Vertex C p))), 1) := by rfl
+example (c : Prices) : runJobsTimed C p c ([.top, .bot] : List (RowJob C p)) =
+    (([[Vertex.top], [Vertex.bot]] : List (List (Vertex C p))), 23) := by rfl
 
 #print axioms runJobsTimed_bound
 #print axioms runJobs_rowJobs_value
