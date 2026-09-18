@@ -91,9 +91,9 @@ theorem pointKnownTimed_bound (k : Nat) (E : Listing C) (letter : S → P → Bo
       (1 + (k + 3) * ArenaSize C p E letter) + 4 := by
   have hd := packKnownTimed_bound C p E letter vs rows hv hr
   have hj := ListIndex.idxOfTimed_bound k (initialVertex C p) vs
-  rw [hv] at hj
-  simp only [pointKnownTimed]
-  omega
+  have hl : vs.length = ArenaSize C p E letter := congrArg List.length hv
+  rw [hl] at hj
+  exact Nat.add_le_add_right (Nat.add_le_add hd hj) 4
 
 /-- Global preparation happens once; the original list is not lost before the
 initial search. The returned package includes the computed initial Fin index. -/
@@ -113,7 +113,11 @@ def preparePointedTimed (k : Nat) (prep : ACGFiniteProgramSupportCost.Prices)
       ⟨ArenaSize C p E letter,
         ⟨⟨directAdjacency C p E letter, buchiVector C p E letter⟩,
           initialIndex C p E letter⟩⟩ := by
-  simp only [preparePointedTimed, pointKnownTimed_value]
+  exact pointKnownTimed_value C p k E letter
+    (prepareIndexedRowsTimed C p k prep a row E letter).1.vertices
+    (prepareIndexedRowsTimed C p k prep a row E letter).1.rows
+    (prepareIndexedRowsTimed_vertices C p k prep a row E letter)
+    (prepareIndexedRowsTimed_rows C p k prep a row E letter)
 
 /-- The old arena budget plus initial lookup and attachment, not a second
 arena-construction cost. This function is a proof-side specification only. -/
@@ -151,8 +155,9 @@ def runProgramTimed (k : Nat) (prep : ACGFiniteProgramSupportCost.Prices)
     (runProgramTimed C p k prep a row E letter).1 =
       (solveMask (directAdjacency C p E letter) (buchiVector C p E letter))[
         (initialIndex C p E letter).val] := by
-  simp only [runProgramTimed, preparePointedTimed_value, solveInitialTimed,
-    Cost.solveMaskTimed_value]
+  change (solveInitialTimed (preparePointedTimed C p k prep a row E letter).1).1 = _
+  rw [preparePointedTimed_value C p k prep a row E letter]
+  simp only [solveInitialTimed, Cost.solveMaskTimed_value]
 
 theorem solveInitialTimed_canonical_bound (E : Listing C) (letter : S → P → Bool) :
     (solveInitialTimed ⟨ArenaSize C p E letter,
