@@ -12,7 +12,7 @@ for the global edge-volume proof.
 namespace ACGFiniteEdgeLocal
 
 open ATLExecutable ACGFiniteMoves ACGFiniteArena ACGFiniteEnumeration
-open ACGFiniteAdjacency ACGFiniteMoveVolume
+open ACGExecutableTransition ACGFiniteAdjacency ACGFiniteMoveVolume
 
 variable {P Agt S : Type}
 variable (C : CGS P Agt S)
@@ -105,13 +105,13 @@ theorem outDegree_state_le_three
 /-- A support position exposes at most one edge per support atom plus the
 explicit `.top` edge. -/
 theorem outDegree_support_le
-    (letter : S → P → Bool) (s : S) (H : Finset (ExecAtom p)) :
+    (letter : S → P → Bool) (s : S) (H : Finset (ACGFiniteArena.ExecAtom p)) :
     outDegree C p letter (.support (s, H)) ≤ H.card + 1 := by
   change
     (H.image (fun a => Vertex.atom (s, a)) ∪ {Vertex.top}).card ≤ H.card + 1
   calc
     _ ≤ (H.image (fun a => Vertex.atom (s, a))).card +
-        ({Vertex.top} : Finset (Vertex C p)).card := Finset.card_union_le
+        ({Vertex.top} : Finset (Vertex C p)).card := Finset.card_union_le _ _
     _ ≤ H.card + 1 := by
       exact Nat.add_le_add Finset.card_image_le (by simp)
 
@@ -119,7 +119,7 @@ theorem outDegree_support_le
 most three because emitted minimal supports have cardinality at most two. -/
 theorem outDegree_compiled_support_le_three
     (letter : S → P → Bool) (q : ProgramState p) (s : S)
-    (H : Finset (ExecAtom p))
+    (H : Finset (ACGFiniteArena.ExecAtom p))
     (hH : H ∈ programSupports flipCoal p q (letter s)) :
     outDegree C p letter (.support (s, H)) ≤ 3 := by
   have hd := outDegree_support_le C p letter s H
@@ -144,7 +144,7 @@ theorem outDegree_box_le
   calc
     _ ≤ ((coalitionMoves C A s).image
           (fun mu => Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩)).card +
-        ({Vertex.bot} : Finset (Vertex C p)).card := Finset.card_union_le
+        ({Vertex.bot} : Finset (Vertex C p)).card := Finset.card_union_le _ _
     _ ≤ (coalitionMoves C A s).card + 1 := by
       exact Nat.add_le_add Finset.card_image_le (by simp)
     _ = coalitionMoveCount C A s + 1 := by
@@ -163,7 +163,7 @@ theorem outDegree_diamond_le
   calc
     _ ≤ ((coalitionMoves C (flipCoal A) s).image
           (fun nu => Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩)).card +
-        ({Vertex.top} : Finset (Vertex C p)).card := Finset.card_union_le
+        ({Vertex.top} : Finset (Vertex C p)).card := Finset.card_union_le _ _
     _ ≤ (coalitionMoves C (flipCoal A) s).card + 1 := by
       exact Nat.add_le_add Finset.card_image_le (by simp)
     _ = coalitionMoveCount C (flipCoal A) s + 1 := by
@@ -183,7 +183,7 @@ theorem outDegree_boxChoice_le
   calc
     _ ≤ ((responseStates C A s mu).image
           (fun t => Vertex.state (q, t))).card +
-        ({Vertex.top} : Finset (Vertex C p)).card := Finset.card_union_le
+        ({Vertex.top} : Finset (Vertex C p)).card := Finset.card_union_le _ _
     _ ≤ (responseStates C A s mu).card + 1 := by
       exact Nat.add_le_add Finset.card_image_le (by simp)
     _ ≤ coalitionMoveCount C (flipCoal A) s + 1 := by
@@ -203,7 +203,7 @@ theorem outDegree_diaChoice_le
   calc
     _ ≤ ((diamondResponseStates C A s nu).image
           (fun t => Vertex.state (q, t))).card +
-        ({Vertex.bot} : Finset (Vertex C p)).card := Finset.card_union_le
+        ({Vertex.bot} : Finset (Vertex C p)).card := Finset.card_union_le _ _
     _ ≤ (diamondResponseStates C A s nu).card + 1 := by
       exact Nat.add_le_add Finset.card_image_le (by simp)
     _ ≤ coalitionMoveCount C A s + 1 := by
