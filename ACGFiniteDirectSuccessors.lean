@@ -29,11 +29,6 @@ def supportAtomList (E : Listing C) (H : Finset (ExecAtom p)) :
     a ∈ supportAtomList C p E H ↔ a ∈ H := by
   simp [supportAtomList]
 
-theorem supportAtomList_nodup
-    (E : Listing C) (H : Finset (ExecAtom p)) :
-    (supportAtomList C p E H).Nodup := by
-  exact (atomCodeList_nodup C p E).filter _
-
 /-- Direct list of response states to a fixed box coalition move.  Duplicates
 created by distinct moves with the same CGS outcome are removed. -/
 def responseStateList
