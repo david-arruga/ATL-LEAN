@@ -1,4 +1,5 @@
 import ACGFiniteDirectSuccessors
+import ACGFiniteEdgeLocal
 import BuchiAttractorAdjacency
 
 /-!
@@ -40,9 +41,9 @@ def vertexIndexOf
     (i : VertexIndex C p E letter) :
     vertexIndexOf C p E letter (vertexAt C p E letter i)
       (vertexAt_mem C p E letter i) = i := by
-  apply Fin.ext
-  unfold vertexIndexOf vertexAt
-  exact (vertexList_nodup C p E letter).get_idxOf i
+  apply ACGFiniteEdgeLocal.vertexAt_injective C p E letter
+  exact vertexAt_vertexIndexOf C p E letter
+    (vertexAt C p E letter i) (vertexAt_mem C p E letter i)
 
 /-- Direct outgoing row: enumerate actual structural successors, then look up
 their solver indices. -/
@@ -74,7 +75,7 @@ def directSuccRow
         {w // w ∈ successorList C p E letter (vertexAt C p E letter i)} :=
       ⟨vertexAt C p E letter j, hs⟩
     refine ⟨wh, ?_, ?_⟩
-    · exact List.mem_attach.mpr hs
+    · exact List.mem_attach _ _
     · simpa [wh] using (vertexIndexOf_vertexAt C p E letter j).symm
 
 theorem directSuccRow_nodup
@@ -82,7 +83,7 @@ theorem directSuccRow_nodup
     (i : VertexIndex C p E letter) :
     (directSuccRow C p E letter i).Nodup := by
   apply List.Nodup.map
-  · intro a ha b hb hab
+  · intro a b hab
     apply Subtype.ext
     have h := congrArg (vertexAt C p E letter) hab
     simpa using h
