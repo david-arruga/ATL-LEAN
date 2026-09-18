@@ -287,15 +287,14 @@ theorem vertexList_length_le_eight
   have hsecond : t * (q * 2) ≤ 2 * x := by
     have h := Nat.mul_le_mul_left 2 hqt
     simpa [Nat.mul_comm, Nat.mul_left_comm, Nat.mul_assoc] using h
-  have hchoice1 : (q * cc) * t = x := rfl
-  have hchoice2 : (q * cc) * t = x := rfl
   have hv' :
       (vertexList C p E letter).length ≤
         t * q + t * (q * 2) + t * (q * (1 + 2 * cc)) +
         (q * cc) * t + (q * cc) * t + 2 := by
     simpa [q, cc, t] using hv
-  rw [hchoice1, hchoice2] at hv'
-  change (vertexList C p E letter).length ≤ 8 * x + 2
+  dsimp [x] at hfirst hsecond hthird
+  change (vertexList C p E letter).length ≤
+    8 * ((q * cc) * t) + 2
   omega
 
 #print axioms vertexList_length_le_eight
