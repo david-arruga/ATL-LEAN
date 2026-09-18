@@ -4,26 +4,28 @@ Formalización Lean de la compilación ATL→ACG y del procedimiento de model ch
 
 ## Punto de continuidad — 18/09/2026
 
-Consultar primero [el cierre de la entrada completa del solver](docs/CHECKPOINT_2026_09_18_PACKED_ARENA_COST.md): código/configuración comprobados `00cabef7`, CI `35347362613` aprobada, diagnóstico incremental con **1094 trabajos** y **40 consultas explícitas de axiomas sin `sorryAx` ni axiomas propios/nativos**.
+Consultar primero [el cierre de la decisión completa y su coste compuesto](docs/CHECKPOINT_2026_09_18_FULL_DECISION_COST.md): código/configuración comprobados `5b5b569e`, CI `35384429590` aprobada, diagnóstico incremental con **1100 trabajos** y **22 consultas explícitas de axiomas sin `sorryAx` ni axiomas propios/nativos**.
 
-`ACGFinitePackedArena.prepareArenaTimed` construye vértices y filas, calcula propietarios y aceptación Büchi, convierte los índices a `Fin`, crea los vectores y devuelve una **`Adjacency` y su máscara Büchi con dimensión calculada**. Consume las listas realmente generadas y mide la dimensión sin volver a enumerar la arena. `packed_arena_certificate` prueba igualdad del paquete completo con la entrada directa anterior y una cota del contador de la misma ejecución.
+**Punto de entrada:** `ACGFiniteInputDecision.decideInputTimed`. Recibe una fórmula `Input` con coaliciones booleanas, la representación finita `Listing`, la letra y los precios del modelo; devuelve `Bool × Nat`. Compila el `Program` una vez, construye y empaqueta la arena, busca el inicio en la misma lista generada y ejecuta el solver sobre ese paquete. `input_decision_certificate` reúne la equivalencia con la satisfacción ATL de la fórmula decodificada y la cota del contador de la misma llamada.
 
-La cota añade a `globalRowsBudget` el término `17 + (32 + 4*r)*n + 3*m`, con `r=p.store.next`, `n=ArenaSize` y `m=edgeCount`. Incluye la búsqueda del nodo para Büchi, la medida de longitud y los recorridos de conversión. Los precios de consultas y push de arrays siguen siendo un **modelo abstracto**, no tiempo físico, complejidad en bits ni garantía del asignador.
+`atl_decision_certificate` da la especialización a la fórmula matemática original mediante el encoder lógico no computable `encodeCoal`. No se confunde ese puente con la entrada ejecutable ni se afirma un procedimiento para decidir predicados arbitrarios. La compilación nueva retiene el Program que consume esta ruta; no construye una tabla simbólica inutilizada ni compila dos veces. El compilador de tabla anterior permanece intacto.
 
-Se compilaron diez comprobaciones concretas, incluidas dos decisiones del solver sobre la entrada recién empaquetada; ambas tienen consultas explícitas de axiomas y se verifican con `decide +kernel`. No son un certificado general del coste de toda la ejecución ni una certificación de Python.
+**Coste compuesto:** `5*N + A + I0 + 600*(n*m) + 7`, desplegando los presupuestos, con A=`arenaBudget`, I0=`1+(k+3)*n` y N=`inputNodeCount`. A no es una constante: conserva los términos de construcción, coaliciones y duplicados. La composición de todas las fases queda cerrada, pero todavía hay que simplificar el presupuesto en tamaños explícitos de entrada. No se anuncia tiempo físico certificado ni una cota optimizada no demostrada.
 
-**Frontera:** programa ya compilado, `Listing` y letra booleana. Generar/leer `Listing` y justificar costes de máquina de sus consultas siguen fuera del contrato. La construcción completa de la entrada del solver queda cerrada bajo esa frontera; no se ha cerrado todavía todo el model checker instrumentado.
+**Frontera:** Input codificado, Listing y letra. Generar/leer Listing y el parser siguen fuera; los cargos de sus consultas y otras operaciones son abstractos. Los teoremas requieren la correspondencia de etiquetas de la interfaz anterior. Los ejemplos concretos comprueban true/false en el punto de entrada completo y un inicio de índice 2, no fijado a cero.
 
-**Siguiente bloque:** compartir la preparación global entre empaquetado y búsqueda inicial, ejecutar el solver sobre ese mismo paquete y sumar los contadores. Después conectar la compilación del programa y simplificar/presentar el presupuesto total. No reconstruir los vértices para recuperar el índice inicial ni repetir la corrección lógica ya demostrada.
+**Siguiente bloque:** simplificar `inputDecisionBudget` con las cotas ya verificadas de fórmula, CGS, aristas, coaliciones y movimientos, distinguiendo agentes fijos y variables. No rehacer la corrección lógica, la construcción o su composición ya cerradas. La actualización de la tesis y la evaluación Python permanecen como frentes distintos.
 
 ## Cierres anteriores vigentes
 
-[Preparación global de vértices y filas](docs/CHECKPOINT_2026_09_18_GLOBAL_PREPARATION_COST.md), código `f4ffa12f`, CI `35342254990`, 1086 trabajos y 34 consultas. Sus pendientes de propietarios/Büchi/empaquetado quedan superados por el nuevo bloque.
+[Entrada completa del solver y empaquetado](docs/CHECKPOINT_2026_09_18_PACKED_ARENA_COST.md), código `00cabef7`, CI `35347362613`, 1094 trabajos y 40 consultas. Sus pendientes de búsqueda inicial, solver y enlace con compilación quedan superados por el nuevo bloque.
+
+[Preparación global de vértices y filas](docs/CHECKPOINT_2026_09_18_GLOBAL_PREPARATION_COST.md), código `f4ffa12f`, CI `35342254990`, 1086 trabajos y 34 consultas.
 
 [Preparación local de soportes y átomos](docs/CHECKPOINT_2026_09_18_LOCAL_PREPARATION_COST.md), código `aa384b72`, CI `35338848658`, 1076 trabajos y 41 consultas; y [generación de filas e indexación](docs/CHECKPOINT_2026_09_18_STRUCTURAL_ROWS_COST.md), código `f75b3c4a`, CI `35334577360`, 1066 trabajos y 37 consultas. La antigua cifra 870 fue una errata corregida en ese checkpoint.
 
-[Arena directa e indexación](docs/CHECKPOINT_2026_09_18_DIRECT_INDEX_COST.md), código `5c704902`, CI `35331180857`, y [certificado de decisión y coste del solver](docs/CHECKPOINT_2026_09_18_TIMED_CERTIFICATE.md), código `e7f1c451`, CI `35326922544`. Sus fronteras de coste se conservan; no equivalen por sí solas a la composición completa pendiente.
+[Arena directa e indexación](docs/CHECKPOINT_2026_09_18_DIRECT_INDEX_COST.md), código `5c704902`, CI `35331180857`, y [certificado de decisión y coste del solver](docs/CHECKPOINT_2026_09_18_TIMED_CERTIFICATE.md), código `e7f1c451`, CI `35326922544`. Sus resultados parciales siguen siendo componentes del cierre actual.
 
-La rama de desarrollo es `codex/lean-baseline`; `main` no se ha actualizado. Los diagnósticos son artefactos privados con siete días de retención y el checkpoint identifica las copias descargadas. Estos registros no sustituyen una actualización del MAIN ni del ZIP/PDF de la tesis. Python y LaTeX no se modificaron en este bloque.
+La rama de desarrollo es `codex/lean-baseline`; `main` no se ha actualizado. Los diagnósticos privados tienen siete días de retención y el checkpoint identifica copias descargadas. Estos registros no sustituyen una actualización del MAIN ni del ZIP/PDF. Python y LaTeX no se modificaron en este bloque, y el programa Python no queda certificado por estos teoremas.
 
-[Estado de corrección extremo a extremo](docs/END_TO_END_CORRECTNESS_STATUS.md) conserva el cierre lógico. [Registro de formalización](docs/FORMALIZATION_STATUS.md) conserva la evolución histórica; sus pendientes deben leerse junto con las actualizaciones posteriores, no como una lista actual independiente.
+[Estado de corrección extremo a extremo](docs/END_TO_END_CORRECTNESS_STATUS.md) conserva el cierre lógico. [Registro de formalización](docs/FORMALIZATION_STATUS.md) conserva la historia; sus pendientes deben leerse junto con los cierres posteriores, no como una lista actual independiente.
