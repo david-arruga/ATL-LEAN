@@ -169,19 +169,28 @@ theorem packSizedTimed_value (E : Listing C) (letter : S → P → Bool)
     (⟨ArenaSize C p E letter, x⟩ : Sigma SolverInput))
   apply solverInput_eq
   · apply Vector.toList_inj.mp
-    change (packVectorsTimed C p _ _ _ _ _).1.owner.toList = _
+    change (packVectorsTimed C p (vertexList C p E letter) (canonicalRows C p E letter)
+      rfl (canonicalRows_length C p E letter) (canonicalRows_valid C p E letter)).1.owner.toList =
+        (ownerVector C p E letter).toList
     rw [packVectorsTimed_owner]
     exact (vector_ofFn_on_list (vertexList C p E letter) (ownerAcc C p)).symm
   · apply Vector.toList_inj.mp
-    change (packVectorsTimed C p _ _ _ _ _).1.succ.toList = _
+    change (packVectorsTimed C p (vertexList C p E letter) (canonicalRows C p E letter)
+      rfl (canonicalRows_length C p E letter) (canonicalRows_valid C p E letter)).1.succ.toList =
+        (directSuccessorVector C p E letter).toList
     rw [packVectorsTimed_succ]
-    rw [show canonicalRows C p E letter =
-      ((List.finRange (ArenaSize C p E letter)).map (directSuccRow C p E letter)).map
-        (List.map Fin.val) by simp only [canonicalRows, List.map_map, Function.comp_def]]
-    rw [finRowsTimed_roundtrip]
-    exact (vector_ofFn_list (directSuccRow C p E letter)).symm
+    calc
+      _ = (List.finRange (ArenaSize C p E letter)).map (directSuccRow C p E letter) := by
+        simpa only [List.map_map, Function.comp_def, canonicalRows] using
+          finRowsTimed_roundtrip
+            ((List.finRange (ArenaSize C p E letter)).map (directSuccRow C p E letter))
+            (by simpa only [List.map_map, Function.comp_def, canonicalRows] using
+              canonicalRows_valid C p E letter)
+      _ = _ := (vector_ofFn_list (directSuccRow C p E letter)).symm
   · apply Vector.toList_inj.mp
-    change (packVectorsTimed C p _ _ _ _ _).1.buchi.toList = _
+    change (packVectorsTimed C p (vertexList C p E letter) (canonicalRows C p E letter)
+      rfl (canonicalRows_length C p E letter) (canonicalRows_valid C p E letter)).1.buchi.toList =
+        (buchiVector C p E letter).toList
     rw [packVectorsTimed_buchi]
     exact (vector_ofFn_on_list (vertexList C p E letter) (buchiBit C p)).symm
 
