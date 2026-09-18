@@ -165,8 +165,8 @@ theorem packSizedTimed_value (E : Listing C) (letter : S → P → Bool)
   subst vs
   subst rows
   subst n
-  apply Sigma.ext rfl
-  apply heq_of_eq
+  apply congrArg (fun x : SolverInput (ArenaSize C p E letter) =>
+    (⟨ArenaSize C p E letter, x⟩ : Sigma SolverInput))
   apply solverInput_eq
   · apply Vector.toList_inj.mp
     change (packVectorsTimed C p _ _ _ _ _).1.owner.toList = _
