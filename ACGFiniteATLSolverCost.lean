@@ -10,7 +10,7 @@ computable.
 -/
 namespace ACGFiniteATLSolverCost
 
-open ATLExecutable ACGFiniteEnumeration ACGFiniteEnumerationSize
+open ATLCompilation ATLExecutable ACGFiniteEnumeration ACGFiniteEnumerationSize
 open ACGFiniteMoveVolume ACGFiniteVertexSize
 open ACGFiniteSolverPipelineCost ACGFiniteInputSolverCost
 
