@@ -39,7 +39,7 @@ theorem rowEntries_le_outMass_indices
       have hrow :
           (adjacency C p E letter).succ[i.val].length =
             (succRow C p E letter i).length := by
-        rfl
+        simp [adjacency, successorVector]
       rw [hrow]
       exact Nat.add_le_add hi ih
 
@@ -52,14 +52,19 @@ theorem edgeCount_le_vertexList_outMass
   unfold AdjacencyCost.edgeCount
   have h := rowEntries_le_outMass_indices C p E letter
     (List.finRange (vertexList C p E letter).length)
-  rw [show
-    ((List.finRange (vertexList C p E letter).length).map
-      (fun i => outDegree C p letter (vertexAt C p E letter i))).sum =
-      outMass C p letter (vertexList C p E letter) by
-        unfold outMass vertexAt
-        rw [← List.map_map]
-        rw [List.map_get_finRange]]
-    at h
+  have henum :
+      (List.finRange (vertexList C p E letter).length).map
+          (fun i => vertexAt C p E letter i) =
+        vertexList C p E letter := by
+    unfold vertexAt
+    exact List.map_get_finRange (vertexList C p E letter)
+  have hmass :
+      ((List.finRange (vertexList C p E letter).length).map
+        (fun i => outDegree C p letter (vertexAt C p E letter i))).sum =
+      outMass C p letter (vertexList C p E letter) := by
+    unfold outMass
+    rw [← henum, List.map_map]
+  rw [hmass] at h
   exact h
 
 /-- Deduplication cannot increase nonnegative out-degree mass. -/
@@ -68,9 +73,9 @@ theorem vertexList_outMass_le_raw
     outMass C p letter (vertexList C p E letter) ≤
       outMass C p letter (rawVertexList C p E letter) := by
   unfold outMass vertexList
-  have hsub :
-      (rawVertexList C p E letter).dedup.map (outDegree C p letter) <+
-        (rawVertexList C p E letter).map (outDegree C p letter) :=
+  have hsub : List.Sublist
+      ((rawVertexList C p E letter).dedup.map (outDegree C p letter))
+      ((rawVertexList C p E letter).map (outDegree C p letter)) :=
     (List.dedup_sublist (rawVertexList C p E letter)).map _
   exact hsub.sum_le_sum (by
     intro x hx
