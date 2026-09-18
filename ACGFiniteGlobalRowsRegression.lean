@@ -17,6 +17,9 @@ def model : CGS Unit Unit Unit where
   num_moves_pos := by intros; omega
   tau := fun _ _ => ()
 
+def onlyMove (A : CoalitionCode Unit) (s : Unit) : CoalitionMoveCode model A s :=
+  fun _ => ⟨0, by decide⟩
+
 def listing : Listing model where
   states := [()]
   states_nodup := by simp
@@ -40,13 +43,17 @@ def listing : Listing model where
         funext u
         cases u
         exact h
-  moves := fun _ _ => [fun _ => (0 : Fin 1)]
-  moves_nodup := by intros; simp
+  moves := fun A s => [onlyMove A s]
+  moves_nodup := by intro A s; exact List.nodup_singleton _
   moves_complete := by
     intro A s mu
     apply List.mem_singleton.mpr
     funext a
-    exact Subsingleton.elim _ _
+    apply Fin.ext
+    have h := (mu a).isLt
+    change (mu a).val < 1 at h
+    change (mu a).val = 0
+    omega
 
 def program : Program Unit (CoalitionCode Unit) := compileInput (.prop ())
 def prep : ACGFiniteProgramSupportCost.Prices := ⟨1, 1, 1, 1, 1⟩
