@@ -59,7 +59,8 @@ theorem canonicalRows_nonempty (E : Listing C) (letter : S → P → Bool)
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
   obtain ⟨j, hj⟩ := directSuccRow_nonempty C p E letter i
   intro he
-  have hm := List.mem_map_of_mem Fin.val hj
+  have hm : j.val ∈ (directSuccRow C p E letter i).map Fin.val :=
+    List.mem_map.mpr ⟨j, hj, rfl⟩
   rw [he] at hm
   exact List.not_mem_nil hm
 
@@ -73,7 +74,7 @@ private theorem succ_nodup {n : Nat} (v : PackedVectors n) (rows : List (List Na
     (hn : ∀ xs ∈ rows, xs.Nodup) (i : Fin n) : v.succ[i.val].Nodup := by
   have hm : (v.succ[i.val].map Fin.val) ∈ rows := by
     rw [← hval]
-    exact List.mem_map_of_mem (List.map Fin.val) (succ_mem_toList v i)
+    exact List.mem_map.mpr ⟨_, succ_mem_toList v i, rfl⟩
   exact (hn _ hm).of_map
 
 private theorem succ_total {n : Nat} (v : PackedVectors n) (rows : List (List Nat))
@@ -81,7 +82,7 @@ private theorem succ_total {n : Nat} (v : PackedVectors n) (rows : List (List Na
     (ht : ∀ xs ∈ rows, xs ≠ []) (i : Fin n) : ∃ j, j ∈ v.succ[i.val] := by
   have hm : (v.succ[i.val].map Fin.val) ∈ rows := by
     rw [← hval]
-    exact List.mem_map_of_mem (List.map Fin.val) (succ_mem_toList v i)
+    exact List.mem_map.mpr ⟨_, succ_mem_toList v i, rfl⟩
   have hne := ht _ hm
   cases hs : v.succ[i.val] with
   | nil => exact False.elim (hne (by simp [hs]))
@@ -92,11 +93,13 @@ proof fields and therefore do not cause a second graph construction. -/
 def assemble {n : Nat} (v : PackedVectors n) (rows : List (List Nat))
     (hval : v.succ.toList.map (List.map Fin.val) = rows)
     (hn : ∀ xs ∈ rows, xs.Nodup) (ht : ∀ xs ∈ rows, xs ≠ []) : SolverInput n where
-  arena := { owner := v.owner, succ := v.succ,
-    nodup := succ_nodup v rows hval hn, total := succ_total v rows hval ht }
+  arena := {
+    owner := v.owner
+    succ := v.succ
+    nodup := succ_nodup v rows hval hn
+    total := succ_total v rows hval ht }
   buchi := v.buchi
 
-/-- Specifying equality of data fields is enough; proof fields are irrelevant. -/
 private theorem solverInput_eq {n : Nat} (a b : SolverInput n)
     (ho : a.arena.owner = b.arena.owner) (hs : a.arena.succ = b.arena.succ)
     (hb : a.buchi = b.buchi) : a = b := by
@@ -119,7 +122,7 @@ private theorem vector_ofFn_list {X : Type} {n : Nat} (f : Fin n → X) :
 private theorem vector_ofFn_on_list {X Y : Type} (xs : List X) (f : X → Y) :
     (Vector.ofFn (fun i : Fin xs.length => f (xs.get i))).toList = xs.map f := by
   rw [Vector.toList_ofFn]
-  simpa only [List.map_ofFn, Function.comp_def] using
+  simpa only [List.map_ofFn, Function.comp_def, List.get_eq_getElem] using
     congrArg (List.map f) (List.ofFn_getElem (xs := xs))
 
 theorem canonicalRows_mass (E : Listing C) (letter : S → P → Bool) :
@@ -136,31 +139,32 @@ theorem canonicalRows_mass (E : Listing C) (letter : S → P → Bool) :
           congrArg ((directSuccRow C p E letter i).length + ·) ih
   exact (h _).trans (direct_edgeCount_eq C p E letter)
 
-/-- The dimension is computed from the supplied list. hv/hr are proved by the
-caller; they are not additional semantic assumptions on the CGS. -/
-def packKnownTimed (E : Listing C) (letter : S → P → Bool)
+/-- Dimension-parametric stage. The caller supplies a computed dimension and
+its proof; no length traversal or canonical enumeration runs in this helper. -/
+def packSizedTimed (E : Listing C) (letter : S → P → Bool)
     (vs : List (Vertex C p)) (rows : List (List Nat))
-    (hv : vs = vertexList C p E letter) (hr : rows = canonicalRows C p E letter) :
-    (Sigma SolverInput) × Nat :=
-  let sz := lengthTimed vs
-  let v := packVectorsTimed C p vs rows
-    (n := sz.1) (by simp [sz])
-    (by simp [sz, hv, hr])
-    (by intro xs hx j hj; simpa [sz, hv] using canonicalRows_valid C p E letter xs (hr ▸ hx) j hj)
-  let d := assemble v.1 rows (packVectorsTimed_succ_values C p vs rows _ _ _)
+    (hv : vs = vertexList C p E letter) (hr : rows = canonicalRows C p E letter)
+    {n : Nat} (hsize : vs.length = n) : SolverInput n × Nat :=
+  let v := packVectorsTimed C p vs rows hsize
+    (by simpa [hv, hr] using hsize)
+    (by
+      intro xs hx j hj
+      have hn : n = ArenaSize C p E letter := by simpa [hv] using hsize.symm
+      simpa [hn] using canonicalRows_valid C p E letter xs (hr ▸ hx) j hj)
+  (assemble v.1 rows (packVectorsTimed_succ_values C p vs rows _ _ _)
     (by simpa [hr] using canonicalRows_nodup C p E letter)
-    (by simpa [hr] using canonicalRows_nonempty C p E letter)
-  (⟨sz.1, d⟩, sz.2 + v.2 + 2)
+    (by simpa [hr] using canonicalRows_nonempty C p E letter), v.2 + 1)
 
-/-- Equality of the whole dependent input, including its computed dimension. -/
-theorem packKnownTimed_value (E : Listing C) (letter : S → P → Bool)
+/-- Equality of the whole dependent input, including the supplied dimension. -/
+theorem packSizedTimed_value (E : Listing C) (letter : S → P → Bool)
     (vs : List (Vertex C p)) (rows : List (List Nat))
-    (hv : vs = vertexList C p E letter) (hr : rows = canonicalRows C p E letter) :
-    (packKnownTimed C p E letter vs rows hv hr).1 =
+    (hv : vs = vertexList C p E letter) (hr : rows = canonicalRows C p E letter)
+    {n : Nat} (hsize : vs.length = n) :
+    (⟨n, (packSizedTimed C p E letter vs rows hv hr hsize).1⟩ : Sigma SolverInput) =
       ⟨ArenaSize C p E letter, ⟨directAdjacency C p E letter, buchiVector C p E letter⟩⟩ := by
   subst vs
   subst rows
-  simp only [packKnownTimed, lengthTimed_value]
+  subst n
   apply Sigma.ext rfl
   apply heq_of_eq
   apply solverInput_eq
@@ -181,15 +185,44 @@ theorem packKnownTimed_value (E : Listing C) (letter : S → P → Bool)
     rw [packVectorsTimed_buchi]
     exact (vector_ofFn_on_list (vertexList C p E letter) (buchiBit C p)).symm
 
+theorem packSizedTimed_bound (E : Listing C) (letter : S → P → Bool)
+    (vs : List (Vertex C p)) (rows : List (List Nat))
+    (hv : vs = vertexList C p E letter) (hr : rows = canonicalRows C p E letter)
+    {n : Nat} (hsize : vs.length = n) :
+    (packSizedTimed C p E letter vs rows hv hr hsize).2 ≤
+      packingBudget p.store.next n (rowMass rows) + 1 := by
+  have hp := packVectorsTimed_bound C p vs rows hsize
+    (by simpa [hv, hr] using hsize)
+    (by
+      intro xs hx j hj
+      have hn : n = ArenaSize C p E letter := by simpa [hv] using hsize.symm
+      simpa [hn] using canonicalRows_valid C p E letter xs (hr ▸ hx) j hj)
+  exact Nat.add_le_add_right hp 1
+
+/-- The runtime dimension comes from the supplied list, with its traversal charged. -/
+def packKnownTimed (E : Listing C) (letter : S → P → Bool)
+    (vs : List (Vertex C p)) (rows : List (List Nat))
+    (hv : vs = vertexList C p E letter) (hr : rows = canonicalRows C p E letter) :
+    (Sigma SolverInput) × Nat :=
+  let sz := lengthTimed vs
+  let d := packSizedTimed C p E letter vs rows hv hr (n := sz.1) (by simp [sz])
+  (⟨sz.1, d.1⟩, sz.2 + d.2 + 1)
+
+theorem packKnownTimed_value (E : Listing C) (letter : S → P → Bool)
+    (vs : List (Vertex C p)) (rows : List (List Nat))
+    (hv : vs = vertexList C p E letter) (hr : rows = canonicalRows C p E letter) :
+    (packKnownTimed C p E letter vs rows hv hr).1 =
+      ⟨ArenaSize C p E letter, ⟨directAdjacency C p E letter, buchiVector C p E letter⟩⟩ :=
+  packSizedTimed_value C p E letter vs rows hv hr (by simp)
+
 theorem packKnownTimed_bound (E : Listing C) (letter : S → P → Bool)
     (vs : List (Vertex C p)) (rows : List (List Nat))
     (hv : vs = vertexList C p E letter) (hr : rows = canonicalRows C p E letter) :
     (packKnownTimed C p E letter vs rows hv hr).2 ≤
       16 + (32 + 4 * p.store.next) * ArenaSize C p E letter +
         3 * AdjacencyCost.edgeCount (adjacency C p E letter) := by
-  have hp := packVectorsTimed_bound C p vs rows
-    (n := (lengthTimed vs).1) (by simp) (by simp [hv, hr])
-    (by intro xs hx j hj; simpa [hv] using canonicalRows_valid C p E letter xs (hr ▸ hx) j hj)
+  have hp := packSizedTimed_bound C p E letter vs rows hv hr
+    (n := (lengthTimed vs).1) (by simp)
   simp only [packKnownTimed, lengthTimed_cost]
   simp only [lengthTimed_value, hv, hr, canonicalRows_mass, packingBudget] at hp ⊢
   nlinarith
@@ -246,6 +279,8 @@ theorem packed_arena_certificate (k : Nat) (prep : ACGFiniteProgramSupportCost.P
 #print axioms canonicalRows_nodup
 #print axioms canonicalRows_nonempty
 #print axioms canonicalRows_mass
+#print axioms packSizedTimed_value
+#print axioms packSizedTimed_bound
 #print axioms packKnownTimed_value
 #print axioms packKnownTimed_bound
 #print axioms prepareArenaTimed_value
