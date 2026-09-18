@@ -99,6 +99,15 @@ name = "ACGFiniteUsedAtoms"
 name = "ACGFiniteMoveVolume"
 
 [[lean_lib]]
+name = "ACGFiniteVertexSize"
+
+[[lean_lib]]
+name = "ACGFiniteEdgeLocal"
+
+[[lean_lib]]
+name = "ACGFiniteMoveVolume"
+
+[[lean_lib]]
 name = "ACGFiniteAdjacency"
 
 [[lean_lib]]
