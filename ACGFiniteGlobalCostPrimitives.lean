@@ -51,7 +51,11 @@ theorem gridTimed_bounds (xs : List X) (ys : List Y) {Z : Type}
   have h := flatMapTimed_bounds (fun x => mapTimed 1 (f x) ys)
     (1 + 4 * ys.length) ys.length xs
     (by intro x hx; simp [mapTimed_cost])
-  convert h using 1 <;> ring
+  constructor
+  · calc
+      _ ≤ 1 + (1 + 4 * ys.length + 3 * ys.length + 4) * xs.length := h.1
+      _ = 1 + (5 + 7 * ys.length) * xs.length := by ring
+  · exact h.2
 
 /-- Concatenate prepared families. The list of families is supplied here;
 its construction is charged separately by the caller. -/
