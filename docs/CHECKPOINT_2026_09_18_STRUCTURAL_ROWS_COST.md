@@ -1,5 +1,15 @@
 # Continuidad — generación de filas estructurales e indexación (18/09/2026)
 
+## Rectificación del registro
+
+Al retomar el bloque siguiente se detectó una transcripción errónea: la versión
+inicial de este checkpoint y su resumen indicaban 870 trabajos. El registro real
+del trabajo `105566346760`, ejecución `35334577360`, termina con
+`Build completed successfully (1066 jobs)`. Se corrigen las dos menciones de
+este documento. El commit comprobado, el resultado satisfactorio y el alcance
+de sus garantías no cambian. El dato 870 queda sustituido, no corresponde a
+una segunda ejecución ni a otra versión del código.
+
 ## Estado y versiones
 
 Repositorio privado: `david-arruga/ATL-LEAN`.
@@ -8,7 +18,7 @@ Base de este bloque: `4bac6d46c7530af8da51af09ffe0ce6dc657b98a`.
 Código y configuración comprobados: `f75b3c4adab83aa77cbea8195aed95f6ea3e24dc`.
 GitHub Actions: ejecución `35334577360`, trabajo `105566346760`, intento 1,
 workflow `Lean Action CI`, resultado consultado `completed / success`.
-El registro de compilación informa `Build completed successfully (870 jobs)`.
+El registro de compilación informa `Build completed successfully (1066 jobs)`.
 
 Este bloque amplía la frontera del coste: antes se recibían filas estructurales
 ya construidas; ahora se reciben datos locales preparados y se construyen,
@@ -145,7 +155,7 @@ trasladan sin prueba constantes de una arena reducida a la arena expandida.
 Se ejecutó `lake build` en GitHub Actions con Lean 4.33.1 y las dependencias
 fijadas del repositorio. Se utilizó caché: los módulos anteriores pueden
 aparecer como Replayed. Los tres módulos nuevos aparecen como Built en el
-registro final, y el conjunto termina correctamente con 870 trabajos.
+registro final, y el conjunto termina correctamente con 1066 trabajos.
 No es una reconstrucción limpia de todas las dependencias ni un benchmark
 del algoritmo sobre CGS.
 
