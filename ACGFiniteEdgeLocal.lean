@@ -209,6 +209,26 @@ theorem outDegree_diaChoice_le
     _ ≤ coalitionMoveCount C A s + 1 := by
       exact Nat.add_le_add_right (diamondResponseStates_card_le C A s nu) 1
 
+/-- Uniform local bound for any executable atom at CGS state `s`.
+Silent atoms have degree one; strategic atoms are bounded by the relevant
+partial-move count, itself at most the full joint-move count `d_s`. -/
+theorem outDegree_atom_le_joint_succ
+    (letter : S → P → Bool) (s : S) (a : ACGFiniteArena.ExecAtom p) :
+    outDegree C p letter (.atom (s, a)) ≤ jointMoveCount C s + 1 := by
+  cases a with
+  | silent q =>
+      rw [outDegree_silent C p letter s q]
+      exact Nat.le_add_left 1 (jointMoveCount C s)
+  | box q A =>
+      exact (outDegree_box_le C p letter s q A).trans
+        (Nat.add_le_add_right (coalitionMoveCount_le_joint C A s) 1)
+  | diamond q A =>
+      exact (outDegree_diamond_le C p letter s q A).trans
+        (Nat.add_le_add_right
+          (coalitionMoveCount_le_joint C (flipCoal A) s) 1)
+
+#print axioms outDegree_atom_le_joint_succ
+
 @[simp] theorem outDegree_top
     (letter : S → P → Bool) :
     outDegree C p letter (Vertex.top : Vertex C p) = 1 := by
