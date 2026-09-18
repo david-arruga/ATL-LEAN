@@ -139,25 +139,25 @@ theorem mem_rawSuccessorList_iff
   cases v with
   | state qs =>
       rcases qs with ⟨q, s⟩
-      simp [rawSuccessorList, successors, mem_programSupportList_iff]
+      simp [rawSuccessorList, successors, mem_programSupportList_iff, or_comm]
   | support sh =>
       rcases sh with ⟨s, H⟩
-      simp [rawSuccessorList, successors, mem_supportAtomList_iff]
+      simp [rawSuccessorList, successors, mem_supportAtomList_iff, or_comm]
   | atom sa =>
       rcases sa with ⟨s, a⟩
       cases a with
       | silent q =>
           simp [rawSuccessorList, successors]
       | box q A =>
-          simp [rawSuccessorList, successors, mem_listing_moves]
+          simp [rawSuccessorList, successors, mem_listing_moves, or_comm]
       | diamond q A =>
-          simp [rawSuccessorList, successors, mem_listing_moves]
+          simp [rawSuccessorList, successors, mem_listing_moves, or_comm]
   | boxChoice x =>
       rcases x with ⟨s, q, A, mu⟩
-      simp [rawSuccessorList, successors, mem_responseStateList_iff]
+      simp [rawSuccessorList, successors, mem_responseStateList_iff, or_comm]
   | diaChoice x =>
       rcases x with ⟨s, q, A, nu⟩
-      simp [rawSuccessorList, successors, mem_diamondResponseStateList_iff]
+      simp [rawSuccessorList, successors, mem_diamondResponseStateList_iff, or_comm]
   | top =>
       simp [rawSuccessorList, successors]
   | bot =>
