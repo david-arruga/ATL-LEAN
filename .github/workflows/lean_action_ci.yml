@@ -18,5 +18,27 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: leanprover/lean-action@v1
+      # Keep diagnostics private and available even when the main build fails.
+      # This incremental replay does not replace or suppress that build result.
+      - name: Capture development diagnostics
+        if: always() && github.ref == 'refs/heads/codex/lean-baseline'
+        shell: bash
+        run: |
+          mkdir -p ci-diagnostics
+          set +e
+          lake build > ci-diagnostics/lake-build.log 2>&1
+          result=$?
+          printf '%s\n' "$result" > ci-diagnostics/exit-code.txt
+          git rev-parse HEAD > ci-diagnostics/commit.txt
+          grep -n -A 35 '^error:' ci-diagnostics/lake-build.log > ci-diagnostics/errors.txt || true
+          grep -E "depends on axioms|does not depend on any axioms|Build completed|Built ACGFinite|Replayed ACGFinite" ci-diagnostics/lake-build.log > ci-diagnostics/proof-summary.txt || true
+          exit "$result"
+      - name: Preserve development diagnostics
+        if: always() && github.ref == 'refs/heads/codex/lean-baseline'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lean-development-diagnostics
+          path: ci-diagnostics/
+          retention-days: 7
       - uses: leanprover-community/docgen-action@v1
         if: github.ref == 'refs/heads/main'
