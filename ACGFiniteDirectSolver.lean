@@ -13,7 +13,7 @@ No previous solver or acceptance proof is replaced.
 namespace ACGFiniteDirectSolver
 
 open ATLExecutable ACGFiniteEnumeration ACGFiniteAdjacency
-open ACGFiniteDirectAdjacency ACGFiniteInitialIndex
+open ACGFiniteDirectAdjacency ACGFiniteInitialIndex ACGFinitePipeline
 open BuchiSolver BuchiSolver.Worklist BuchiSolver.Indexed
 
 variable {P Agt S : Type}
@@ -42,7 +42,7 @@ theorem directArena_eq
     apply Finset.ext
     intro j
     simp only [Adjacency.toArena, List.mem_toFinset,
-      mem_directAdjacency_succ, mem_adjacency_succ]
+      mem_directAdjacency_succ, mem_adjacency_succ, iff_self]
 
 /-- Every decision bit is unchanged, without assuming the FIFO order agrees. -/
 theorem direct_solveMask_bit_eq
@@ -68,7 +68,7 @@ theorem directSuccRow_length_eq
   have h : (directSuccRow C p E letter i).toFinset =
       (succRow C p E letter i).toFinset := by
     ext j
-    simp only [List.mem_toFinset, mem_directSuccRow_iff, mem_succRow]
+    simp only [List.mem_toFinset, mem_directSuccRow_iff, mem_succRow, iff_self]
   calc
     _ = (directSuccRow C p E letter i).toFinset.card :=
       (List.toFinset_card_of_nodup (directSuccRow_nodup C p E letter i)).symm
@@ -103,7 +103,9 @@ theorem direct_atl_solveMask_iff_models
       (buchiVector C (encodedProgram f) E letter))[
         (initialIndex C (encodedProgram f) E letter).val] = true ↔
       models C C.s0 f := by
-  rw [direct_solveMask_bit_eq]
+  rw [direct_solveMask_bit_eq C (encodedProgram f) E letter
+    (buchiVector C (encodedProgram f) E letter)
+    (initialIndex C (encodedProgram f) E letter)]
   exact atl_solveMask_iff_models C f E letter hletter
 
 /-- Direct timed decision and solver-only cost. The proof transports graph
