@@ -88,11 +88,11 @@ def rawFamiliesTimed (prep : ACGFiniteProgramSupportCost.Prices) (a : AccessPric
     List (Vertex C p) × Nat :=
   let st := gridTimed E.states qs (fun s q => Vertex.state (q, s))
   let su := supportFamilyTimed C p prep E letter qs
-  let at := gridTimed E.states atoms (fun s x => Vertex.atom (s, x))
+  let av := gridTimed E.states atoms (fun s x => Vertex.atom (s, x))
   let bx := choiceFamilyTimed C p a E false qs
   let di := choiceFamilyTimed C p a E true qs
-  let all := flattenTimed [st.1, su.1, at.1, bx.1, di.1, [.top, .bot]]
-  (all.1, st.2 + su.2 + at.2 + bx.2 + di.2 + all.2 + 7)
+  let all := flattenTimed [st.1, su.1, av.1, bx.1, di.1, [.top, .bot]]
+  (all.1, st.2 + su.2 + av.2 + bx.2 + di.2 + all.2 + 7)
 
 @[simp] theorem rawFamiliesTimed_value (prep : ACGFiniteProgramSupportCost.Prices)
     (a : AccessPrices) (E : Listing C) (letter : S → P → Bool) :
