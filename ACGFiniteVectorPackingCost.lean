@@ -86,10 +86,10 @@ theorem finRowTimed_length (n : Nat) (xs : List Nat) (h : ∀ j ∈ xs, j < n) :
   simpa only [List.length_map] using congrArg List.length (finRowTimed_value n xs h)
 
 theorem finRowTimed_cost (n : Nat) (xs : List Nat) (h : ∀ j ∈ xs, j < n) :
-    (finRowTimed n xs h).2 ≤ 1 + 3 * xs.length := by
+    (finRowTimed n xs h).2 = 1 + 3 * xs.length := by
   induction xs with
-  | nil => exact Nat.le_refl _
-  | cons x xs ih => simp only [finRowTimed, List.length_cons, Nat.mul_add, Nat.mul_one]; omega
+  | nil => rfl
+  | cons x xs ih => simp [finRowTimed, ih]; omega
 
 /-- Injectivity is proved once; no validation or comparison runs in conversion. -/
 theorem finList_eq_of_vals {n : Nat} (xs ys : List (Fin n))
