@@ -89,6 +89,12 @@ theorem diamondResponseStateList_nodup
     (diamondResponseStateList C E A s nu).Nodup :=
   List.nodup_dedup _
 
+@[simp] theorem mem_listing_moves
+    (E : Listing C) (A : CoalitionCode Agt) (s : S)
+    (mu : CoalitionMoveCode C A s) :
+    mu ∈ E.moves A s :=
+  E.moves_complete A s mu
+
 /-- Structural successor list before a final duplicate-elimination pass. -/
 def rawSuccessorList
     (E : Listing C) (letter : S → P → Bool) : Vertex C p → List (Vertex C p)
@@ -125,6 +131,56 @@ theorem successorList_nodup
     (successorList C p E letter v).Nodup :=
   List.nodup_dedup _
 
+theorem mem_rawSuccessorList_iff
+    (E : Listing C) (letter : S → P → Bool)
+    (v w : Vertex C p) :
+    w ∈ rawSuccessorList C p E letter v ↔
+      w ∈ successors C p letter v := by
+  cases v with
+  | state qs =>
+      rcases qs with ⟨q, s⟩
+      simp [rawSuccessorList, successors, mem_programSupportList_iff]
+  | support sh =>
+      rcases sh with ⟨s, H⟩
+      simp [rawSuccessorList, successors, mem_supportAtomList_iff]
+  | atom sa =>
+      rcases sa with ⟨s, a⟩
+      cases a with
+      | silent q =>
+          simp [rawSuccessorList, successors]
+      | box q A =>
+          simp [rawSuccessorList, successors, mem_listing_moves]
+      | diamond q A =>
+          simp [rawSuccessorList, successors, mem_listing_moves]
+  | boxChoice x =>
+      rcases x with ⟨s, q, A, mu⟩
+      simp [rawSuccessorList, successors, mem_responseStateList_iff]
+  | diaChoice x =>
+      rcases x with ⟨s, q, A, nu⟩
+      simp [rawSuccessorList, successors, mem_diamondResponseStateList_iff]
+  | top =>
+      simp [rawSuccessorList, successors]
+  | bot =>
+      simp [rawSuccessorList, successors]
+
+@[simp] theorem mem_successorList_iff
+    (E : Listing C) (letter : S → P → Bool)
+    (v w : Vertex C p) :
+    w ∈ successorList C p E letter v ↔
+      w ∈ successors C p letter v := by
+  rw [successorList, List.mem_dedup]
+  exact mem_rawSuccessorList_iff C p E letter v w
+
+theorem successorList_closed
+    (E : Listing C) (letter : S → P → Bool)
+    {v w : Vertex C p} (hw : w ∈ successorList C p E letter v) :
+    w ∈ vertexList C p E letter := by
+  exact successors_mem_vertexList C p E letter
+    ((mem_successorList_iff C p E letter v w).1 hw)
+
+
+#print axioms mem_successorList_iff
+#print axioms successorList_closed
 #print axioms mem_supportAtomList_iff
 #print axioms mem_responseStateList_iff
 #print axioms mem_diamondResponseStateList_iff
