@@ -235,6 +235,22 @@ theorem vertexList_length_le_moveVolume (E : Listing C) (letter : S → P → Bo
     (programStateCount p * (1 + 2 * coalitionCount C E)) hm
   omega
 
+/-- Agent-count-explicit form of the solver-facing vertex bound.  The only
+agent-universe dependence of the current generic enumeration is now visible as
+`2 ^ Fintype.card Agt`. -/
+theorem vertexList_length_le_agents (E : Listing C) (letter : S → P → Bool) :
+    (vertexList C p E letter).length ≤
+      moveVolume C E * programStateCount p +
+      moveVolume C E * (programStateCount p * 2) +
+      moveVolume C E *
+        (programStateCount p * (1 + 2 * (2 ^ Fintype.card Agt))) +
+      (programStateCount p * (2 ^ Fintype.card Agt)) * moveVolume C E +
+      (programStateCount p * (2 ^ Fintype.card Agt)) * moveVolume C E + 2 := by
+  simpa [coalitionCount, listing_coalitions_length C E] using
+    vertexList_length_le_moveVolume C p E letter
+
+#print axioms vertexList_length_le_agents
+
 #print axioms stateVertexList_length_le
 #print axioms supportVertexList_length_le
 #print axioms atomVertexList_length_le
