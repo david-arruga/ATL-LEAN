@@ -131,7 +131,7 @@ theorem candidateBudget_emit_le [DecidableEq CC] [DecidableEq Q]
         simp [emit, evaluate, literalValue, h, candidateBudget] <;> omega
   | conj f g => simp [emit, evaluate, candidateBudget, candidateBound]; omega
   | disj f g => simp [emit, evaluate, candidateBudget, candidateBound]; omega
-  | next b A f => cases b <;> simp [emit, evaluate, candidateBudget]; omega
+  | next b A f => cases b <;> simp [emit, evaluate, candidateBudget] <;> omega
   | globally b A f =>
       cases b <;> simp [emit, evaluate, candidateBudget, candidateBound] <;> omega
   | «until» b A f g =>
