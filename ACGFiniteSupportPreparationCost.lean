@@ -60,7 +60,7 @@ theorem candidateTimed_bound (kUnion : Nat) (f : PosBool X) :
         (by intro H _; simp [mapTimed_cost, candidateList_length])
         (by intro H _; simp [candidateList_length])
       simp only [candidateTimed_value, candidateList_length] at h
-      simp only [candidateTimed, candidateBudget]
+      simp only [candidateTimed, candidateBudget, candidateTimed_value]
       omega
   | or f g ihf ihg =>
       simp only [candidateTimed, candidateBudget, appendTimed_cost,
@@ -82,7 +82,7 @@ def pruneOrderedTimed (kSubset : Nat) (xs : List (Finset X)) : List (Finset X) �
   apply List.filter_congr
   intro H hH
   apply Bool.eq_iff_iff.mpr
-  simp [minimalTestTimed, prune, hH]
+  simp [minimalTestTimed, prune, hH, imp_iff_not_or]
 
 def pruneBudget (kSubset n : Nat) : Nat := 1 + (5 + (2 * kSubset + 5) * n) * n
 
@@ -91,8 +91,9 @@ theorem pruneOrderedTimed_bound (kSubset : Nat) (xs : List (Finset X)) :
   have h := filterWithTimed_bound (minimalTestTimed kSubset xs)
     (1 + (2 * kSubset + 2 + 3) * xs.length) xs
     (by intro H _; exact Nat.le_of_eq (allTimed_cost _ _ _))
-  simpa [pruneOrderedTimed, pruneBudget, Nat.add_assoc, Nat.add_comm,
-    Nat.add_left_comm] using h
+  change (filterWithTimed (minimalTestTimed kSubset xs) xs).2 ≤ _
+  unfold pruneBudget
+  nlinarith
 
 /-- Full candidate generation followed by pruning of the ACTUAL candidate list. -/
 def minimalSupportTimed (kUnion kSubset : Nat) (f : PosBool X) : List (Finset X) × Nat :=
@@ -102,7 +103,8 @@ def minimalSupportTimed (kUnion kSubset : Nat) (f : PosBool X) : List (Finset X)
 
 @[simp] theorem minimalSupportTimed_value (kUnion kSubset : Nat) (f : PosBool X) :
     (minimalSupportTimed kUnion kSubset f).1 = minimalSupportList f := by
-  simp [minimalSupportTimed, minimalSupportList, minimalSupports]
+  simp only [minimalSupportTimed, pruneOrderedTimed_value, candidateTimed_value]
+  rfl
 
 def supportBudget (kUnion kSubset : Nat) (f : PosBool X) : Nat :=
   candidateBudget kUnion f + pruneBudget kSubset (candidateBound f) + 1
