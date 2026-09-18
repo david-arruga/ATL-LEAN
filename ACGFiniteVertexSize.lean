@@ -13,7 +13,7 @@ This is a count bound, not yet a runtime bound for constructing adjacency rows.
 -/
 namespace ACGFiniteVertexSize
 
-open ATLExecutable ACGFiniteMoves ACGFiniteEnumeration
+open ATLExecutable ACGFiniteMoves ACGFiniteArena ACGFiniteEnumeration
 open ACGFiniteEnumerationSize ACGFiniteMoveVolume
 
 variable {P Agt S : Type}
@@ -233,6 +233,7 @@ theorem vertexList_length_le_moveVolume (E : Listing C) (letter : S → P → Bo
   have h2 := Nat.mul_le_mul_right (programStateCount p * 2) hm
   have h3 := Nat.mul_le_mul_right
     (programStateCount p * (1 + 2 * coalitionCount C E)) hm
+  have hsum := Nat.add_le_add (Nat.add_le_add h1 h2) h3
   omega
 
 /-- Agent-count-explicit form of the solver-facing vertex bound.  The only
