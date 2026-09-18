@@ -95,7 +95,7 @@ theorem outDegree_state_le_three
   calc
     _ ≤ ((programSupports flipCoal p q (letter s)).image
           (fun H => Vertex.support (s, H))).card + ({Vertex.bot} : Finset (Vertex C p)).card :=
-      Finset.card_union_le
+      Finset.card_union_le _ _
     _ ≤ (programSupports flipCoal p q (letter s)).card + 1 := by
       exact Nat.add_le_add Finset.card_image_le (by simp)
     _ ≤ 3 := by
