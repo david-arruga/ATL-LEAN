@@ -124,7 +124,8 @@ theorem atomVertexList_outMass_le
       ((atomCodeList C p E).map fun a => Vertex.atom (s, a))
       (outDegree C p letter) (2 * jointMoveCount C s) hdeg
     have hlen :
-        ((atomCodeList C p E).map fun a => Vertex.atom (s, a)).length = k := by
+        ((atomCodeList C p E).map
+          fun a => (Vertex.atom (s, a) : Vertex C p)).length = k := by
       simp [k, atomCodeList_length C p E]
     simpa [hlen]
   have hflat := outMass_flatMap_le_sum C p letter E.states
@@ -175,7 +176,18 @@ private theorem boxMoveFamily_outMass_le_two_joint
   have hpart := coalitionMoveCount_le_joint C A s
   simp only [List.length_map] at hsum
   rw [hlen] at hsum
-  omega
+  have hmul :
+      coalitionMoveCount C A s *
+          (coalitionMoveCount C (flipCoal A) s + 1) =
+        jointMoveCount C s + coalitionMoveCount C A s := by
+    rw [Nat.mul_add, Nat.mul_one, hpair]
+  have hbound :
+      coalitionMoveCount C A s *
+          (coalitionMoveCount C (flipCoal A) s + 1) ≤
+        2 * jointMoveCount C s := by
+    rw [hmul, two_mul]
+    exact Nat.add_le_add_left hpart (jointMoveCount C s)
+  exact hsum.trans hbound
 
 private theorem diaMoveFamily_outMass_le_two_joint
     (E : Listing C) (letter : S → P → Bool)
@@ -210,7 +222,18 @@ private theorem diaMoveFamily_outMass_le_two_joint
   have hpart := coalitionMoveCount_le_joint C (flipCoal A) s
   simp only [List.length_map] at hsum
   rw [hlen] at hsum
-  omega
+  have hmul :
+      coalitionMoveCount C (flipCoal A) s *
+          (coalitionMoveCount C A s + 1) =
+        jointMoveCount C s + coalitionMoveCount C (flipCoal A) s := by
+    rw [Nat.mul_add, Nat.mul_one, hpair]
+  have hbound :
+      coalitionMoveCount C (flipCoal A) s *
+          (coalitionMoveCount C A s + 1) ≤
+        2 * jointMoveCount C s := by
+    rw [hmul, two_mul]
+    exact Nat.add_le_add_left hpart (jointMoveCount C s)
+  exact hsum.trans hbound
 
 /-- The entire box-choice family contributes at most `2*q*c*T`. -/
 theorem boxVertexList_outMass_le
@@ -345,7 +368,7 @@ theorem one_le_coalitionCount (E : Listing C) :
     1 ≤ coalitionCount C E := by
   let A0 : CoalitionCode Agt := fun _ => false
   have hmem : A0 ∈ E.coalitions := E.coalitions_complete A0
-  have hpos : 0 < E.coalitions.length := List.length_pos.mpr ⟨A0, hmem⟩
+  have hpos : 0 < E.coalitions.length := List.length_pos_iff_exists_mem.mpr ⟨A0, hmem⟩
   exact Nat.succ_le_iff.mpr hpos
 
 /-- Fixed-agent-ready edge bound for the expanded solver-facing arena:
@@ -356,7 +379,7 @@ theorem raw_outMass_le_nineteen
       19 * ((programStateCount p * coalitionCount C E) * moveVolume C E) + 2 := by
   have hraw := raw_outMass_structural_bound C p E letter
   have hm := states_length_le_moveVolume C E
-  have hc := one_le_coalitionCount C p E
+  have hc := one_le_coalitionCount C E
   let q := programStateCount p
   let m := modelStateCount C E
   let cc := coalitionCount C E
