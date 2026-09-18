@@ -24,6 +24,18 @@ variable [Fintype Agt] [DecidableEq Agt] [Fintype S] [DecidableEq S]
 def outMass (letter : S → P → Bool) (xs : List (Vertex C p)) : Nat :=
   (xs.map (outDegree C p letter)).sum
 
+
+private theorem sublist_sum_le {xs ys : List Nat} (h : xs.Sublist ys) :
+    xs.sum ≤ ys.sum := by
+  induction h with
+  | slnil => rfl
+  | cons a h ih =>
+      exact ih.trans (by
+        simp only [List.sum_cons]
+        exact Nat.le_add_left _ _)
+  | cons_cons a h ih =>
+      simpa only [List.sum_cons] using Nat.add_le_add_left ih a
+
 /-- Row entries of the exact indexed adjacency are pointwise bounded by the
 structural outgoing degrees of their decoded vertices. -/
 theorem rowEntries_le_outMass_indices
@@ -58,12 +70,23 @@ theorem edgeCount_le_vertexList_outMass
         vertexList C p E letter := by
     unfold vertexAt
     exact List.map_get_finRange (vertexList C p E letter)
+  have hmassList :
+      (List.finRange (vertexList C p E letter).length).map
+          (fun i => outDegree C p letter (vertexAt C p E letter i)) =
+        (vertexList C p E letter).map (outDegree C p letter) := by
+    calc
+      _ = ((List.finRange (vertexList C p E letter).length).map
+            (fun i => vertexAt C p E letter i)).map
+              (outDegree C p letter) := by
+            simp [List.map_map]
+      _ = (vertexList C p E letter).map (outDegree C p letter) :=
+            congrArg (List.map (outDegree C p letter)) henum
   have hmass :
       ((List.finRange (vertexList C p E letter).length).map
         (fun i => outDegree C p letter (vertexAt C p E letter i))).sum =
       outMass C p letter (vertexList C p E letter) := by
     unfold outMass
-    rw [← henum, List.map_map]
+    exact congrArg (fun xs : List Nat => xs.sum) hmassList
   rw [hmass] at h
   exact h
 
@@ -77,9 +100,7 @@ theorem vertexList_outMass_le_raw
       ((rawVertexList C p E letter).dedup.map (outDegree C p letter))
       ((rawVertexList C p E letter).map (outDegree C p letter)) :=
     (List.dedup_sublist (rawVertexList C p E letter)).map _
-  exact hsub.sum_le_sum (by
-    intro x hx
-    exact Nat.zero_le x)
+  exact sublist_sum_le hsub
 
 /-- The exact solver edge count is therefore bounded by the structural mass of
 the raw constructor-by-constructor enumeration. -/
