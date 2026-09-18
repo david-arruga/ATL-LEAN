@@ -1,5 +1,6 @@
 import ACGFiniteDirectIndexCost
 import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
 
 /-!
 List operations for the staged structural-successor builder.
@@ -42,7 +43,9 @@ theorem traverseTimed_cost (f : α → β × Nat) (xs : List α) :
     (traverseTimed f xs).2 = 1 + chargeSum (fun x => (f x).2 + 3) xs := by
   induction xs with
   | nil => rfl
-  | cons x xs ih => simp [traverseTimed, chargeSum, ih, Nat.add_assoc, Nat.add_comm]
+  | cons x xs ih =>
+      simp only [traverseTimed, chargeSum, ih]
+      omega
 
 theorem chargeSum_mono (c d : α → Nat) (xs : List α)
     (h : ∀ x ∈ xs, c x ≤ d x) : chargeSum c xs ≤ chargeSum d xs := by
@@ -161,7 +164,7 @@ theorem containsTimed_bound (k : Nat) (x : α) (xs : List α) :
   | nil => simp [containsTimed]
   | cons y ys ih =>
       by_cases h : x = y <;>
-        simp only [containsTimed, h, if_pos, if_neg, List.length_cons,
+        simp only [containsTimed, h, if_true, if_false, List.length_cons,
           Nat.mul_add, Nat.mul_one] <;> omega
 
 /-- Rightmost-preserving deduplication with all membership traversals charged. -/
@@ -204,6 +207,8 @@ theorem dedupTimed_bound (k : Nat) (xs : List α) :
       unfold dedupBudget at *
       nlinarith [Nat.zero_le ((k + 3) * xs.length)]
 
+end Equality
+
 /-- Generate every response first, then deduplicate it. -/
 def mapDedupTimed (keq kmap : Nat) (f : α → β) [DecidableEq β]
     (xs : List α) : List β × Nat :=
@@ -223,15 +228,13 @@ theorem mapDedupTimed_bound (keq kmap : Nat) (f : α → β) [DecidableEq β]
     (mapDedupTimed keq kmap f xs).2 ≤ mapDedupBudget keq kmap xs.length := by
   have hd := dedupTimed_bound keq (mapTimed kmap f xs).1
   simp only [mapTimed_value, List.length_map] at hd
-  simp only [mapDedupTimed, mapTimed_cost, mapDedupBudget]
+  simp only [mapDedupTimed, mapTimed_cost, mapTimed_value, mapDedupBudget]
   omega
 
 example : (dedupTimed 1 ([1, 2, 1] : List Nat)) = ([2, 1], 23) := by decide
 example : (dedupTimed 1 ([1, 1, 1] : List Nat)) = ([1], 17) := by decide
 example : (dedupTimed 1 ([] : List Nat)) = ([], 1) := by decide
 example : mapDedupTimed 1 2 (fun _ : Nat => 7) [1, 2, 3] = ([7], 34) := by decide
-
-end Equality
 
 #print axioms traverseTimed_value
 #print axioms traverseTimed_cost
