@@ -144,6 +144,162 @@ theorem atomVertexList_outMass_le
       _ = (k * 2) * moveVolume C E := rfl
   simpa [atomVertexList, k] using hflat.trans_eq hsum
 
+
+private theorem outMass_flatMap_le_mul {X : Type}
+    (letter : S → P → Bool) (xs : List X)
+    (g : X → List (Vertex C p)) (k : Nat)
+    (h : ∀ x ∈ xs, outMass C p letter (g x) ≤ k) :
+    outMass C p letter (xs.flatMap g) ≤ xs.length * k := by
+  have hs := outMass_flatMap_le_sum C p letter xs g (fun _ => k) h
+  simpa using hs
+
+private theorem boxMoveFamily_outMass_le_two_joint
+    (E : Listing C) (letter : S → P → Bool)
+    (s : S) (q : ProgramState p) (A : CoalitionCode Agt) :
+    outMass C p letter
+      ((E.moves A s).map fun mu => Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩) ≤
+      2 * jointMoveCount C s := by
+  unfold outMass
+  have hdeg :
+      ∀ v ∈ (E.moves A s).map (fun mu => Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩),
+        outDegree C p letter v ≤ coalitionMoveCount C (flipCoal A) s + 1 := by
+    intro v hv
+    rcases List.mem_map.mp hv with ⟨mu, hmu, rfl⟩
+    exact outDegree_boxChoice_le C p letter s q A mu
+  have hsum := sum_map_le_mul_length
+    ((E.moves A s).map fun mu => Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩)
+    (outDegree C p letter) (coalitionMoveCount C (flipCoal A) s + 1) hdeg
+  have hlen : (E.moves A s).length = coalitionMoveCount C A s :=
+    listing_moves_length C E A s
+  have hpair := coalitionMoveCount_pair C A s
+  have hpart := coalitionMoveCount_le_joint C A s
+  simp only [List.length_map] at hsum
+  rw [hlen] at hsum
+  omega
+
+private theorem diaMoveFamily_outMass_le_two_joint
+    (E : Listing C) (letter : S → P → Bool)
+    (s : S) (q : ProgramState p) (A : CoalitionCode Agt) :
+    outMass C p letter
+      ((E.moves (flipCoal A) s).map
+        fun nu => Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩) ≤
+      2 * jointMoveCount C s := by
+  unfold outMass
+  have hdeg :
+      ∀ v ∈ (E.moves (flipCoal A) s).map
+          (fun nu => Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩),
+        outDegree C p letter v ≤ coalitionMoveCount C A s + 1 := by
+    intro v hv
+    rcases List.mem_map.mp hv with ⟨nu, hnu, rfl⟩
+    exact outDegree_diaChoice_le C p letter s q A nu
+  have hsum := sum_map_le_mul_length
+    ((E.moves (flipCoal A) s).map
+      fun nu => Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩)
+    (outDegree C p letter) (coalitionMoveCount C A s + 1) hdeg
+  have hlen :
+      (E.moves (flipCoal A) s).length =
+        coalitionMoveCount C (flipCoal A) s :=
+    listing_moves_length C E (flipCoal A) s
+  have hpair :
+      coalitionMoveCount C (flipCoal A) s * coalitionMoveCount C A s =
+        jointMoveCount C s := by
+    calc
+      _ = coalitionMoveCount C A s * coalitionMoveCount C (flipCoal A) s :=
+        Nat.mul_comm _ _
+      _ = jointMoveCount C s := coalitionMoveCount_pair C A s
+  have hpart := coalitionMoveCount_le_joint C (flipCoal A) s
+  simp only [List.length_map] at hsum
+  rw [hlen] at hsum
+  omega
+
+/-- The entire box-choice family contributes at most `2*q*c*T`. -/
+theorem boxVertexList_outMass_le
+    (E : Listing C) (letter : S → P → Bool) :
+    outMass C p letter (boxVertexList C p E) ≤
+      ((programStateCount p * coalitionCount C E) * 2) * moveVolume C E := by
+  let k := (programStateCount p * coalitionCount C E) * 2
+  have hstate :
+      ∀ s ∈ E.states,
+        outMass C p letter
+          ((programStateList p).flatMap fun q =>
+            E.coalitions.flatMap fun A =>
+              (E.moves A s).map fun mu => Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩) ≤
+        k * jointMoveCount C s := by
+    intro s hs
+    have hq :
+        ∀ q ∈ programStateList p,
+          outMass C p letter
+            (E.coalitions.flatMap fun A =>
+              (E.moves A s).map fun mu => Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩) ≤
+          coalitionCount C E * (2 * jointMoveCount C s) := by
+      intro q hqmem
+      exact outMass_flatMap_le_mul C p letter E.coalitions
+        (fun A => (E.moves A s).map fun mu =>
+          Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩)
+        (2 * jointMoveCount C s)
+        (fun A hA => boxMoveFamily_outMass_le_two_joint C p E letter s q A)
+    have hsQ := outMass_flatMap_le_mul C p letter (programStateList p)
+      (fun q => E.coalitions.flatMap fun A =>
+        (E.moves A s).map fun mu => Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩)
+      (coalitionCount C E * (2 * jointMoveCount C s)) hq
+    simpa [k, programStateCount, coalitionCount, Nat.mul_assoc] using hsQ
+  have hall := outMass_flatMap_le_sum C p letter E.states
+    (fun s => (programStateList p).flatMap fun q =>
+      E.coalitions.flatMap fun A =>
+        (E.moves A s).map fun mu => Vertex.boxChoice ⟨s, q, ⟨A, mu⟩⟩)
+    (fun s => k * jointMoveCount C s) hstate
+  have hsum :
+      (E.states.map (fun s => k * jointMoveCount C s)).sum =
+        k * moveVolume C E := by
+    simpa [moveVolume] using sum_map_mul_left E.states (jointMoveCount C) k
+  simpa [boxVertexList, k] using hall.trans_eq hsum
+
+/-- The entire diamond-choice family contributes at most `2*q*c*T`. -/
+theorem diaVertexList_outMass_le
+    (E : Listing C) (letter : S → P → Bool) :
+    outMass C p letter (diaVertexList C p E) ≤
+      ((programStateCount p * coalitionCount C E) * 2) * moveVolume C E := by
+  let k := (programStateCount p * coalitionCount C E) * 2
+  have hstate :
+      ∀ s ∈ E.states,
+        outMass C p letter
+          ((programStateList p).flatMap fun q =>
+            E.coalitions.flatMap fun A =>
+              (E.moves (flipCoal A) s).map
+                fun nu => Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩) ≤
+        k * jointMoveCount C s := by
+    intro s hs
+    have hq :
+        ∀ q ∈ programStateList p,
+          outMass C p letter
+            (E.coalitions.flatMap fun A =>
+              (E.moves (flipCoal A) s).map
+                fun nu => Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩) ≤
+          coalitionCount C E * (2 * jointMoveCount C s) := by
+      intro q hqmem
+      exact outMass_flatMap_le_mul C p letter E.coalitions
+        (fun A => (E.moves (flipCoal A) s).map fun nu =>
+          Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩)
+        (2 * jointMoveCount C s)
+        (fun A hA => diaMoveFamily_outMass_le_two_joint C p E letter s q A)
+    have hsQ := outMass_flatMap_le_mul C p letter (programStateList p)
+      (fun q => E.coalitions.flatMap fun A =>
+        (E.moves (flipCoal A) s).map fun nu =>
+          Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩)
+      (coalitionCount C E * (2 * jointMoveCount C s)) hq
+    simpa [k, programStateCount, coalitionCount, Nat.mul_assoc] using hsQ
+  have hall := outMass_flatMap_le_sum C p letter E.states
+    (fun s => (programStateList p).flatMap fun q =>
+      E.coalitions.flatMap fun A =>
+        (E.moves (flipCoal A) s).map fun nu =>
+          Vertex.diaChoice ⟨s, q, ⟨A, nu⟩⟩)
+    (fun s => k * jointMoveCount C s) hstate
+  have hsum :
+      (E.states.map (fun s => k * jointMoveCount C s)).sum =
+        k * moveVolume C E := by
+    simpa [moveVolume] using sum_map_mul_left E.states (jointMoveCount C) k
+  simpa [diaVertexList, k] using hall.trans_eq hsum
+
 /-- The two explicit sinks contribute exactly two self-loop rows in the raw
 enumeration. -/
 @[simp] theorem sink_outMass
