@@ -2,9 +2,17 @@
 
 Formalización Lean de la compilación ATL→ACG y del procedimiento de model checking sobre CGS.
 
-## Punto de continuidad — 18/09/2026
+## Continuidad documental — 19/09/2026
 
-Consultar primero [la cota explícita de entrada y su crecimiento](docs/CHECKPOINT_2026_09_18_EXPLICIT_POLYNOMIAL_COST.md): código/configuración comprobados `1aa6f31b`, CI `35389925770` aprobada, diagnóstico incremental con **1106 trabajos** y **24 consultas explícitas de axiomas sin `sorryAx` ni axiomas propios/nativos**.
+Consultar [la entrega de tesis v0.30](docs/CHECKPOINT_2026_09_19_THESIS_V030.md): MAIN realmente actualizado y PDF completo de **136 páginas**, compilado con pdflatex/Biber desde una carpeta sin auxiliares anteriores. Se entregan fuente, PDF, recursos, originales, diffs, versión y logs como archivos de la conversación; **el MAIN y el PDF no están subidos a este repositorio**. El checkpoint guarda sus hashes y alcance, no inventa una URL permanente para descargarlos.
+
+El capítulo 5 documenta la decisión Lean y su cota explícita; el capítulo 6 distingue la evidencia Python versionada de la evaluación histórica no reproducida. La portada, resumen, implementación, conclusión y registros están sincronizados. No se recompiló Lean ni se ejecutaron tests o experimentos Python en este bloque editorial. Los algoritmos y los cierres técnicos siguientes permanecen intactos.
+
+**Siguiente frente:** evaluación reproducible del Python indexado a versión fijada, con oráculos, semillas, datos brutos y costes de fases separados, seguida de actualización documental con los resultados efectivamente obtenidos. No confundir el PDF íntegro con la reproducción de los experimentos históricos. Las ramas `main` permanecen sin cambios.
+
+## Cierre técnico — 18/09/2026
+
+Consultar [la cota explícita de entrada y su crecimiento](docs/CHECKPOINT_2026_09_18_EXPLICIT_POLYNOMIAL_COST.md): código/configuración comprobados `1aa6f31b`, CI `35389925770` aprobada, diagnóstico incremental con **1106 trabajos** y **24 consultas explícitas de axiomas sin `sorryAx` ni axiomas propios/nativos**.
 
 **Punto de entrada ejecutable, sin cambios:** `ACGFiniteInputDecision.decideInputTimed`. Compila el programa, construye y empaqueta la arena, localiza el inicio y ejecuta el solver compartiendo los resultados calculados. Devuelve `Bool × Nat`. La corrección lógica y la composición instrumentada anteriores permanecen intactas; este bloque añade pruebas de cotas, no otro algoritmo.
 
@@ -14,7 +22,7 @@ Consultar primero [la cota explícita de entrada y su crecimiento](docs/CHECKPOI
 
 **Frontera:** Input codificado, Listing y letra booleana compatible con el etiquetado. El parser y construir/leer Listing desde datos brutos siguen fuera. Igualdades, conjuntos, consultas, transiciones y arrays conservan precios abstractos; no se certifican tiempo físico, costes en bits, memoria ni backend. La cota de esta implementación expandida no se atribuye sin prueba a la representación reducida de la memoria ni al programa Python.
 
-**Siguiente frente:** consolidar documentación y evaluación con versiones identificadas. Actualizar el MAIN con las correspondencias entre matemática escrita, Lean y Python, los resultados y sus límites; generar después el PDF revisado. Consultar ESTADO_DOCUMENTAL_RECUPERADO.md antes de interpretar el snapshot LaTeX. No reabrir obligaciones históricas ya cerradas. Una cota más ajustada o una implementación con precios físicos necesita resultados adicionales, no está implícita.
+El pendiente documental anunciado en este cierre técnico queda cubierto por la entrega v0.30 en el alcance descrito arriba. La reproducción de la evaluación continúa pendiente. Consultar ESTADO_DOCUMENTAL_RECUPERADO.md antes de interpretar el snapshot LaTeX y ESTADO_DOCUMENTAL_ACTUAL.md para la entrega nueva. No reabrir obligaciones históricas ya cerradas. Una cota más ajustada o una implementación con precios físicos necesita resultados adicionales, no está implícita.
 
 ## Cierres anteriores vigentes
 
@@ -26,6 +34,6 @@ Consultar primero [la cota explícita de entrada y su crecimiento](docs/CHECKPOI
 
 [Arena directa e indexación](docs/CHECKPOINT_2026_09_18_DIRECT_INDEX_COST.md), código `5c704902`, CI `35331180857`, y [certificado de decisión y coste del solver](docs/CHECKPOINT_2026_09_18_TIMED_CERTIFICATE.md), código `e7f1c451`, CI `35326922544`, siguen siendo componentes del cierre actual.
 
-La rama de desarrollo es `codex/lean-baseline`; `main` no se ha actualizado. Los diagnósticos privados tienen siete días de retención y el checkpoint identifica copias descargadas. Estos registros no sustituyen una actualización del MAIN ni del ZIP/PDF. Python y LaTeX no se modificaron en este bloque; el programa Python no queda certificado por estos teoremas.
+La rama de desarrollo es `codex/lean-baseline`; `main` no se ha actualizado. Los diagnósticos privados tienen siete días de retención y los checkpoints identifican copias descargadas. El programa Python no queda certificado por estos teoremas. El estado de entrega MAIN/PDF se registra separadamente de las versiones de código.
 
 [Estado de corrección extremo a extremo](docs/END_TO_END_CORRECTNESS_STATUS.md) conserva el cierre lógico. [Registro de formalización](docs/FORMALIZATION_STATUS.md) conserva la historia; sus pendientes deben leerse junto con los cierres posteriores, no como una lista actual independiente.
