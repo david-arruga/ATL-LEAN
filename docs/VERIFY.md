@@ -39,7 +39,7 @@ One downloaded `.lean` file is insufficient: imports and configuration are neede
 
 ```bash
 lake build ATLExecutable
-lake env lean Verification/Compilation.lean
+lake env lean Lean/Verification/Compilation.lean
 ```
 
 The build follows the revised semantic compiler. The inspection prints the actual scope, contract, selected signatures and **12 axiom-dependency reports**. The retired axiomatic development is not part of this route.
@@ -82,8 +82,8 @@ The direct equivalent is
 
 ```bash
 lake build
-lake env lean Verification/Compilation.lean
-lake env lean Verification/FiniteDecision.lean
+lake env lean Lean/Verification/Compilation.lean
+lake env lean Lean/Verification/FiniteDecision.lean
 ```
 
 The default build now contains the active project targets. `Centraltheorem2.lean` and `LTLtoAutomata.lean` were removed from the current tree and target list; [Git history preserves them](MAIN_INTEGRATION.md). A successful build alone is still not an axiom audit: inspect the selected dependency reports as well as the statements.
@@ -92,7 +92,7 @@ For small executable regressions as well as signature inspection:
 
 ```bash
 lake build ACGFiniteInputDecisionRegression
-lake env lean ACGFiniteInputDecisionRegression.lean
+lake env lean Lean/ACGFiniteInputDecisionRegression.lean
 ```
 
 These concrete cases supplement the universal theorems; they are not the primary evidence for correctness of the compiler.
@@ -111,13 +111,13 @@ The launcher is a coverage/log checker, not another proof kernel. Its unit tests
 
 A fresh clone avoids silently reusing this project's old local build products. `lake exe cache get` deliberately uses compiled dependency artifacts. Existing checkouts and CI may reuse project artifacts too. `Replayed` does not mean a module was freshly rebuilt from source.
 
-For the main consolidation, CI removes only this project's `.lake/build` directory in its disposable checkout before running the compiler and full reader routes. The compiler route rebuilds its local dependencies; the full route can reuse those freshly built compiler modules and builds the remaining project modules. The source comparison checks unchanged dependency pins and unchanged retained Lean files, except the exact reviewed removal of four unused historical axioms from `ATL.lean`. No proof is replaced by an assumption.
+For the main consolidation, CI removes only this project's `.lake/build` directory in its disposable checkout before running the compiler and full reader routes. The compiler route rebuilds its local dependencies; the full route can reuse those freshly built compiler modules and builds the remaining project modules. The source comparison checks unchanged dependency pins and exact byte preservation of all 74 moved Lean files relative to the verified pre-move revision. The earlier removal of obsolete axioms is preserved, not repeated. No proof is replaced by an assumption.
 
 This is **not** a clean rebuild of all mathlib dependencies or an independent-kernel check. The trust boundary still includes the pinned toolchain and dependency artifacts. Do not destructively reset a working directory containing your own edits to obtain a stronger-looking check.
 
 ## 7. Read in an editor or browser environment
 
-Open the repository folder in VS Code, not an isolated file. With the Lean 4 extension, open `Verification/Compilation.lean` and inspect the printed contracts. Follow source links from [RESULTS.md](RESULTS.md) or go to a declaration's definition. The reading order is in [READING_GUIDE.md](READING_GUIDE.md).
+Open the repository folder in VS Code, not an isolated file. With the Lean 4 extension, open `Lean/Verification/Compilation.lean` and inspect the printed contracts. Follow source links from [RESULTS.md](RESULTS.md) or go to a declaration's definition. The reading order is in [READING_GUIDE.md](READING_GUIDE.md).
 
 A browser-hosted development environment can use the same main branch and commands. It does not change the proof contract or grant private-repository access. No public deployment is required.
 
@@ -139,3 +139,33 @@ CI exercises both reader routes and preserves reports in a private Actions artif
 The original theorem/cost snapshot `1aa6f31bb55bdcdb6224fefbabd8c048b3fa73e8` predates the checking helpers. To reproduce it, build and inspect its original source files; do not expect `Verification/` to exist there.
 
 As a presentation reference, the [PFR repository](https://github.com/teorth/pfr) puts a mathematical statement, reading paths and build instructions before development history. Its results and code are not dependencies or evidence for ATL-LEAN.
+
+## Source directory and existing checkouts
+
+All project Lean files are in `Lean/`. Run Lake commands from the **repository
+root**, beside `lakefile.toml`, not from inside the source directory. The package
+sets `srcDir = "Lean"`; `lake build ATLExecutable` and existing logical imports
+remain unchanged. Direct inspection commands use the new physical paths:
+
+```bash
+lake env lean Lean/Verification/Compilation.lean
+lake env lean Lean/Verification/FiniteDecision.lean
+```
+
+The second file assumes its imports have been built; use the `--scope all`
+reader route for the full ordered build and inspection. Both automatic routes
+have been updated to these paths without changing their declaration inventory
+or axiom allowlist. Old transcripts using `Verification/...` describe pre-move
+snapshots. For a checkout at the current revision use `Lean/Verification/...`.
+
+CI removes the disposable checkout's project build outputs before the reader
+routes. The source-layout check compares all 74 moved files byte for byte with
+the pre-move revision, checks all 72 library targets and both inspection files,
+and checks local imports. Its lexical placeholder scan is an additional guard,
+not an independent Lean parser or kernel audit. The normal proof builds and
+transitive axiom reports are still required. The [complete module index](MODULE_INDEX.md)
+and [layout record](SOURCE_LAYOUT.md) identify the mapping.
+
+A normal clone contains the project's source, not downloaded Lean/mathlib
+binaries. Toolchain and dependency installation still require the steps above.
+The PDF distribution status is separate: see [the thesis page](thesis/README.md).
