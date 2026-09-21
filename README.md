@@ -1,39 +1,93 @@
-# ATL-LEAN
+# ATL → ACG: a formally verified compilation
 
-Formalización Lean de la compilación ATL→ACG y del procedimiento de model checking sobre CGS.
+**Lean formalization accompanying David Arruga's thesis, _Compilation from Alternating-Time Temporal Logic to Automata over Concurrent Game Structures_.**
 
-## Continuidad documental — 19/09/2026
+The central contribution is the **construction of an ACG from an ATL formula, together with formal proofs of soundness and completeness**. The automaton accepts exactly the concurrent game structures that satisfy the formula. A verified finite-model decision procedure and explicit operation-count bounds build on that result.
 
-Consultar [la entrega de tesis v0.30](docs/CHECKPOINT_2026_09_19_THESIS_V030.md): MAIN realmente actualizado y PDF completo de **136 páginas**, compilado con pdflatex/Biber desde una carpeta sin auxiliares anteriores. Se entregan fuente, PDF, recursos, originales, diffs, versión y logs como archivos de la conversación; **el MAIN y el PDF no están subidos a este repositorio**. El checkpoint guarda sus hashes y alcance, no inventa una URL permanente para descargarlos.
+> **Branch and access.** This research snapshot is on [`codex/lean-baseline`](https://github.com/david-arruga/ATL-LEAN/tree/codex/lean-baseline), not the historical `main` branch. The repository is currently private: a reader needs authorized access. No public release or default-branch change is implied by this guide.
 
-El capítulo 5 documenta la decisión Lean y su cota explícita; el capítulo 6 distingue la evidencia Python versionada de la evaluación histórica no reproducida. La portada, resumen, implementación, conclusión y registros están sincronizados. No se recompiló Lean ni se ejecutaron tests o experimentos Python en este bloque editorial. Los algoritmos y los cierres técnicos siguientes permanecen intactos.
+[Understand the theorem](docs/READING_GUIDE.md) · [Results and assumptions](docs/RESULTS.md) · [Verify it yourself](docs/VERIFY.md) · [Explore the code](docs/PROJECT_MAP.md)
 
-**Siguiente frente:** evaluación reproducible del Python indexado a versión fijada, con oráculos, semillas, datos brutos y costes de fases separados, seguida de actualización documental con los resultados efectivamente obtenidos. No confundir el PDF íntegro con la reproducción de los experimentos históricos. Las ramas `main` permanecen sin cambios.
+## The main mathematical statement
 
-## Cierre técnico — 18/09/2026
+ATL expresses what a coalition of agents can guarantee over time. A concurrent game structure (CGS) describes the system in which the agents act. An automaton over CGSs (ACG) is a different representation of the requirement, with its own notion of acceptance.
 
-Consultar [la cota explícita de entrada y su crecimiento](docs/CHECKPOINT_2026_09_18_EXPLICIT_POLYNOMIAL_COST.md): código/configuración comprobados `1aa6f31b`, CI `35389925770` aprobada, diagnóstico incremental con **1106 trabajos** y **24 consultas explícitas de axiomas sin `sorryAx` ni axiomas propios/nativos**.
+For the automaton Aφ compiled from φ, the theorem is
 
-**Punto de entrada ejecutable, sin cambios:** `ACGFiniteInputDecision.decideInputTimed`. Compila el programa, construye y empaqueta la arena, localiza el inicio y ejecuta el solver compartiendo los resultados calculados. Devuelve `Bool × Nat`. La corrección lógica y la composición instrumentada anteriores permanecen intactas; este bloque añade pruebas de cotas, no otro algoritmo.
+$$ C\in L(A_\varphi)\quad\Longleftrightarrow\quad C,s_0\models\varphi. $$
 
-**Cota explícita:** `ACGFiniteExplicitDecisionBound.input_polynomial_certificate` reúne la respuesta correcta y `contador ≤ F(N,T,2^g,s; precios)`, donde N es el tamaño de fórmula, T el volumen total de movimientos conjuntos, g el número de agentes y s el número de estados del CGS. `inputPolynomial` solo recibe esos tamaños y los precios: ya no necesita filas, vértices, soportes ni aristas generados como parámetros. El checkpoint da la expresión factorizada completa. La especialización a ATL abstracta conserva el puente lógico no computable de coaliciones; no lo confunde con la entrada codificada.
+**Soundness:** an accepted model really satisfies the requirement. **Completeness:** every model satisfying it is accepted. The result quantifies over formulas and models in the stated scope; it is not just a test of particular examples.
 
-**Corolario con CGS y precios fijos:** `ACGFiniteDecisionPolynomialGrowth.fixed_cgs_cubic_certificate` utiliza coeficientes naturales exactos para demostrar `contador ≤ F(1,T,2^g,s; precios)*N^3`. Es una cota superior conservadora del contador completo, no una cota inferior ni una afirmación de optimalidad. No sustituye la cota lineal de la fase de compilación ATL→ACG. Fijar solo los agentes no fija T y s; si varían los agentes, el factor `2^g` permanece explícito.
+The primary declarations are in **[ATLCompilation.lean](ATLCompilation.lean)**:
 
-**Frontera:** Input codificado, Listing y letra booleana compatible con el etiquetado. El parser y construir/leer Listing desde datos brutos siguen fuera. Igualdades, conjuntos, consultas, transiciones y arrays conservan precios abstractos; no se certifican tiempo físico, costes en bits, memoria ni backend. La cota de esta implementación expandida no se atribuye sin prueba a la representación reducida de la memoria ni al programa Python.
+| Declaration | Role |
+|---|---|
+| `compile_correct` | Main run-based correctness contract for the compilation. |
+| `compile_accepts_iff` | Acceptance at the initial state is equivalent to ATL satisfaction. |
+| `formula_compile_run_correct` | The same result for the formula-labelled automaton presentation. |
 
-El pendiente documental anunciado en este cierre técnico queda cubierto por la entrega v0.30 en el alcance descrito arriba. La reproducción de la evaluación continúa pendiente. Consultar ESTADO_DOCUMENTAL_RECUPERADO.md antes de interpretar el snapshot LaTeX y ESTADO_DOCUMENTAL_ACTUAL.md para la entrega nueva. No reabrir obligaciones históricas ya cerradas. Una cota más ajustada o una implementación con precios físicos necesita resultados adicionales, no está implícita.
+The theorem uses perfect-information state-history semantics. `CGS.InThesisScope` requires finite propositions and a finite nonempty agent set; `CGS` supplies finite nonempty local moves and a total deterministic transition on legal joint choices. **The semantic theorem does not require a finite CGS state space.** See the [actual assumptions and statement](docs/READING_GUIDE.md#4-the-primary-theorem-written-in-lean).
 
-## Cierres anteriores vigentes
+[ATLExecutable.lean](ATLExecutable.lean) then connects an occurrence-indexed executable compiler to those mathematical presentations by two-way run correspondences. It also proves symbolic output-size and abstract construction-cost bounds. The distinction between mathematical coalitions and executable Boolean codes is explained in the [reading guide](docs/READING_GUIDE.md).
 
-[Decisión completa y coste compuesto](docs/CHECKPOINT_2026_09_18_FULL_DECISION_COST.md), código `5b5b569e`, CI `35384429590`, 1100 trabajos y 22 consultas. Su pendiente de simplificar la cota en parámetros de entrada queda cerrado por el nuevo bloque; sus garantías y su presupuesto más preciso no se sustituyen.
+## Start with the theorem, then the application
 
-[Entrada completa del solver y empaquetado](docs/CHECKPOINT_2026_09_18_PACKED_ARENA_COST.md), código `00cabef7`, CI `35347362613`, 1094 trabajos y 40 consultas; y [preparación global de vértices y filas](docs/CHECKPOINT_2026_09_18_GLOBAL_PREPARATION_COST.md), código `f4ffa12f`, CI `35342254990`, 1086 trabajos y 34 consultas.
+```text
+                    PRIMARY CONTRIBUTION
+ATL formula ─── verified compilation ───► ACG
+             soundness + completeness      │
+                                           │ finite, explicitly listed CGS
+                                           ▼
+                              acceptance game → solver → YES/NO
+                                  additional decision/cost results
+```
 
-[Preparación local de soportes y átomos](docs/CHECKPOINT_2026_09_18_LOCAL_PREPARATION_COST.md), código `aa384b72`, CI `35338848658`, 1076 trabajos y 41 consultas; y [generación de filas e indexación](docs/CHECKPOINT_2026_09_18_STRUCTURAL_ROWS_COST.md), código `f75b3c4a`, CI `35334577360`, 1066 trabajos y 37 consultas. La antigua cifra 870 fue una errata corregida en ese checkpoint.
+For finite enumerated inputs, **[ACGFiniteInputDecision.decideInputTimed](ACGFiniteInputDecision.lean)** builds and solves the game and returns `Bool × Nat`: answer and operation counter. Its certificates establish the correct answer and an input-only bound F(N,T,2^g,s;π). These are additional results, not the definition of the main compilation theorem.
 
-[Arena directa e indexación](docs/CHECKPOINT_2026_09_18_DIRECT_INDEX_COST.md), código `5c704902`, CI `35331180857`, y [certificado de decisión y coste del solver](docs/CHECKPOINT_2026_09_18_TIMED_CERTIFICATE.md), código `e7f1c451`, CI `35326922544`, siguen siendo componentes del cierre actual.
+The symbolic compiler is linear under its declared model. The complete expanded implementation has a conservative polynomial counter bound and a fixed-CGS cubic corollary. It is **not** claimed to be an optimal O(NT) implementation or a certificate of physical running time. [Read the complete result inventory](docs/RESULTS.md).
 
-La rama de desarrollo es `codex/lean-baseline`; `main` no se ha actualizado. Los diagnósticos privados tienen siete días de retención y los checkpoints identifican copias descargadas. El programa Python no queda certificado por estos teoremas. El estado de entrega MAIN/PDF se registra separadamente de las versiones de código.
+## Verify the primary contribution
 
-[Estado de corrección extremo a extremo](docs/END_TO_END_CORRECTNESS_STATUS.md) conserva el cierre lógico. [Registro de formalización](docs/FORMALIZATION_STATUS.md) conserva la historia; sus pendientes deben leerse junto con los cierres posteriores, no como una lista actual independiente.
+Install Git and Lean through [the official instructions](https://lean-lang.org/install/), then use a new checkout:
+
+```bash
+git clone --branch codex/lean-baseline https://github.com/david-arruga/ATL-LEAN.git
+cd ATL-LEAN
+lake exe cache get
+lake build ATLExecutable
+lake env lean Verification/Compilation.lean
+```
+
+Lean and mathlib are pinned to **4.33.1**. Keep `lean-toolchain` and `lake-manifest.json`; do not update them to reproduce this snapshot.
+
+The inspection file prints theorem statements and 12 axiom-dependency reports. For automatic coverage checks and saved evidence (Python 3.10+, standard library only):
+
+```bash
+python3 scripts/verify_claims.py --scope compiler
+# Additional finite decision and cost certificates, plus the full default build:
+python3 scripts/verify_claims.py --scope all
+```
+
+Success requires all selected reports and no dependencies outside `propext`, `Classical.choice`, `Quot.sound`. The helper rejects missing reports, `sorryAx`, custom axioms and native-evaluation axioms. It does not replace Lean's kernel or the reader's assessment of the definitions. Full instructions, expected output, cache/trust boundaries and troubleshooting are in **[VERIFY.md](docs/VERIFY.md)**.
+
+**Historical-code warning:** the default build retains `Centraltheorem2.lean`, which contains legacy axioms. It is not the evidence for the revised main theorem. The compiler-first inspection follows the revised dependency route. A successful default build does not certify every historical declaration.
+
+## Where to read next
+
+| Reader's question | Entry point |
+|---|---|
+| What are ATL, ACG, strategies, soundness and completeness? | [Mathematical reading guide](docs/READING_GUIDE.md) |
+| Which exact statements are proved, under which hypotheses? | [Results and scope](docs/RESULTS.md) |
+| How can I check the proof and understand success or failure? | [Independent reproduction guide](docs/VERIFY.md) |
+| How do the source files fit together? | [Module map and historical index](docs/PROJECT_MAP.md) |
+| What was checked for this reader-facing release? | [Verification record](docs/CHECKPOINT_2026_09_21_READER_GUIDE.md) |
+
+The proof modules keep their root paths to preserve imports, previous references and history. `docs/` now provides a reader-oriented organization; `Verification/` holds checking entry points, and `scripts/` the evidence helper. The module map distinguishes definitions, algorithms, correctness proofs, cost bounds, examples and legacy material.
+
+## Thesis, Python and scope
+
+The revised thesis **v0.30 (19 September 2026, 136 pages)** was delivered separately with its LaTeX sources. The [delivery record](docs/CHECKPOINT_2026_09_19_THESIS_V030.md) identifies the files and hashes; the PDF and MAIN are **not hosted in this repository**. This reader release does not replace that document or claim a new thesis revision.
+
+The independent [Python implementation](https://github.com/david-arruga/Compilation-from-ATL-to-ACG/tree/codex/thesis-alignment) has its own tests and measurements. **These Lean theorems do not certify that Python code.** Nor do they certify every paragraph of the written thesis verbatim, parsing/loading arbitrary models, machine-time or memory bounds, nonemptiness or ATL* compilation.
+
+The original proof/cost snapshot remains `1aa6f31bb55bdcdb6224fefbabd8c048b3fa73e8`. The current reader release adds documentation and reproducible checks without changing those mathematical modules. [Earlier milestones remain available](docs/PROJECT_MAP.md#checkpoints-provenance-rather-than-the-front-page).
