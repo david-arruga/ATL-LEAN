@@ -2,19 +2,19 @@
 
 [Home](../README.md) · [Read the mathematics](READING_GUIDE.md) · [Result inventory](RESULTS.md) · [Module map](PROJECT_MAP.md)
 
-**Start with the ATL-to-ACG compilation theorem.** It does not require running the finite model checker or understanding every cost module. The commands below use the existing development branch; `main` is historical and is not the snapshot described by these guides.
+**Start with the ATL-to-ACG compilation theorem.** Checking it does not require running the finite model checker or understanding every cost module. These commands use `codex/lean-baseline`; historical `main` is not the snapshot described here.
 
 ## 1. Prerequisites and access
 
-Install Git and Lean's version manager **elan**, following the [official Lean installation guide](https://lean-lang.org/install/). VS Code with the Lean 4 extension is useful for reading proofs, but is not required for command-line checking. The [manual installation guide](https://lean-lang.org/install/manual/) provides platform-specific alternatives.
+Install Git and **elan**, Lean's version manager, following the [official Lean installation guide](https://lean-lang.org/install/) or its [platform-specific manual](https://lean-lang.org/install/manual/). VS Code with the Lean 4 extension is useful for reading, but optional for command-line checks.
 
-The repository is private at this release. A reader needs access granted by its owner and working Git authentication. A 404 or authentication failure does not indicate a failed mathematical proof. Do not put access tokens in scripts or committed URLs.
+The repository is private at this release. Readers need permission from the owner and working Git authentication. A 404 or authentication failure is not a failed proof. Do not put access tokens in scripts or committed URLs.
 
-The optional evidence launcher requires Python **3.10 or newer**, with no third-party packages. It only runs Lean and checks logs; it does **not** run the separate ATL-to-ACG Python implementation. The direct Lean commands below work without this launcher.
+The optional report launcher requires Python **3.10 or newer**, standard library only. It launches Lean and checks logs; it does not run the separate ATL-to-ACG Python implementation. Direct Lean commands work without the launcher.
 
-Use a new checkout for reproduction rather than resetting a working copy containing your own edits. On Windows, install the same official tools; use `python` or `py -3` where your installation does not expose `python3`. The Git and Lake commands are otherwise the same. The automated workflow checks the Linux route; native Windows/macOS runs are not claimed as newly tested here.
+Use a new checkout rather than resetting one containing your own edits. On Windows, use `python` or `py -3` if your installation does not expose `python3`. The Git and Lake commands remain the same. The automated workflow checks Linux; new native Windows/macOS runs are not claimed here.
 
-## 2. Clone the correct branch and preserve the pinned versions
+## 2. Clone the correct branch and preserve versions
 
 ```bash
 git clone --branch codex/lean-baseline https://github.com/david-arruga/ATL-LEAN.git
@@ -25,15 +25,15 @@ lake env lean --version
 lake exe cache get
 ```
 
-Record the full commit printed by `git rev-parse HEAD`. A branch can advance. For an exact previous run, use the commit in its `report.json` in a separate clone with `git switch --detach FULL_COMMIT_SHA` before checking.
+Record the full commit: a branch can advance. To reproduce a recorded run, use its `report.json` commit in a separate clone with `git switch --detach FULL_COMMIT_SHA` before checking.
 
-`lean-toolchain` selects **Lean 4.33.1**. `lakefile.toml` requests mathlib `v4.33.1`; `lake-manifest.json` pins it to `0df444a360eaa60ab8c11dca51a86af692955474` and also pins the other dependencies. Elan obtains the selected toolchain when needed. The cache command downloads matching mathlib build artifacts.
+`lean-toolchain` selects **Lean 4.33.1**. `lakefile.toml` requests mathlib `v4.33.1`; `lake-manifest.json` pins it to `0df444a360eaa60ab8c11dca51a86af692955474` and pins the other dependencies. Elan obtains the selected toolchain when needed. The cache command obtains matching dependency artifacts.
 
-**Do not run `lake update`, delete the manifest, or change the toolchain to the latest release in order to reproduce this result.** That would create a different dependency snapshot. Internet access and enough disk space for Lean/mathlib are needed. Download failures, exhausted disk space and interrupted builds are environment failures, not disproofs of the theorem.
+**Do not run `lake update`, delete the manifest or select the newest Lean release to reproduce this result.** That changes the dependency snapshot. Network access and space for Lean/mathlib are required. Interrupted downloads or exhausted disk space are environment failures, not disproofs.
 
-Downloading only `ATLCompilation.lean` is not sufficient: its imports and package configuration are required. Cloning is preferred to a ZIP because it records the exact commit and supports the evidence launcher. An extracted complete GitHub source ZIP can use the direct Lake commands, but the Git-based report script expects an actual checkout.
+One downloaded `.lean` file is insufficient: imports and configuration are needed. A complete source ZIP supports the direct Lake commands, but the Git-based report launcher expects a checkout. Cloning is therefore preferred.
 
-## 3. Check the primary contribution
+## 3. Verify the primary contribution
 
 ### Direct commands: no Python needed
 
@@ -42,43 +42,43 @@ lake build ATLExecutable
 lake env lean Verification/Compilation.lean
 ```
 
-`ATLExecutable` imports the revised semantic compilation development. The second command prints the actual scope and contract, selected theorem signatures, and 12 explicit axiom-dependency reports. This entry point does not import `Centraltheorem2`.
+The build follows the revised semantic compiler. The inspection prints the actual scope, contract, selected signatures and **12 axiom-dependency reports**. It does not import `Centraltheorem2`.
 
-A typical dependency line has the form
+A typical line is
 
 ```text
 'ATLCompilation.compile_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
 
-Other selected declarations can have a subset of those dependencies. Exact line numbers and the total number of build jobs are not the success criterion. Both commands must return successfully; read the statements as well as the dependency lines.
+Subsets of these dependencies are permitted. Exact line numbers and total build-job counts are not the success criterion. Both commands must return successfully; read the statements as well as the dependency lines.
 
-### Automated evidence report
+### Automated report
 
 ```bash
 python3 scripts/verify_claims.py --scope compiler
 ```
 
-This runs the targeted build and the same inspection file. It checks that **all 12 expected reports** are present exactly once and that every listed axiom belongs to the allowlist. Missing, duplicate or truncated reports fail, as do `sorryAx`, project-specific axioms and native-evaluation axioms. Its final successful summary is
+This runs the targeted build and inspection. It requires all 12 expected reports exactly once and rejects every axiom outside the allowlist. Missing, duplicate or truncated reports fail, as do `sorryAx`, project-specific axioms and native-evaluation axioms. Success ends with
 
 ```text
 CHECKED 12 selected declarations: no dependencies outside the allowlist.
 ```
 
-It prints an evidence directory under `.lake/verification/`. Keep its `report.json`, `build.log`, `Compilation.log` and `lean-version.log`. The report records the actual commit, source hashes, toolchain, working-tree status, scope and axiom lists. A modified working tree is recorded, not disguised as the published snapshot.
+Keep the printed evidence directory under `.lake/verification/`: `report.json`, `build.log`, `Compilation.log` and `lean-version.log`. The report records the actual commit, source hashes, toolchain, working-tree status, scope and dependencies. Local modifications are recorded, not disguised as the published snapshot.
 
-## 4. Check the additional finite decision and cost results
+## 4. Verify the additional finite decision and cost results
 
 ```bash
 python3 scripts/verify_claims.py --scope all
 ```
 
-This runs the **existing full default `lake build`**, then checks both reader entry points: the 12 compilation declarations plus 5 finite-decision/cost declarations. Expected successful summary:
+This runs the existing full default build and checks both reader files: 12 compilation declarations plus 5 finite-decision/cost declarations. Success ends with
 
 ```text
 CHECKED 17 selected declarations: no dependencies outside the allowlist.
 ```
 
-The corresponding direct commands are
+The direct equivalent is
 
 ```bash
 lake build
@@ -86,58 +86,54 @@ lake env lean Verification/Compilation.lean
 lake env lean Verification/FiniteDecision.lean
 ```
 
-The default build preserves historical targets, including `Centraltheorem2`. It can therefore emit historical warnings. The selected-declaration audit is deliberately separate: a successful default build is **not** a declaration that every historical proof is complete or free of additional axioms. See [the module map](PROJECT_MAP.md).
+The default build retains historical targets, including `Centraltheorem2`, and can emit historical warnings. A successful default build is **not** a certificate that every historical declaration is complete or free of additional axioms. The selected-declaration audit answers a narrower, explicit question.
 
-To execute a small, kernel-checked finite regression file rather than just inspect signatures:
+For small executable regressions as well as signature inspection:
 
 ```bash
 lake build ACGFiniteInputDecisionRegression
 lake env lean ACGFiniteInputDecisionRegression.lean
 ```
 
-Those examples concern concrete inputs. They supplement, but do not replace, the universal compilation and decision theorems. They are not the primary reason the compiler is correct.
+These concrete cases supplement the universal theorems; they are not the primary evidence for correctness of the compiler.
 
-## 5. What the output means mathematically
+## 5. What success means mathematically
 
-There are three different checks:
+**Build:** Lean elaborates definitions and proof terms for the requested targets and checks them against their types. Up-to-date compiled dependencies may be reused.
 
-**Build:** Lean elaborates definitions and proof terms for the requested targets, checking them against their formal types. Up-to-date compiled dependencies may be reused.
+**Axiom dependencies:** `#print axioms` reports transitive dependencies of each declaration. The allowlist contains `propext` (propositional extensionality), `Classical.choice` (classical choice) and `Quot.sound` (quotient soundness). The checker fails instead of presenting a placeholder as evidence. See the Lean community's [advice on checking claimed proofs](https://github.com/leanprover-community/leanprover-community.github.io/blob/lean4/templates/did_you_prove_it.md).
 
-**Axiom dependencies:** `#print axioms` reports the transitive axiom dependencies of a declaration. The reader check allows only `propext` (propositional extensionality), `Classical.choice` (classical choice) and `Quot.sound` (quotient soundness). It fails rather than accepting a proof placeholder as evidence. This follows the Lean community's [verification advice](https://leanprover-community.github.io/templates/did_you_prove_it.html).
+**Meaning:** a human still needs to inspect whether the formal definitions and assumptions express the intended mathematics. A theorem's name is not its statement. The primary theorem concerns compilation/acceptance; the finite decision theorem adds an algorithm under a finite-input contract. Neither certifies Python.
 
-**Meaning of the formal statement:** a human must still inspect whether the definitions and assumptions express the intended mathematics. The compiler theorem says acceptance is equivalent to satisfaction; the later finite decision theorem adds a particular executable decision. Neither theorem's name substitutes for its statement. Neither certifies the independent Python implementation.
+The launcher is a coverage/log checker, not another proof kernel. Its unit tests check handling of good and defective logs, not ATL semantics.
 
-The Python launcher is not another proof kernel. Its unit tests only check handling of successful and defective logs. The underlying proof evidence remains Lean's declarations and the inspected dependency closure.
+## 6. Caches and trust
 
-## 6. Caches, trust and a stronger reproduction boundary
+A fresh clone avoids silently reusing this project's old local build products. `lake exe cache get` still deliberately uses compiled dependency artifacts. Existing checkouts and CI can reuse project artifacts too. `Replayed` does not mean that module was freshly rebuilt from source.
 
-A fresh source checkout avoids silently using this project's old local build products. `lake exe cache get` still deliberately uses compiled **dependency** artifacts. Existing checkouts and CI can also reuse project builds. A log marked `Replayed` is not a fresh source check of that module.
+These commands are not a clean reconstruction of every mathlib dependency or a run of an independent kernel implementation. Their trust boundary includes the pinned Lean toolchain and the compiled artifacts reused. A no-cache, all-dependencies rebuild needs a separate environment and an explicitly recorded procedure; it is not claimed by this release's CI evidence. Do not destructively reset your development tree to obtain a stronger-looking check.
 
-Thus these commands do not amount to rebuilding every mathlib dependency from source or running an independent kernel implementation. Their trust boundary includes the pinned Lean toolchain and whichever compiled artifacts are reused. For a no-cache rebuild, use a separate environment and document that larger verification procedure explicitly; no such all-dependencies rebuild is claimed by this guide's CI evidence.
+## 7. Read in an editor or browser environment
 
-Do not run destructive cleanup commands in your development tree to obtain a stronger-looking check. Keep the exact source/dependency snapshot and the resulting logs.
+Open the repository folder in VS Code, not an isolated file. With the Lean 4 extension, open `Verification/Compilation.lean` and inspect the printed contracts. Follow source links from [RESULTS.md](RESULTS.md) or go to a declaration's definition. The reading order is in [READING_GUIDE.md](READING_GUIDE.md).
 
-## 7. Reading in VS Code
+A browser-hosted development environment can use the same branch and commands. It does not change the proof contract or grant private-repository access. No new cloud service or public deployment is required by this release.
 
-Open the **repository folder**, not an isolated file. With the Lean 4 extension, open `Verification/Compilation.lean`; the information panel shows the printed contracts. Follow the source links from [RESULTS.md](RESULTS.md) or use go-to-definition on a theorem name. The guided order is in [READING_GUIDE.md](READING_GUIDE.md).
-
-If a browser-hosted development environment is used instead, select `codex/lean-baseline` and apply the same commands in that checkout. This does not change the proof contract or grant access to a private repository. No new cloud service or public deployment is required by this release.
-
-## 8. Troubleshooting without changing the mathematics
+## 8. Troubleshoot without changing the mathematics
 
 | Symptom | Check first |
 |---|---|
-| `lake` not found | Complete elan installation, reopen the terminal and check PATH. |
-| Wrong Lean version | Run from the directory containing this checkout's `lean-toolchain`; do not change it to match a global installation. |
-| Missing imported object file | Run the documented target build before `lake env lean`; verify that dependency download succeeded. |
-| GitHub authentication/404 | Confirm account permission and the selected branch. |
-| Network, disk, or process interruption | Resolve the environment failure; preserve the log and retry the same snapshot. |
-| A selected report is missing or contains an unapproved axiom | Treat verification as failed. Inspect the exact declaration and log; do not expand the allowlist to make the result green. |
+| `lake` not found | Finish elan installation, reopen the terminal and check PATH. |
+| Wrong Lean version | Run inside this checkout with its `lean-toolchain`; do not rewrite it. |
+| Missing imported object file | Build the documented target first and check dependency download. |
+| Authentication/404 | Verify account permission and branch. |
+| Network, disk or process interruption | Resolve the environment problem; preserve the log and retry the same snapshot. |
+| Missing report or unexpected axiom | Treat verification as failed. Inspect the statement and log; never expand the allowlist just to pass. |
 
-## 9. Recorded checks and preservation
+## 9. Recorded evidence
 
-The workflow exercises the compiler route and the full route using these same scripts, and retains reports as a private Actions artifact with seven-day retention. Save a local copy when long-term evidence is needed. [The reader-release checkpoint](CHECKPOINT_2026_09_21_READER_GUIDE.md) records what was actually run, the revision and the limits.
+CI exercises both routes and preserves reports in a private Actions artifact for seven days. Save a local copy for longer retention. The [reader-release record](CHECKPOINT_2026_09_21_READER_GUIDE.md) identifies the exact check, revision and limits.
 
-The original theorem/cost snapshot is `1aa6f31bb55bdcdb6224fefbabd8c048b3fa73e8`. It predates `Verification/` and the launcher. To reproduce that exact older snapshot, build its original targets and inspect its original source files; do not expect the newer helper files to be present.
+The original theorem/cost snapshot `1aa6f31bb55bdcdb6224fefbabd8c048b3fa73e8` predates the new helpers. To reproduce that older snapshot, build and inspect its original source files; do not expect `Verification/` to exist there.
 
-For background only: the [PFR repository](https://github.com/teorth/pfr) is a useful example of putting a mathematical statement, a reading path and build instructions before development history. Its results and code are not dependencies or evidence for ATL-LEAN.
+As a presentation reference, the [PFR repository](https://github.com/teorth/pfr) puts a mathematical statement, reading paths and build instructions before development history. Its results and code are not dependencies or evidence for ATL-LEAN.
