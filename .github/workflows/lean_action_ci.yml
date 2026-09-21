@@ -19,6 +19,10 @@ jobs:
       - uses: leanprover/lean-action@v1
       - name: Test reader evidence checker
         run: python3 -B -m unittest discover -s scripts -p 'test_verify_claims.py' -v
+      - name: Check reader navigation
+        run: |
+          python3 -B scripts/check_reader_docs.py --output ci-diagnostics/reader-docs.json
+          git archive --format=zip --output=ci-diagnostics/reader-files.zip HEAD README.md docs/READING_GUIDE.md docs/RESULTS.md docs/VERIFY.md docs/PROJECT_MAP.md docs/CHECKPOINT_2026_09_21_READER_GUIDE.md Verification scripts/verify_claims.py scripts/test_verify_claims.py scripts/check_reader_docs.py
       - name: Check central ATL-to-ACG claims
         run: python3 -B scripts/verify_claims.py --scope compiler --output-dir ci-diagnostics/compiler
       - name: Check complete reader verification route
