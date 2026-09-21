@@ -75,7 +75,7 @@ def imports(text: str) -> list[str]:
 
 
 def module_inventory(root: Path, paths: set[str]) -> dict[str, dict]:
-    modules = {str(Path(p).relative_to(SOURCE_DIR).with_suffix('')).replace('/', '.'): p for p in paths}
+    modules = {Path(p).relative_to(SOURCE_DIR).with_suffix('').as_posix().replace('/', '.'): p for p in paths}
     result = {}
     for mod, path in sorted(modules.items()):
         imps = imports((root / path).read_text(encoding='utf-8'))
