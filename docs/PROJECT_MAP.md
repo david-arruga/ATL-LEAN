@@ -10,6 +10,7 @@ README.md                       purpose, primary theorem, first commands
   docs/RESULTS.md                exact declaration names, assumptions and limits
   docs/VERIFY.md                 clone/build/inspect, expected output and trust
   docs/PROJECT_MAP.md            this guide to the source and historical records
+  docs/MAIN_INTEGRATION.md       official main, source preservation and retired files
 
 Verification/
   Compilation.lean              inspect the primary contribution (12 reports)
@@ -17,16 +18,18 @@ Verification/
 scripts/
   verify_claims.py               run checks, enforce coverage, save versioned logs
   test_verify_claims.py          test the log checker, not the mathematics
+  check_reader_docs.py          validate local reader navigation
+  check_source_layout.py        check preservation and active target coverage
 ```
 
-The mathematical `.lean` modules retain their original root paths. This reader release adds organization and navigation **without moving proofs, breaking old imports or rewriting history**. A physical module migration would be a separate, regression-checked change. `Verification/` contains inspection entry points, not alternate implementations.
+The official `main` contains the active development. Retained mathematical modules keep their root paths and contents; only the two retired modules listed below were removed. A repository-wide physical module migration has not been performed. `Verification/` contains inspection entry points, not alternate implementations.
 
 ## Mathematical route: the central ATL-to-ACG theorem
 
 | Order | Source | Role |
 |---|---|---|
 | 1 | [CGS.lean](../CGS.lean) | States, legal local/joint/coalition moves, transition outcomes and scope. |
-| 2 | [ATL.lean](../ATL.lean) | Formula syntax, strategies, histories and satisfaction. |
+| 2 | [ATL.lean](../ATL.lean) | Formula syntax, histories and satisfaction; strategy data is defined in CGS. |
 | 3 | [Automata.lean](../Automata.lean), [Games.lean](../Games.lean), [ACG.lean](../ACG.lean) | Automata/game infrastructure, ACG runs and acceptance-game correspondence. |
 | 4 | **[ATLCompilation.lean](../ATLCompilation.lean)** | **Normalization, explicit compilation, soundness, completeness and the semantic main theorems.** |
 | 5 | **[ATLExecutable.lean](../ATLExecutable.lean)** | **Executable occurrence representation, two-way run correspondence, output size and symbolic-compilation counter.** |
@@ -68,15 +71,13 @@ Names ending in `Size`, `Volume`, `Cost` or `Bound` identify size estimates, cou
 
 ## Historical and auxiliary material
 
-[`Centraltheorem2.lean`](../Centraltheorem2.lean) contains legacy axioms and is not the source of the revised main compilation result. It is retained in the historical default build. The reader-facing compilation target instead follows `ATLExecutable -> ATLCompilation -> ACG`. The selected axiom checks verify what those advertised theorems actually depend on.
+`Centraltheorem2.lean` and `LTLtoAutomata.lean` are **not included in the active tree or default build**. The former was a superseded axiomatic attempt; the latter was auxiliary LTL material outside the current ATL result. The [integration record](MAIN_INTEGRATION.md) identifies recoverable pre-cleanup versions. No Git history was rewritten. The source-preservation check and a rebuild without old project artifacts guard against removing a dependency or altering a retained proof.
 
-[`LTLtoAutomata.lean`](../LTLtoAutomata.lean) is auxiliary material, not the main ATL compilation entry point. Do not infer a universal verification claim for every historical/auxiliary declaration from `lake build` succeeding.
-
-[`docs/FORMALIZATION_STATUS.md`](FORMALIZATION_STATUS.md) and [`docs/END_TO_END_CORRECTNESS_STATUS.md`](END_TO_END_CORRECTNESS_STATUS.md) retain earlier results and development history. They are not independent current to-do lists; read later closures alongside them. The reader release changes navigation, not the validity of the existing proofs.
+[FORMALIZATION_STATUS.md](FORMALIZATION_STATUS.md) and [END_TO_END_CORRECTNESS_STATUS.md](END_TO_END_CORRECTNESS_STATUS.md) retain earlier results and development history. They are not independent current to-do lists; read later closures alongside them. References to old branches or retired modules in these dated records describe past snapshots, not current checkout instructions.
 
 ## Checkpoints: provenance rather than the front page
 
-The latest reader-release record is [CHECKPOINT_2026_09_21_READER_GUIDE.md](CHECKPOINT_2026_09_21_READER_GUIDE.md). Earlier milestones remain available:
+The current consolidation is described in [MAIN_INTEGRATION.md](MAIN_INTEGRATION.md). The [reader-release checkpoint](CHECKPOINT_2026_09_21_READER_GUIDE.md) and earlier milestones remain historical records:
 
 | Milestone | Record |
 |---|---|
@@ -90,10 +91,10 @@ The latest reader-release record is [CHECKPOINT_2026_09_21_READER_GUIDE.md](CHEC
 | Direct arena/indexing | [Direct route](CHECKPOINT_2026_09_18_DIRECT_INDEX_COST.md) |
 | Timed solver certificate | [Solver certificate](CHECKPOINT_2026_09_18_TIMED_CERTIFICATE.md) |
 
-Some older checkpoints say a later-completed stage is pending. That is historical context, not a reopened obligation. The recorded correction from 870 to 1066 jobs in the structural-row checkpoint remains in place; build-job counts are not theorem counts.
+Some older checkpoints say a later-completed stage is pending. That is historical context, not a reopened obligation. The correction from 870 to 1066 jobs in the structural-row checkpoint remains in place; build-job counts are not theorem counts.
 
 ## Build configuration and other deliverables
 
-`lean-toolchain` chooses Lean, `lake-manifest.json` pins dependencies, and `lakefile.toml` defines build targets. `.github/workflows/lean_action_ci.yml` runs automated checks. None of these files is a mathematical theorem.
+`lean-toolchain` chooses Lean, `lake-manifest.json` pins dependencies, and `lakefile.toml` defines build targets. [.github/workflows/lean_action_ci.yml](../.github/workflows/lean_action_ci.yml) runs automated checks on the current project, including main. It does not publish documentation. None of these files is a mathematical theorem.
 
-The LaTeX/PDF thesis and independent Python implementation are separate artifacts. Their relationship and locations are identified in [RESULTS.md](RESULTS.md). A source reference to a thesis file does not make that file available from this repository. Do not expect cloning Lean to download the thesis or certify Python.
+The LaTeX/PDF thesis and independent Python implementation are separate artifacts. Their relationship and locations are identified in [RESULTS.md](RESULTS.md). A reference to a thesis file does not make that file available from this repository. Cloning Lean does not download the thesis or certify Python.

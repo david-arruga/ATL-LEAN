@@ -4,7 +4,7 @@
 
 The central contribution is the **construction of an ACG from an ATL formula, together with formal proofs of soundness and completeness**. The automaton accepts exactly the concurrent game structures that satisfy the formula. A verified finite-model decision procedure and explicit operation-count bounds build on that result.
 
-> **Branch and access.** This research snapshot is on [`codex/lean-baseline`](https://github.com/david-arruga/ATL-LEAN/tree/codex/lean-baseline), not the historical `main` branch. The repository is currently private: a reader needs authorized access. No public release or default-branch change is implied by this guide.
+> **Official entry:** [ATL-LEAN](https://github.com/david-arruga/ATL-LEAN), on `main`. A normal clone contains the complete current Lean project; no development-branch selection is needed. The repository remains private, so readers need authorized access.
 
 [Understand the theorem](docs/READING_GUIDE.md) · [Results and assumptions](docs/RESULTS.md) · [Verify it yourself](docs/VERIFY.md) · [Explore the code](docs/PROJECT_MAP.md)
 
@@ -51,7 +51,7 @@ The symbolic compiler is linear under its declared model. The complete expanded 
 Install Git and Lean through [the official instructions](https://lean-lang.org/install/), then use a new checkout:
 
 ```bash
-git clone --branch codex/lean-baseline https://github.com/david-arruga/ATL-LEAN.git
+git clone https://github.com/david-arruga/ATL-LEAN.git
 cd ATL-LEAN
 lake exe cache get
 lake build ATLExecutable
@@ -70,7 +70,7 @@ python3 scripts/verify_claims.py --scope all
 
 Success requires all selected reports and no dependencies outside `propext`, `Classical.choice`, `Quot.sound`. The helper rejects missing reports, `sorryAx`, custom axioms and native-evaluation axioms. It does not replace Lean's kernel or the reader's assessment of the definitions. Full instructions, expected output, cache/trust boundaries and troubleshooting are in **[VERIFY.md](docs/VERIFY.md)**.
 
-**Historical-code warning:** the default build retains `Centraltheorem2.lean`, which contains legacy axioms. It is not the evidence for the revised main theorem. The compiler-first inspection follows the revised dependency route. A successful default build does not certify every historical declaration.
+**Active source:** the retired `Centraltheorem2.lean` and auxiliary `LTLtoAutomata.lean` are no longer in the current tree or build targets. Their versions remain recoverable from Git history. The retained theorem modules are unchanged by this consolidation. The selected dependency checks are still necessary: a green build is not a substitute for reading the formal statements. [Integration and provenance](docs/MAIN_INTEGRATION.md).
 
 ## Where to read next
 
@@ -80,14 +80,14 @@ Success requires all selected reports and no dependencies outside `propext`, `Cl
 | Which exact statements are proved, under which hypotheses? | [Results and scope](docs/RESULTS.md) |
 | How can I check the proof and understand success or failure? | [Independent reproduction guide](docs/VERIFY.md) |
 | How do the source files fit together? | [Module map and historical index](docs/PROJECT_MAP.md) |
-| What was checked for this reader-facing release? | [Verification record](docs/CHECKPOINT_2026_09_21_READER_GUIDE.md) |
+| What changed when this became the official main branch? | [Integration and evidence](docs/MAIN_INTEGRATION.md) |
 
-The proof modules keep their root paths to preserve imports, previous references and history. `docs/` now provides a reader-oriented organization; `Verification/` holds checking entry points, and `scripts/` the evidence helper. The module map distinguishes definitions, algorithms, correctness proofs, cost bounds, examples and legacy material.
+The proof modules keep their root paths to preserve imports, previous references and history. `docs/` provides a reader-oriented organization; `Verification/` holds checking entry points, and `scripts/` the evidence helpers. The module map distinguishes definitions, algorithms, correctness proofs, cost bounds, examples and historical records.
 
 ## Thesis, Python and scope
 
-The revised thesis **v0.30 (19 September 2026, 136 pages)** was delivered separately with its LaTeX sources. The [delivery record](docs/CHECKPOINT_2026_09_19_THESIS_V030.md) identifies the files and hashes; the PDF and MAIN are **not hosted in this repository**. This reader release does not replace that document or claim a new thesis revision.
+The revised thesis **v0.30 (19 September 2026, 136 pages)** was delivered separately with its LaTeX sources. The [delivery record](docs/CHECKPOINT_2026_09_19_THESIS_V030.md) identifies the files and hashes; the PDF and MAIN are **not hosted in this repository**. This consolidation does not replace that document or claim a new thesis revision.
 
 The independent [Python implementation](https://github.com/david-arruga/Compilation-from-ATL-to-ACG/tree/codex/thesis-alignment) has its own tests and measurements. **These Lean theorems do not certify that Python code.** Nor do they certify every paragraph of the written thesis verbatim, parsing/loading arbitrary models, machine-time or memory bounds, nonemptiness or ATL* compilation.
 
-The original proof/cost snapshot remains `1aa6f31bb55bdcdb6224fefbabd8c048b3fa73e8`. The current reader release adds documentation and reproducible checks without changing those mathematical modules. [Earlier milestones remain available](docs/PROJECT_MAP.md#checkpoints-provenance-rather-than-the-front-page).
+The original proof/cost snapshot remains `1aa6f31bb55bdcdb6224fefbabd8c048b3fa73e8`. The current main branch consolidates those results and the reader checks without changing the retained mathematical modules. Earlier branch names in dated checkpoints identify past runs, not a branch a reader must select. [Earlier milestones remain available](docs/PROJECT_MAP.md#checkpoints-provenance-rather-than-the-front-page).

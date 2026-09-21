@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlsplit
 FILES = (
     'README.md', 'docs/READING_GUIDE.md', 'docs/RESULTS.md',
     'docs/VERIFY.md', 'docs/PROJECT_MAP.md',
-    'docs/CHECKPOINT_2026_09_21_READER_GUIDE.md',
+    'docs/CHECKPOINT_2026_09_21_READER_GUIDE.md', 'docs/MAIN_INTEGRATION.md',
 )
 
 

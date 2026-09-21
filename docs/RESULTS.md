@@ -23,11 +23,11 @@ This is soundness AND completeness, not only well-typed transitions or successfu
 
 The `InThesisScope` hypotheses are finite proposition and agent types, with a nonempty agent type. The `CGS` data already supplies positive finite local move counts and a total deterministic transition on legal joint moves. Its state type **need not be finite**. Strategies use state histories. See [CGS.lean](../CGS.lean) and [ATL.lean](../ATL.lean); the printed signatures, not this abbreviation, are authoritative.
 
-`Centraltheorem2.lean` is historical material with project-specific axioms. It is **not** the evidence for these revised results. An old module name or a successful default build must not be confused with the theorem above.
+`Centraltheorem2.lean` was historical material with project-specific axioms. It and the auxiliary `LTLtoAutomata.lean` have been removed from the active tree and build, with their versions preserved in Git history. They are **not** evidence for these results. [See the integration record](MAIN_INTEGRATION.md).
 
 ## 2. Executable realization of the compilation
 
-[`ATLExecutable.lean`](../ATLExecutable.lean) connects an occurrence-indexed executable representation to the mathematical automata. In particular:
+[ATLExecutable.lean](../ATLExecutable.lean) connects an occurrence-indexed executable representation to the mathematical automata. In particular:
 
 | Declaration | Meaning |
 |---|---|
@@ -44,7 +44,7 @@ The runtime claim is for a specific source-level counter. Output size is not a p
 
 ## 3. Additional result: finite model checking
 
-[`ACGFiniteInputDecision.decideInputTimed`](../ACGFiniteInputDecision.lean) returns `Bool × Nat`. It compiles a program, constructs and packages the game, finds the concrete initial index and solves the game, sharing intermediate results.
+[ACGFiniteInputDecision.decideInputTimed](../ACGFiniteInputDecision.lean) returns `Bool × Nat`. It compiles a program, constructs and packages the game, finds the concrete initial index and solves the game, sharing intermediate results.
 
 `input_decision_certificate` establishes both the answer's equivalence to ATL satisfaction and a bound for that same run's counter. The interface supplies finite agent/state types, complete duplicate-free `Listing` enumerations, and a Boolean letter corresponding to mathematical labels. Reading a file and producing those proof-carrying inputs is outside this implementation contract.
 
@@ -67,7 +67,7 @@ Here T is the sum of all complete joint-move profiles over model states, g the a
 
 [The reader checks](VERIFY.md) compile the selected dependencies, print the actual signatures, and inspect transitive axiom dependencies of 12 compilation declarations (17 when adding the finite certificates). The allowed dependencies are subsets of `propext`, `Classical.choice`, `Quot.sound`. Missing reports, `sorryAx`, project axioms and native-evaluation axioms fail the checker.
 
-These are scoped checks, not an audit of every historical declaration. Cached dependencies may be reused. The source-to-mathematics correspondence still requires reading the definitions and hypotheses; a green check does not establish it by interpreting an English theorem title.
+These are scoped checks, not a proof that every informal description is correct. Cached dependencies may be reused. The source-to-mathematics correspondence still requires reading the definitions and hypotheses; a green check does not establish it by interpreting an English theorem title.
 
 ## 6. What is outside this release
 
@@ -79,6 +79,6 @@ These exclusions delimit the current result; they are not newly opened obligatio
 
 - Original mathematical/code snapshot documented by thesis v0.30: `1aa6f31bb55bdcdb6224fefbabd8c048b3fa73e8`, checked by [CI 35389925770](https://github.com/david-arruga/ATL-LEAN/actions/runs/35389925770).
 - Thesis-delivery checkpoint and previous reader entry: `c429d2f7cc7a29afddf491bde60eac837bd2f0b5`.
-- Reader-facing changes: the current branch adds guides and checking entry points without replacing those proof modules. The new verification reports record their own exact commit and file hashes; consult [the current evidence record](CHECKPOINT_2026_09_21_READER_GUIDE.md).
+- Official entry: `main`, in the same repository. It contains the retained proof modules, guides and checking entry points. [Main integration](MAIN_INTEGRATION.md) records the transition and exclusions; [the earlier reader record](CHECKPOINT_2026_09_21_READER_GUIDE.md) remains historical. Current CI reports record their own exact commit and file hashes.
 
 Thesis v0.30 was delivered separately as a 136-page PDF and LaTeX package. It is not hosted here, and this documentation update is not a new thesis revision. The [delivery record](CHECKPOINT_2026_09_19_THESIS_V030.md) provides the file identities and hashes, not a permanent download URL.

@@ -5,48 +5,54 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Existing permissions and main-only docgen policy are preserved.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: leanprover/lean-action@v1
+      - name: Check source preservation and active targets
+        run: python3 -B scripts/check_source_layout.py --output ci-diagnostics/source-layout.json
       - name: Test reader evidence checker
         run: python3 -B -m unittest discover -s scripts -p 'test_verify_claims.py' -v
       - name: Check reader navigation
+        run: python3 -B scripts/check_reader_docs.py --output ci-diagnostics/reader-docs.json
+      - name: Clear only project build products in the disposable checkout
+        shell: bash
         run: |
-          python3 -B scripts/check_reader_docs.py --output ci-diagnostics/reader-docs.json
-          git archive --format=zip --output=ci-diagnostics/reader-files.zip HEAD README.md docs/READING_GUIDE.md docs/RESULTS.md docs/VERIFY.md docs/PROJECT_MAP.md docs/CHECKPOINT_2026_09_21_READER_GUIDE.md Verification scripts/verify_claims.py scripts/test_verify_claims.py scripts/check_reader_docs.py
-      - name: Check central ATL-to-ACG claims
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          target = Path.cwd() / '.lake' / 'build'
+          if target.is_symlink():
+              raise SystemExit('Refusing to remove a symlinked project build directory')
+          if target.exists():
+              shutil.rmtree(target)
+          print('Project build products removed; pinned dependency caches retained.')
+          PY
+      - name: Check central ATL-to-ACG claims from local sources
         run: python3 -B scripts/verify_claims.py --scope compiler --output-dir ci-diagnostics/compiler
-      - name: Check complete reader verification route
+      - name: Check complete active project and finite certificates
         run: python3 -B scripts/verify_claims.py --scope all --output-dir ci-diagnostics/all
-      # This incremental replay does not replace or suppress any preceding result.
-      - name: Capture development diagnostics
-        if: always() && github.ref == 'refs/heads/codex/lean-baseline'
+      - name: Record exact source revision
+        if: always()
         shell: bash
         run: |
           mkdir -p ci-diagnostics
-          set +e
-          lake build > ci-diagnostics/lake-build.log 2>&1
-          result=$?
-          printf '%s\n' "$result" > ci-diagnostics/exit-code.txt
           git rev-parse HEAD > ci-diagnostics/commit.txt
-          grep -n -A 35 '^error:' ci-diagnostics/lake-build.log > ci-diagnostics/errors.txt || true
-          grep -E "depends on axioms|does not depend on any axioms|Build completed|Built ACGFinite|Replayed ACGFinite" ci-diagnostics/lake-build.log > ci-diagnostics/proof-summary.txt || true
-          exit "$result"
-      - name: Preserve development diagnostics
-        if: always() && github.ref == 'refs/heads/codex/lean-baseline'
+          git status --porcelain > ci-diagnostics/working-tree.txt
+          git archive --format=zip --output=ci-diagnostics/source.zip HEAD
+      - name: Preserve verification evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: lean-development-diagnostics
+          name: lean-reference-verification
           path: ci-diagnostics/
           retention-days: 7
-      - uses: leanprover-community/docgen-action@v1
-        if: github.ref == 'refs/heads/main'
+
+# No Pages/docgen deployment is triggered by promotion to main.
