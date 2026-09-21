@@ -12,9 +12,13 @@ README.md                       purpose, primary theorem, first commands
   docs/PROJECT_MAP.md            this guide to the source and historical records
   docs/MAIN_INTEGRATION.md       official main, source preservation and retired files
 
-Verification/
-  Compilation.lean              inspect the primary contribution (12 reports)
-  FiniteDecision.lean            inspect the additional decision/cost results (5)
+Lean/                           all mathematical sources (72 library modules)
+  ATLCompilation.lean           primary compilation correctness theorem
+  ATLExecutable.lean            executable representation and compiler bounds
+  ...                           complete list in MODULE_INDEX.md
+  Verification/
+    Compilation.lean              inspect the primary contribution (12 reports)
+    FiniteDecision.lean            inspect the additional decision/cost results (5)
 scripts/
   verify_claims.py               run checks, enforce coverage, save versioned logs
   test_verify_claims.py          test the log checker, not the mathematics
@@ -22,17 +26,17 @@ scripts/
   check_source_layout.py        check preservation and active target coverage
 ```
 
-The official `main` contains the active development. Retained modules keep their root paths. The two retired modules listed below and four unused historical axioms in `ATL.lean` were removed; proved theorem bodies and algorithms were not rewritten. A repository-wide physical module migration has not been performed. `Verification/` contains inspection entry points, not alternate implementations.
+The official `main` contains the active development. All project `.lean` files now live under `Lean/`; their contents and logical module names are unchanged by this move. [`MODULE_INDEX.md`](MODULE_INDEX.md) lists all 74 files and direct imports, not merely the representative modules below. The two retired modules and four unused axioms described in the historical integration record remain absent. `Lean/Verification/` contains inspection entry points, not alternate implementations. [Source-layout record](SOURCE_LAYOUT.md).
 
 ## Mathematical route: the central ATL-to-ACG theorem
 
 | Order | Source | Role |
 |---|---|---|
-| 1 | [CGS.lean](../CGS.lean) | States, legal local/joint/coalition moves, transition outcomes and scope. |
-| 2 | [ATL.lean](../ATL.lean) | Formula syntax, histories and satisfaction; strategy data is defined in CGS. |
-| 3 | [Automata.lean](../Automata.lean), [Games.lean](../Games.lean), [ACG.lean](../ACG.lean) | Automata/game infrastructure, ACG runs and acceptance-game correspondence. |
-| 4 | **[ATLCompilation.lean](../ATLCompilation.lean)** | **Normalization, explicit compilation, soundness, completeness and the semantic main theorems.** |
-| 5 | **[ATLExecutable.lean](../ATLExecutable.lean)** | **Executable occurrence representation, two-way run correspondence, output size and symbolic-compilation counter.** |
+| 1 | [CGS.lean](../Lean/CGS.lean) | States, legal local/joint/coalition moves, transition outcomes and scope. |
+| 2 | [ATL.lean](../Lean/ATL.lean) | Formula syntax, histories and satisfaction; strategy data is defined in CGS. |
+| 3 | [Automata.lean](../Lean/Automata.lean), [Games.lean](../Lean/Games.lean), [ACG.lean](../Lean/ACG.lean) | Automata/game infrastructure, ACG runs and acceptance-game correspondence. |
+| 4 | **[ATLCompilation.lean](../Lean/ATLCompilation.lean)** | **Normalization, explicit compilation, soundness, completeness and the semantic main theorems.** |
+| 5 | **[ATLExecutable.lean](../Lean/ATLExecutable.lean)** | **Executable occurrence representation, two-way run correspondence, output size and symbolic-compilation counter.** |
 
 The central stopping point is `ATLCompilation.compile_correct` / `compile_accepts_iff`, followed by `formula_compile_run_correct` and the executable bridges. The later finite solver is not needed to define the semantic contribution.
 
@@ -55,15 +59,15 @@ CGS and ATL semantics -- ACG runs and acceptance games
 
 | Group | Representative modules | What to look for |
 |---|---|---|
-| Transition supports | [ACGMinimalSupports](../ACGMinimalSupports.lean), [ACGExecutableTransition](../ACGExecutableTransition.lean) | Minimal supports and the compiled transition shapes. |
-| Finite model and arena | [ACGFiniteMoves](../ACGFiniteMoves.lean), [ACGFiniteArena](../ACGFiniteArena.lean), [ACGFiniteEnumeration](../ACGFiniteEnumeration.lean), [ACGFiniteAdjacency](../ACGFiniteAdjacency.lean) | Legal moves, vertex enumeration, totality, owner/edge correspondence. |
-| Strategy/acceptance transport | [ACGFiniteStrategyTransport](../ACGFiniteStrategyTransport.lean), [ACGFiniteAcceptTransport](../ACGFiniteAcceptTransport.lean), [ACGFiniteRejectWinning](../ACGFiniteRejectWinning.lean), [ACGFinitePipeline](../ACGFinitePipeline.lean) | How the finite solver-facing arena inherits the semantic interpretation. |
-| Generic Büchi solver | [BuchiSolver](../BuchiSolver.lean), [BuchiSolverCorrectness](../BuchiSolverCorrectness.lean), [BuchiAttractorIndexed](../BuchiAttractorIndexed.lean), [BuchiSolverIndexed](../BuchiSolverIndexed.lean) | Attractors, elimination, indexed execution and winning regions. |
-| Direct adjacency | [ACGFiniteDirectSuccessors](../ACGFiniteDirectSuccessors.lean), [ACGFiniteDirectAdjacency](../ACGFiniteDirectAdjacency.lean), [ACGFiniteDirectSolver](../ACGFiniteDirectSolver.lean) | An alternative row construction linked to the same game and answer. |
-| Global construction and packing | [ACGFiniteGlobalRowsCost](../ACGFiniteGlobalRowsCost.lean), [ACGFiniteMetadataPacking](../ACGFiniteMetadataPacking.lean), [ACGFinitePackedArena](../ACGFinitePackedArena.lean) | Generated rows, indices, owners, Büchi mask and complete solver input. |
-| Complete decision | [ACGFiniteProgramDecision](../ACGFiniteProgramDecision.lean), **[ACGFiniteInputDecision](../ACGFiniteInputDecision.lean)** | Actual composition and the answer/counter certificate. |
-| Input-only cost bound | [ACGFiniteExplicitDecisionBound](../ACGFiniteExplicitDecisionBound.lean), [ACGFiniteDecisionPolynomialGrowth](../ACGFiniteDecisionPolynomialGrowth.lean) | Elimination of generated-object parameters and the fixed-CGS cubic corollary. |
-| Concrete regressions | [ACGFiniteGlobalRowsRegression](../ACGFiniteGlobalRowsRegression.lean), [ACGFinitePackedArenaRegression](../ACGFinitePackedArenaRegression.lean), [ACGFiniteInputDecisionRegression](../ACGFiniteInputDecisionRegression.lean) | Small checked examples; not substitutes for universal proofs. |
+| Transition supports | [ACGMinimalSupports](../Lean/ACGMinimalSupports.lean), [ACGExecutableTransition](../Lean/ACGExecutableTransition.lean) | Minimal supports and the compiled transition shapes. |
+| Finite model and arena | [ACGFiniteMoves](../Lean/ACGFiniteMoves.lean), [ACGFiniteArena](../Lean/ACGFiniteArena.lean), [ACGFiniteEnumeration](../Lean/ACGFiniteEnumeration.lean), [ACGFiniteAdjacency](../Lean/ACGFiniteAdjacency.lean) | Legal moves, vertex enumeration, totality, owner/edge correspondence. |
+| Strategy/acceptance transport | [ACGFiniteStrategyTransport](../Lean/ACGFiniteStrategyTransport.lean), [ACGFiniteAcceptTransport](../Lean/ACGFiniteAcceptTransport.lean), [ACGFiniteRejectWinning](../Lean/ACGFiniteRejectWinning.lean), [ACGFinitePipeline](../Lean/ACGFinitePipeline.lean) | How the finite solver-facing arena inherits the semantic interpretation. |
+| Generic Büchi solver | [BuchiSolver](../Lean/BuchiSolver.lean), [BuchiSolverCorrectness](../Lean/BuchiSolverCorrectness.lean), [BuchiAttractorIndexed](../Lean/BuchiAttractorIndexed.lean), [BuchiSolverIndexed](../Lean/BuchiSolverIndexed.lean) | Attractors, elimination, indexed execution and winning regions. |
+| Direct adjacency | [ACGFiniteDirectSuccessors](../Lean/ACGFiniteDirectSuccessors.lean), [ACGFiniteDirectAdjacency](../Lean/ACGFiniteDirectAdjacency.lean), [ACGFiniteDirectSolver](../Lean/ACGFiniteDirectSolver.lean) | An alternative row construction linked to the same game and answer. |
+| Global construction and packing | [ACGFiniteGlobalRowsCost](../Lean/ACGFiniteGlobalRowsCost.lean), [ACGFiniteMetadataPacking](../Lean/ACGFiniteMetadataPacking.lean), [ACGFinitePackedArena](../Lean/ACGFinitePackedArena.lean) | Generated rows, indices, owners, Büchi mask and complete solver input. |
+| Complete decision | [ACGFiniteProgramDecision](../Lean/ACGFiniteProgramDecision.lean), **[ACGFiniteInputDecision](../Lean/ACGFiniteInputDecision.lean)** | Actual composition and the answer/counter certificate. |
+| Input-only cost bound | [ACGFiniteExplicitDecisionBound](../Lean/ACGFiniteExplicitDecisionBound.lean), [ACGFiniteDecisionPolynomialGrowth](../Lean/ACGFiniteDecisionPolynomialGrowth.lean) | Elimination of generated-object parameters and the fixed-CGS cubic corollary. |
+| Concrete regressions | [ACGFiniteGlobalRowsRegression](../Lean/ACGFiniteGlobalRowsRegression.lean), [ACGFinitePackedArenaRegression](../Lean/ACGFinitePackedArenaRegression.lean), [ACGFiniteInputDecisionRegression](../Lean/ACGFiniteInputDecisionRegression.lean) | Small checked examples; not substitutes for universal proofs. |
 
 Names ending in `Size`, `Volume`, `Cost` or `Bound` identify size estimates, counter instrumentation or inequalities. The distinction must be checked in the declaration: a vertex-count lemma alone is not a construction-time theorem. Some files are proof-only; others define the timed implementation and prove its value correspondence.
 
@@ -95,6 +99,6 @@ Some older checkpoints say a later-completed stage is pending. That is historica
 
 ## Build configuration and other deliverables
 
-`lean-toolchain` chooses Lean, `lake-manifest.json` pins dependencies, and `lakefile.toml` defines build targets. [.github/workflows/lean_action_ci.yml](../.github/workflows/lean_action_ci.yml) runs automated checks on the current project, including main. It does not publish documentation. None of these files is a mathematical theorem.
+`lean-toolchain` chooses Lean, `lake-manifest.json` pins dependencies, and `lakefile.toml` defines build targets and the source directory `Lean/`. `import ATLCompilation` still means the module `ATLCompilation`, now located at `Lean/ATLCompilation.lean`; there is no new `Lean.ATLCompilation` namespace. [.github/workflows/lean_action_ci.yml](../.github/workflows/lean_action_ci.yml) runs automated checks on the current project, including main. It does not publish documentation. None of these files is a mathematical theorem.
 
 The LaTeX/PDF thesis and independent Python implementation are separate artifacts. Their relationship and locations are identified in [RESULTS.md](RESULTS.md). A reference to a thesis file does not make that file available from this repository. Cloning Lean does not download the thesis or certify Python.

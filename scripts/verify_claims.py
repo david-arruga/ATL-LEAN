@@ -105,9 +105,9 @@ def main() -> int:
     if not out.is_absolute():
         out = root / out
     out.mkdir(parents=True, exist_ok=False)
-    checked = [("Verification/Compilation.lean", COMPILATION)]
+    checked = [("Lean/Verification/Compilation.lean", COMPILATION)]
     if args.scope == "all":
-        checked.append(("Verification/FiniteDecision.lean", FINITE))
+        checked.append(("Lean/Verification/FiniteDecision.lean", FINITE))
     inputs = sorted(set(git(root, "ls-files", "*.lean").splitlines()) |
                     {"lean-toolchain", "lake-manifest.json", "lakefile.toml", "scripts/verify_claims.py"})
     hashes = {name: digest(root / name) for name in inputs}

@@ -42,7 +42,7 @@ The [conceptual tour](docs/READING_GUIDE.md) follows the example through strateg
 
 ## Main theorem and scope
 
-The main statements are in [**ATLCompilation.lean**](ATLCompilation.lean):
+The main statements are in [**ATLCompilation.lean**](Lean/ATLCompilation.lean):
 
 | Declaration | Mathematical role |
 |---|---|
@@ -52,7 +52,7 @@ The main statements are in [**ATLCompilation.lean**](ATLCompilation.lean):
 
 The semantic theorem uses perfect-information **state-history strategies**, a finite proposition type and a finite nonempty agent type. A CGS supplies an initial state, finite nonempty local move sets and a total deterministic transition on legal joint choices. **The CGS state space need not be finite.** Finiteness of the system's states is an additional condition for the later effective model checker, not for this semantic compilation theorem. [Read the actual statement and hypotheses](docs/READING_GUIDE.md#9-the-formal-statement-and-its-scope).
 
-[**ATLExecutable.lean**](ATLExecutable.lean) connects the mathematical construction to an occurrence-indexed compiler through two-way run correspondences. Repeated formula occurrences may have different identifiers; their meanings and acceptance are related by proofs, not assumed identical.
+[**ATLExecutable.lean**](Lean/ATLExecutable.lean) connects the mathematical construction to an occurrence-indexed compiler through two-way run correspondences. Repeated formula occurrences may have different identifiers; their meanings and acceptance are related by proofs, not assumed identical.
 
 ## Additional verified results
 
@@ -73,7 +73,7 @@ git clone https://github.com/david-arruga/ATL-LEAN.git
 cd ATL-LEAN
 lake exe cache get
 lake build ATLExecutable
-lake env lean Verification/Compilation.lean
+lake env lean Lean/Verification/Compilation.lean
 ```
 
 The repository pins Lean and mathlib to **4.33.1**. Preserve `lean-toolchain` and `lake-manifest.json` when reproducing this version. The inspection command prints the formal statements and **12 selected axiom-dependency reports**.
@@ -100,9 +100,9 @@ See [VERIFY.md](docs/VERIFY.md) for expected output, cached-dependency boundarie
 | Where are the full mathematical arguments in the thesis? | [Versioned thesis and page map](docs/thesis/README.md) |
 | What does each intermediate theorem establish? | [Results inventory](docs/RESULTS.md) and [proof route](docs/READING_GUIDE.md#8-why-the-translation-is-correct) |
 | How can I reproduce the checks? | [Verification guide](docs/VERIFY.md) |
-| How are the modules connected? | [Repository map](docs/PROJECT_MAP.md) |
+| How are the modules connected? | [Repository map](docs/PROJECT_MAP.md) and [complete index](docs/MODULE_INDEX.md) |
 
-Proof modules retain their root paths. `docs/` provides the explanatory routes, `Verification/` the checking entry points, and `scripts/` the evidence and navigation tools. Retired axiomatic attempts are absent from the active build but remain recoverable in Git history; see [integration and provenance](docs/MAIN_INTEGRATION.md).
+All 74 project Lean files are grouped in **[`Lean/`](Lean/README.md)**, including `Lean/Verification/` for the inspection entry points. `docs/` provides the conceptual and mathematical routes, and `scripts/` the evidence and navigation tools. The [complete module index](docs/MODULE_INDEX.md) lists every file and its direct project imports. Lake uses `Lean/` as its source directory, so logical module names and theorem names are unchanged. Retired axiomatic attempts are absent from the active build but remain recoverable in Git history; see [integration and provenance](docs/MAIN_INTEGRATION.md).
 
 ## Relationship to the thesis and other software
 

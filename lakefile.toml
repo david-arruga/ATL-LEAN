@@ -1,6 +1,7 @@
 name = "ATL_LEAN"
 version = "0.1.0"
 keywords = ["math"]
+srcDir = "Lean"
 defaultTargets = [
   "CGS", "ATL", "Automata",
   "Games", "ACG", "ATLCompilation",

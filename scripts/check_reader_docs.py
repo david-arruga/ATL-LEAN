@@ -14,6 +14,7 @@ FILES = (
     'docs/VERIFY.md', 'docs/PROJECT_MAP.md',
     'docs/CHECKPOINT_2026_09_21_READER_GUIDE.md', 'docs/MAIN_INTEGRATION.md',
     'docs/thesis/README.md', 'docs/CONCEPTUAL_TOUR_RECORD.md',
+    'Lean/README.md', 'docs/MODULE_INDEX.md', 'docs/SOURCE_LAYOUT.md',
 )
 
 
@@ -38,6 +39,9 @@ def main() -> int:
             continue
         text = source.read_text(encoding='utf-8')
         hashes[name] = hashlib.sha256(source.read_bytes()).hexdigest()
+        for command_path in re.findall(r'\blake env lean\s+([\w/]+\.lean)\b', text):
+            if not (root / command_path).is_file():
+                errors.append(f'{name}: missing source in direct Lean command: {command_path}')
         for raw in re.findall(r'\[[^\]\n]*\]\(([^\s)]+)\)', text):
             url = urlsplit(raw)
             if url.scheme or url.netloc:

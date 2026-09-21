@@ -23,6 +23,8 @@ jobs:
           lint: "false"
       - name: Check source preservation and active targets
         run: python3 -B scripts/check_source_layout.py --output ci-diagnostics/source-layout.json
+      - name: Test source-directory and import checks
+        run: python3 -B -m unittest discover -s scripts -p 'test_source_layout.py' -v
       - name: Test reader evidence checker
         run: python3 -B -m unittest discover -s scripts -p 'test_verify_claims.py' -v
       - name: Test thesis-document attachment safeguards

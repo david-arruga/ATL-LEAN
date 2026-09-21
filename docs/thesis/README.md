@@ -50,7 +50,7 @@ The closure is introduced in the preceding tree-automaton section and explicitly
 
 **Understand the central contribution:** read the [conceptual tour](../READING_GUIDE.md), then Definition 3.2, §3.4 and the two correctness subsections. The tour supplies the argument's structure; the thesis develops the mathematical cases.
 
-**Inspect the formalization:** use [RESULTS.md](../RESULTS.md) to locate the corresponding declarations, then [Verification/Compilation.lean](../../Verification/Compilation.lean) and the [reproduction guide](../VERIFY.md). Chapter 5 explains why formula-labelled, occurrence-indexed and finite-game presentations must not be treated as identical records or identical cost models.
+**Inspect the formalization:** use [RESULTS.md](../RESULTS.md) to locate the corresponding declarations, then [Lean/Verification/Compilation.lean](../../Lean/Verification/Compilation.lean) and the [reproduction guide](../VERIFY.md). Chapter 5 explains why formula-labelled, occurrence-indexed and finite-game presentations must not be treated as identical records or identical cost models.
 
 **Study the finite decision application:** continue to Chapter 4 and Chapter 5 only after the ATL-to-ACG statement is clear. The solver and complete counter are additional results, not the definition of the compilation theorem.
 

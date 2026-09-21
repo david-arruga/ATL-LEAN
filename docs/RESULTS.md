@@ -14,20 +14,20 @@ This is soundness AND completeness, not only well-typed transitions or successfu
 
 | Existing declaration | What it proves | Source |
 |---|---|---|
-| `ATLCompilation.normalize_correct` | Normalization preserves the signed meaning of the input. | [ATLCompilation.lean](../ATLCompilation.lean) |
-| `ATLCompilation.finite_correct` | Run acceptance from an indexed candidate equals the truth of its formula label. This assembles the Boolean and temporal cases. | [ATLCompilation.lean](../ATLCompilation.lean) |
-| `ATLCompilation.compile_correct` | The run-based compilation contract for every ATL formula. | [Final assembly](../ATLCompilation.lean#L3285) |
-| `ATLCompilation.compile_accepts_iff` | The same compilation theorem at the model's initial state using `AcceptsCGS`. | [Acceptance statement](../ATLCompilation.lean#L3362) |
-| `ATLCompilation.formula_compile_run_correct` | Correctness of the formula-labelled presentation, at any starting state. | [Formula-labelled result](../ATLCompilation.lean#L3787) |
-| `ATLCompilation.formula_compile_accepts_iff` | Its initial-state `AcceptsCGS` counterpart. | [ATLCompilation.lean](../ATLCompilation.lean#L3799) |
+| `ATLCompilation.normalize_correct` | Normalization preserves the signed meaning of the input. | [ATLCompilation.lean](../Lean/ATLCompilation.lean) |
+| `ATLCompilation.finite_correct` | Run acceptance from an indexed candidate equals the truth of its formula label. This assembles the Boolean and temporal cases. | [ATLCompilation.lean](../Lean/ATLCompilation.lean) |
+| `ATLCompilation.compile_correct` | The run-based compilation contract for every ATL formula. | [Final assembly](../Lean/ATLCompilation.lean#L3285) |
+| `ATLCompilation.compile_accepts_iff` | The same compilation theorem at the model's initial state using `AcceptsCGS`. | [Acceptance statement](../Lean/ATLCompilation.lean#L3362) |
+| `ATLCompilation.formula_compile_run_correct` | Correctness of the formula-labelled presentation, at any starting state. | [Formula-labelled result](../Lean/ATLCompilation.lean#L3787) |
+| `ATLCompilation.formula_compile_accepts_iff` | Its initial-state `AcceptsCGS` counterpart. | [ATLCompilation.lean](../Lean/ATLCompilation.lean#L3799) |
 
-The `InThesisScope` hypotheses are finite proposition and agent types, with a nonempty agent type. The `CGS` data already supplies positive finite local move counts and a total deterministic transition on legal joint moves. Its state type **need not be finite**. Strategies use state histories. See [CGS.lean](../CGS.lean) and [ATL.lean](../ATL.lean); the printed signatures, not this abbreviation, are authoritative.
+The `InThesisScope` hypotheses are finite proposition and agent types, with a nonempty agent type. The `CGS` data already supplies positive finite local move counts and a total deterministic transition on legal joint moves. Its state type **need not be finite**. Strategies use state histories. See [CGS.lean](../Lean/CGS.lean) and [ATL.lean](../Lean/ATL.lean); the printed signatures, not this abbreviation, are authoritative.
 
 `Centraltheorem2.lean` was historical material with project-specific axioms. It and the auxiliary `LTLtoAutomata.lean` have been removed from the active tree and build, with their versions preserved in Git history. Four unused unfolding axioms (`ag_unfold`, `au_unfold`, `neg_ag_unfold`, `neg_au_unfold`) were also retired from `ATL.lean`. None occurs in the checked dependency reports for the advertised results. These historical assumptions are **not** evidence for the revised compilation. [See the integration record](MAIN_INTEGRATION.md).
 
 ## 2. Executable realization of the compilation
 
-[ATLExecutable.lean](../ATLExecutable.lean) connects an occurrence-indexed executable representation to the mathematical automata. In particular:
+[ATLExecutable.lean](../Lean/ATLExecutable.lean) connects an occurrence-indexed executable representation to the mathematical automata. In particular:
 
 | Declaration | Meaning |
 |---|---|
@@ -44,7 +44,7 @@ The runtime claim is for a specific source-level counter. Output size is not a p
 
 ## 3. Additional result: finite model checking
 
-[ACGFiniteInputDecision.decideInputTimed](../ACGFiniteInputDecision.lean) returns `Bool × Nat`. It compiles a program, constructs and packages the game, finds the concrete initial index and solves the game, sharing intermediate results.
+[ACGFiniteInputDecision.decideInputTimed](../Lean/ACGFiniteInputDecision.lean) returns `Bool × Nat`. It compiles a program, constructs and packages the game, finds the concrete initial index and solves the game, sharing intermediate results.
 
 `input_decision_certificate` establishes both the answer's equivalence to ATL satisfaction and a bound for that same run's counter. The interface supplies finite agent/state types, complete duplicate-free `Listing` enumerations, and a Boolean letter corresponding to mathematical labels. Reading a file and producing those proof-carrying inputs is outside this implementation contract.
 
@@ -59,7 +59,7 @@ The finite decision function uses `compileInputProgramTimed`, which keeps the `P
 | `ACGFiniteDecisionPolynomialGrowth.inputPolynomial_coefficients` | Exact nonnegative coefficients in N, with degree at most three. |
 | `ACGFiniteDecisionPolynomialGrowth.fixed_cgs_cubic_certificate` | For a fixed CGS, listing and prices, counter ≤ F(1,T,2^g,s;π)N³. |
 
-Here T is the sum of all complete joint-move profiles over model states, g the agent count, s the state count, and π the explicit operation prices. Several profiles leading to one successor still count separately in T. The full formula for F and its evidence are in [the polynomial checkpoint](CHECKPOINT_2026_09_18_EXPLICIT_POLYNOMIAL_COST.md) and [the definition](../ACGFiniteExplicitDecisionBound.lean).
+Here T is the sum of all complete joint-move profiles over model states, g the agent count, s the state count, and π the explicit operation prices. Several profiles leading to one successor still count separately in T. The full formula for F and its evidence are in [the polynomial checkpoint](CHECKPOINT_2026_09_18_EXPLICIT_POLYNOMIAL_COST.md) and [the definition](../Lean/ACGFiniteExplicitDecisionBound.lean).
 
 **The cubic corollary is an upper bound, not a lower bound or optimality result.** It fixes the whole CGS and prices, not just g. It does not replace the linear symbolic-compilation theorem. If g varies, 2^g is retained. The written reduced/indexed arena has a different O(N²T²) composition argument under its own access assumptions; that is not the complexity theorem of this expanded Lean implementation.
 
