@@ -20,7 +20,7 @@ The automaton depends on the formula, not on a particular system C selected to m
 |---|---|---|
 | Concurrent game structure (CGS) | A system with states, propositions true at each state, legal actions for each agent, and a successor determined by their simultaneous choices. | [`CGS`](../CGS.lean) |
 | ATL formula | A specification about what a coalition can force over time. X means next, G always, and U until. | [`ATLForm` and `models`](../ATL.lean) |
-| Strategy | A rule selecting legal coalition moves using the finite history of states. Satisfaction quantifies over every outcome compatible with that strategy. | [`Strategy` and `out_paths`](../ATL.lean) |
+| Strategy | A rule selecting legal coalition moves using the finite history of states. Satisfaction quantifies over every outcome compatible with that strategy. | [`Strategy` in CGS.lean](../CGS.lean#L196); [`out_paths` in ATL.lean](../ATL.lean#L59) |
 | ACG | An automaton interpreted directly over CGSs. Its transitions express Boolean obligations and strategic choices; its acceptance condition controls infinite continuation. | [ACG definitions and runs](../ACG.lean) |
 
 For example, ⟨⟨A⟩⟩ G safe says that **one strategy for A** keeps `safe` true along every compatible outcome. It does not mean that some favourable run stays safe, or that the other agents cooperate. The statement is relative to a specified starting state.
