@@ -11,7 +11,7 @@ Mathematical proof/cost snapshot used by thesis v0.30: `1aa6f31bb55bdcdb6224fefb
 
 ## What changed
 
-The README now begins with the ATL-to-ACG theorem, its meaning and its hypotheses. Finite model checking and counter bounds are presented as additional results. It no longer requires a new reader to work through our chronology before finding the contribution.
+The README now begins with the ATL-to-ACG theorem, its meaning and its hypotheses. Finite model checking and counter bounds are presented as additional results. It no longer requires a new reader to work through the development chronology before finding the contribution.
 
 The new [reading guide](READING_GUIDE.md) explains CGSs, ATL, strategies, ACG runs, soundness and completeness, with an illustrative example and links to actual declarations. [RESULTS.md](RESULTS.md) records separate semantic, executable, size and cost claims. [VERIFY.md](VERIFY.md) gives clone/build/inspection commands, the dependency pins, expected output, trust boundaries and troubleshooting. [PROJECT_MAP.md](PROJECT_MAP.md) groups modules by role and indexes the retained historical checkpoints.
 
@@ -21,7 +21,7 @@ The new [reading guide](READING_GUIDE.md) explains CGSs, ATL, strategies, ACG ru
 
 The existing CI workflow now exercises those reader routes. Existing permissions, branch visibility, dependency pins, `lakefile.toml`, mathematical root modules and main-only docgen policy are preserved. No proof modules were moved or renamed. Old source paths and Git history remain valid.
 
-## Verification already inspected
+## Initial checking-tool verification
 
 Checking-tool snapshot: `1387fb73c1644f75eca35ffb7e6e12fb57180641`.
 CI execution: `35581159996`; job: `106274116544`; result: `completed / success`.
@@ -43,13 +43,28 @@ Each report hashes 80 verification inputs in this snapshot (the tracked Lean fil
 
 The eight parser tests were also run locally. They test multiline success, missing/truncated evidence, duplicates, unrequested declarations, `sorryAx`, custom axioms and native axioms. Those tests are not proof checking or experiments on ATL models.
 
+## Final integrated verification
+
+The reader documents, navigation checker and integrated workflow were checked together at commit **`3c6b8927e0d7c674a5903d9d624ee042fafe693f`**.
+
+- CI execution: [35582288429](https://github.com/david-arruga/ATL-LEAN/actions/runs/35582288429).
+- Job: `106277672142`; observed final status: `completed / success`.
+- Principal Lean Action build, eight checker tests, local navigation, compiler-first verification, full verification, diagnostic capture and artifact preservation all passed. Docgen was skipped.
+- The navigation report checked **120 local links** across six reader documents, with no errors, and recorded their hashes. It checks files and simple anchors, not external URLs or mathematical meaning.
+- The compiler route again passed all **12** selected reports; the full route passed **17**, including those same 12. All dependencies remain within the allowlist. The 80 hashed verification inputs agree with the initial checking-tool snapshot.
+- The retained diagnostic exit code is **0**. These are incremental/cache-enabled builds, not clean rebuilds of all dependencies.
+
+The downloaded final artifact `lean-development-diagnostics` has ID **`10630529472`**, SHA-256 **`ea3e80795deecfe1dbd5e6339d762547e887215e66caa4b610af59dd6749b101`**. Its conversation copy is named `ATL_LEAN_READER_RELEASE_2026-09-21.zip`. It contains the compiler/full logs and JSON reports, `reader-docs.json`, and a `reader-files.zip` snapshot of the documentation/checking tools. **It is not a clone of the proof repository or a new thesis package.** The GitHub artifact expires after seven days; its downloaded copy is a separate preservation aid.
+
+After this checked commit, `c4ca3a8964b5d10341117b3bbc10ec6186d85e52` corrected one documentation link: `Strategy` is defined in `CGS.lean`, while `out_paths` is defined in `ATL.lean`. Both source locations were inspected directly. This checkpoint update is also documentation-only. Neither change alters any proof, checker or dependency; neither is presented as a further Lean build or as part of the archived 120-link check. The archive preserves the exact documentation that was checked at `3c6b8927`.
+
 ## Scope of reproduction
 
-These are real CI runs on the configured Linux runner with cached artifacts. They are not a clean rebuild of all dependencies, a second implementation of Lean's kernel, or new native Windows/macOS installation tests. No local Lean installation was available in the conversation environment; local work inspected the artifact and tested the Python log parser. No external kernel verifier, `lake lint` or separate full-repository axiom audit was run.
+These are real CI runs on the configured Linux runner with cached artifacts. They are not a clean rebuild of all dependencies, a second implementation of Lean's kernel, or new native Windows/macOS installation tests. No local Lean installation was available in the conversation environment; local work inspected the artifacts and tested the Python log parser. No external kernel verifier, `lake lint` or separate full-repository axiom audit was run.
 
 A plain successful default build still includes historical targets. `Centraltheorem2.lean` contains legacy axioms and is not the proof of the revised compilation theorem. The advertised selected dependency reports are the relevant scoped checks. The title of a theorem or a green build cannot substitute for reviewing its formal statement.
 
-The reader documents were added after the checking-tool snapshot above. The current workflow additionally checks their local links and preserves `reader-docs.json` with the exact document hashes. Consult the corresponding CI run/report for that navigation check; it does not prove the mathematical statements or validate external URLs.
+The new guides explain how a reader can clone the complete repository, keep its toolchain and dependency manifest fixed, build the primary compiler target, inspect the actual contracts and retain a report. CI exercises the same build/inspection commands after its toolchain/dependency setup; no separate clean installation of every supported operating system is claimed.
 
 ## Presentation sources and limits
 
@@ -59,7 +74,7 @@ No theorem, hypothesis or cost bound was weakened to obtain a more attractive RE
 
 ## Persistence and remaining distribution decisions
 
-All guides and checking tools are committed on the development branch. Artifacts have seven-day GitHub retention; a downloaded copy of the verification ZIP was delivered in this conversation. Local log-analysis files are temporary aids and not additional formal proofs. This checkpoint is documentation, not an updated thesis MAIN.
+All guides and checking tools are committed on the development branch. Artifacts have seven-day GitHub retention; downloaded copies of the verification ZIPs are available in this conversation. Local log-analysis and Markdown-rendering files are temporary aids and not additional formal proofs. This checkpoint is documentation, not an updated thesis MAIN.
 
 Thesis v0.30 remains the separate 136-page PDF/LaTeX delivery, identified by [its record](CHECKPOINT_2026_09_19_THESIS_V030.md). Neither the thesis nor the independent Python repository was modified or uploaded here. No benchmark was run and no optimized algorithm was started.
 
