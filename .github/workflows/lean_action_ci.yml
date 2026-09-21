@@ -5,17 +5,59 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
-  contents: read # Read access to repository contents
-  pages: write # Write access to GitHub Pages
-  id-token: write # Write access to ID tokens
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v5
-      - uses: leanprover/lean-action@v1
-      - uses: leanprover-community/docgen-action@v1
+        with:
+          fetch-depth: 0
+      - name: Set up pinned Lean and dependency caches
+        uses: leanprover/lean-action@v1
+        with:
+          build: "false"
+          test: "false"
+          lint: "false"
+      - name: Check source preservation and active targets
+        run: python3 -B scripts/check_source_layout.py --output ci-diagnostics/source-layout.json
+      - name: Test reader evidence checker
+        run: python3 -B -m unittest discover -s scripts -p 'test_verify_claims.py' -v
+      - name: Check reader navigation
+        run: python3 -B scripts/check_reader_docs.py --output ci-diagnostics/reader-docs.json
+      - name: Clear only project build products in the disposable checkout
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          target = Path.cwd() / '.lake' / 'build'
+          if target.is_symlink():
+              raise SystemExit('Refusing to remove a symlinked project build directory')
+          if target.exists():
+              shutil.rmtree(target)
+          print('Project build products removed; pinned dependency caches retained.')
+          PY
+      - name: Check central ATL-to-ACG claims from local sources
+        run: python3 -B scripts/verify_claims.py --scope compiler --output-dir ci-diagnostics/compiler
+      - name: Check complete active project and finite certificates
+        run: python3 -B scripts/verify_claims.py --scope all --output-dir ci-diagnostics/all
+      - name: Record exact source revision
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p ci-diagnostics
+          git rev-parse HEAD > ci-diagnostics/commit.txt
+          git status --porcelain > ci-diagnostics/working-tree.txt
+          git archive --format=zip --output=ci-diagnostics/source.zip HEAD
+      - name: Preserve verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lean-reference-verification
+          path: ci-diagnostics/
+          retention-days: 7
+
+# No Pages/docgen deployment is triggered by promotion to main.
