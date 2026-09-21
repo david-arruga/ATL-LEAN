@@ -1,0 +1,21 @@
+{
+  "edition": "v0.30",
+  "edition_date": "2026-09-19",
+  "title": "Compilation from Alternating-Time Temporal Logic to Automata over Concurrent Game Structures",
+  "author": "David Arruga",
+  "pdf": {
+    "repository_path": "docs/thesis/TESIS_REVISADA_v030.pdf",
+    "bytes": 2144308,
+    "pages": 136,
+    "sha256": "027966c32dacac8e5b10d030d64a8de1622f20b8c897c3dadfe5f9458eef5352"
+  },
+  "main_source": {
+    "project_filename": "MAIN_REVISADO.tex",
+    "delivered_filename": "MAIN_REVISADO_v030.tex",
+    "sha256": "cc27af5c9f3b1a6e39f18f87a84b8e885e74d356e67b5aac061ce68b01f9aa78"
+  },
+  "proof_cost_snapshot": "1aa6f31bb55bdcdb6224fefbabd8c048b3fa73e8",
+  "reader_source_baseline": "1493c9bb22054614b2e1a8b81008c6ff64d3084e",
+  "page_convention": "1-indexed PDF physical pages; printed main-text page p is physical page p+10",
+  "scope": "Document identity and navigation. No new thesis revision, proof, empirical test or PDF recompilation."
+}

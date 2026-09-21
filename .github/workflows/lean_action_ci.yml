@@ -25,6 +25,8 @@ jobs:
         run: python3 -B scripts/check_source_layout.py --output ci-diagnostics/source-layout.json
       - name: Test reader evidence checker
         run: python3 -B -m unittest discover -s scripts -p 'test_verify_claims.py' -v
+      - name: Test thesis-document attachment safeguards
+        run: python3 -B -m unittest discover -s scripts -p 'test_thesis_docs.py' -v
       - name: Check reader navigation
         run: python3 -B scripts/check_reader_docs.py --output ci-diagnostics/reader-docs.json
       - name: Clear only project build products in the disposable checkout

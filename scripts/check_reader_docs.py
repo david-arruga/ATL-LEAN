@@ -13,6 +13,7 @@ FILES = (
     'README.md', 'docs/READING_GUIDE.md', 'docs/RESULTS.md',
     'docs/VERIFY.md', 'docs/PROJECT_MAP.md',
     'docs/CHECKPOINT_2026_09_21_READER_GUIDE.md', 'docs/MAIN_INTEGRATION.md',
+    'docs/thesis/README.md', 'docs/CONCEPTUAL_TOUR_RECORD.md',
 )
 
 
@@ -48,6 +49,10 @@ def main() -> int:
                 continue
             anchor = unquote(url.fragment)
             if not anchor:
+                continue
+            if target.suffix.lower() == '.pdf':
+                if not re.fullmatch(r'page=[1-9][0-9]*', anchor):
+                    errors.append(f'{name}: unsupported PDF fragment: {raw}')
                 continue
             data = target.read_text(encoding='utf-8')
             line = re.fullmatch(r'L(\d+)(?:-L(\d+))?', anchor)
