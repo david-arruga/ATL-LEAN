@@ -22,7 +22,7 @@ scripts/
   check_source_layout.py        check preservation and active target coverage
 ```
 
-The official `main` contains the active development. Retained mathematical modules keep their root paths and contents; only the two retired modules listed below were removed. A repository-wide physical module migration has not been performed. `Verification/` contains inspection entry points, not alternate implementations.
+The official `main` contains the active development. Retained modules keep their root paths. The two retired modules listed below and four unused historical axioms in `ATL.lean` were removed; proved theorem bodies and algorithms were not rewritten. A repository-wide physical module migration has not been performed. `Verification/` contains inspection entry points, not alternate implementations.
 
 ## Mathematical route: the central ATL-to-ACG theorem
 
@@ -71,7 +71,7 @@ Names ending in `Size`, `Volume`, `Cost` or `Bound` identify size estimates, cou
 
 ## Historical and auxiliary material
 
-`Centraltheorem2.lean` and `LTLtoAutomata.lean` are **not included in the active tree or default build**. The former was a superseded axiomatic attempt; the latter was auxiliary LTL material outside the current ATL result. The [integration record](MAIN_INTEGRATION.md) identifies recoverable pre-cleanup versions. No Git history was rewritten. The source-preservation check and a rebuild without old project artifacts guard against removing a dependency or altering a retained proof.
+`Centraltheorem2.lean` and `LTLtoAutomata.lean` are **not included in the active tree or default build**. The former was a superseded axiomatic attempt; the latter was auxiliary LTL material outside the current ATL result. The [integration record](MAIN_INTEGRATION.md) identifies recoverable pre-cleanup versions. Four unused historical unfolding axioms were also removed from `ATL.lean`. No Git history was rewritten. The source-preservation check and a rebuild without old project artifacts guard against removing a dependency or altering a retained proof.
 
 [FORMALIZATION_STATUS.md](FORMALIZATION_STATUS.md) and [END_TO_END_CORRECTNESS_STATUS.md](END_TO_END_CORRECTNESS_STATUS.md) retain earlier results and development history. They are not independent current to-do lists; read later closures alongside them. References to old branches or retired modules in these dated records describe past snapshots, not current checkout instructions.
 

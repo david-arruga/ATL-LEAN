@@ -70,7 +70,7 @@ python3 scripts/verify_claims.py --scope all
 
 Success requires all selected reports and no dependencies outside `propext`, `Classical.choice`, `Quot.sound`. The helper rejects missing reports, `sorryAx`, custom axioms and native-evaluation axioms. It does not replace Lean's kernel or the reader's assessment of the definitions. Full instructions, expected output, cache/trust boundaries and troubleshooting are in **[VERIFY.md](docs/VERIFY.md)**.
 
-**Active source:** the retired `Centraltheorem2.lean` and auxiliary `LTLtoAutomata.lean` are no longer in the current tree or build targets. Their versions remain recoverable from Git history. The retained theorem modules are unchanged by this consolidation. The selected dependency checks are still necessary: a green build is not a substitute for reading the formal statements. [Integration and provenance](docs/MAIN_INTEGRATION.md).
+**Active source:** the retired `Centraltheorem2.lean` and auxiliary `LTLtoAutomata.lean` are no longer in the current tree or build targets. Their versions remain recoverable from Git history. Four unused historical unfolding axioms were also retired from `ATL.lean`; no proved theorem or algorithm was rewritten. The selected dependency checks are still necessary: a green build is not a substitute for reading the formal statements. [Integration and provenance](docs/MAIN_INTEGRATION.md).
 
 ## Where to read next
 
@@ -90,4 +90,4 @@ The revised thesis **v0.30 (19 September 2026, 136 pages)** was delivered separa
 
 The independent [Python implementation](https://github.com/david-arruga/Compilation-from-ATL-to-ACG/tree/codex/thesis-alignment) has its own tests and measurements. **These Lean theorems do not certify that Python code.** Nor do they certify every paragraph of the written thesis verbatim, parsing/loading arbitrary models, machine-time or memory bounds, nonemptiness or ATL* compilation.
 
-The original proof/cost snapshot remains `1aa6f31bb55bdcdb6224fefbabd8c048b3fa73e8`. The current main branch consolidates those results and the reader checks without changing the retained mathematical modules. Earlier branch names in dated checkpoints identify past runs, not a branch a reader must select. [Earlier milestones remain available](docs/PROJECT_MAP.md#checkpoints-provenance-rather-than-the-front-page).
+The original proof/cost snapshot remains `1aa6f31bb55bdcdb6224fefbabd8c048b3fa73e8`. The current main branch consolidates those results and the reader checks while preserving the proved definitions and proofs; the limited removal of obsolete declarations is recorded separately. Earlier branch names in dated checkpoints identify past runs, not a branch a reader must select. [Earlier milestones remain available](docs/PROJECT_MAP.md#checkpoints-provenance-rather-than-the-front-page).

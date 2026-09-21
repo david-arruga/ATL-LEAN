@@ -14,6 +14,9 @@ import subprocess
 
 BASELINE = '272dca42d5b1b781bb01e5ba917e5d4f4b001ce6'
 RETIRED = frozenset({'Centraltheorem2.lean', 'LTLtoAutomata.lean'})
+# Exact reviewed edit: remove four unused historical axiom declarations only.
+ATL_CLEAN_SHA256 = 'bb49dafd792e150c0d881e14d0ca371a8e819559399b765ee08340dce0bd0ad8'
+RETIRED_AXIOMS = ['ag_unfold', 'au_unfold', 'neg_ag_unfold', 'neg_au_unfold']
 
 
 def git(root: Path, *args: str) -> bytes:
@@ -50,7 +53,10 @@ def main() -> int:
         for name in sorted(now & before):
             previous = git(root, 'show', f'{BASELINE}:{name}')
             current = (root / name).read_bytes()
-            if current != previous:
+            if name == 'ATL.lean':
+                if hashlib.sha256(current).hexdigest() != ATL_CLEAN_SHA256:
+                    errors.append('ATL.lean differs from the exact reviewed axiom-retirement edit')
+            elif current != previous:
                 errors.append(f'Retained Lean source changed: {name}')
             hashes[name] = hashlib.sha256(current).hexdigest()
         for name in RETIRED:
@@ -73,6 +79,9 @@ def main() -> int:
                 errors.append(f'Dependency pin changed: {name}')
         report.update(retired_modules=sorted(RETIRED), retained_lean_count=len(hashes),
                       active_targets=new_targets, source_sha256=hashes,
+                      byte_identical_retained_lean_count=sum((root / n).read_bytes() == git(root, 'show', f'{BASELINE}:{n}') for n in sorted(now & before)),
+                      reviewed_cleanup={'ATL.lean': ATL_CLEAN_SHA256},
+                      retired_axiom_declarations=RETIRED_AXIOMS,
                       dependency_pins_unchanged=not any('Dependency pin' in x for x in errors))
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         errors.append(str(exc))

@@ -23,7 +23,7 @@ This is soundness AND completeness, not only well-typed transitions or successfu
 
 The `InThesisScope` hypotheses are finite proposition and agent types, with a nonempty agent type. The `CGS` data already supplies positive finite local move counts and a total deterministic transition on legal joint moves. Its state type **need not be finite**. Strategies use state histories. See [CGS.lean](../CGS.lean) and [ATL.lean](../ATL.lean); the printed signatures, not this abbreviation, are authoritative.
 
-`Centraltheorem2.lean` was historical material with project-specific axioms. It and the auxiliary `LTLtoAutomata.lean` have been removed from the active tree and build, with their versions preserved in Git history. They are **not** evidence for these results. [See the integration record](MAIN_INTEGRATION.md).
+`Centraltheorem2.lean` was historical material with project-specific axioms. It and the auxiliary `LTLtoAutomata.lean` have been removed from the active tree and build, with their versions preserved in Git history. Four unused unfolding axioms (`ag_unfold`, `au_unfold`, `neg_ag_unfold`, `neg_au_unfold`) were also retired from `ATL.lean`. None occurs in the checked dependency reports for the advertised results. These historical assumptions are **not** evidence for the revised compilation. [See the integration record](MAIN_INTEGRATION.md).
 
 ## 2. Executable realization of the compilation
 

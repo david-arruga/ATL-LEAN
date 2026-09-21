@@ -111,7 +111,7 @@ The launcher is a coverage/log checker, not another proof kernel. Its unit tests
 
 A fresh clone avoids silently reusing this project's old local build products. `lake exe cache get` deliberately uses compiled dependency artifacts. Existing checkouts and CI may reuse project artifacts too. `Replayed` does not mean a module was freshly rebuilt from source.
 
-For the main consolidation, CI removes only this project's `.lake/build` directory in its disposable checkout before running the compiler and full reader routes. The compiler route rebuilds its local dependencies; the full route can reuse those freshly built compiler modules and builds the remaining project modules. The source comparison also checks that no retained Lean module or dependency pin changed during consolidation.
+For the main consolidation, CI removes only this project's `.lake/build` directory in its disposable checkout before running the compiler and full reader routes. The compiler route rebuilds its local dependencies; the full route can reuse those freshly built compiler modules and builds the remaining project modules. The source comparison checks unchanged dependency pins and unchanged retained Lean files, except the exact reviewed removal of four unused historical axioms from `ATL.lean`. No proof is replaced by an assumption.
 
 This is **not** a clean rebuild of all mathlib dependencies or an independent-kernel check. The trust boundary still includes the pinned toolchain and dependency artifacts. Do not destructively reset a working directory containing your own edits to obtain a stronger-looking check.
 

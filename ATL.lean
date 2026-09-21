@@ -382,15 +382,8 @@ def dual_af (A : Agt → Prop) (f : ATLForm P Agt) : ATLForm P Agt :=
 -- 5. DESPLIEGUE RECURSIVO (Invarianzas y Eventualidades)
 -- =====================================================================
 
-/-- Definición 10 de la tesis (Invariant formulas) -/
-axiom ag_unfold (C : CGS P Agt S) (s : S) (A : Agt → Prop) (f : ATLForm P Agt) :
-  ((C, s) ⊨ ATLForm.ag A f) ↔
-  ((C, s) ⊨ ATLForm.and f (ATLForm.ax A (ATLForm.ag A f)))
-
-/-- Definición 11 de la tesis (Eventuality formulas) -/
-axiom au_unfold (C : CGS P Agt S) (s : S) (A : Agt → Prop) (f g : ATLForm P Agt) :
-  ((C, s) ⊨ ATLForm.au A f g) ↔
-  ((C, s) ⊨ ATLForm.or g (ATLForm.and f (ATLForm.ax A (ATLForm.au A f g))))
+-- Las antiguas declaraciones axiomáticas de despliegue se conservan solo en Git.
+-- La compilación revisada demuestra los pasos semánticos que necesita.
 
 -- =====================================================================
 -- 6. COALICIÓN COMPLEMENTARIA (Ω \ A) Y PRINCIPIO DE DUALIDAD
@@ -450,15 +443,7 @@ def sim : ATLForm P Agt → ATLForm P Agt
 -- 8. DESPLIEGUE RECURSIVO DE FÓRMULAS NEGADAS
 -- =====================================================================
 
-/-- Despliegue local para la negación de Globally -/
-axiom neg_ag_unfold (C : CGS P Agt S) (s : S) (A : Agt → Prop) (f : ATLForm P Agt) :
-  ((C, s) ⊨ ATLForm.neg (ATLForm.ag A f)) ↔
-  ((C, s) ⊨ ATLForm.or (sim f) (ATLForm.neg (ATLForm.ax A (ATLForm.ag A f))))
-
-/-- Despliegue local para la negación de Until -/
-axiom neg_au_unfold (C : CGS P Agt S) (s : S) (A : Agt → Prop) (f g : ATLForm P Agt) :
-  ((C, s) ⊨ ATLForm.neg (ATLForm.au A f g)) ↔
-  ((C, s) ⊨ ATLForm.and (sim g) (ATLForm.or (sim f) (ATLForm.neg (ATLForm.ax A (ATLForm.au A f g)))))
+-- Los axiomas históricos de despliegue negado fueron retirados del código activo.
 
 -- =====================================================================
 -- 9. VERIFICACIÓN DE EJEMPLOS DE LA TESIS (Central Nuclear Real)
