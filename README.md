@@ -104,11 +104,11 @@ own checked commits; documentation checks report separately from Lean checks.
 
 All 74 project Lean files are grouped in **[`Lean/`](Lean/README.md)**, including `Lean/Verification/` for the inspection entry points. `docs/` provides the conceptual and mathematical routes, and `scripts/` the evidence and navigation tools. The [complete module index](docs/MODULE_INDEX.md) lists every file and its direct project imports. Lake uses `Lean/` as its source directory, so logical module names and theorem names are unchanged. Retired axiomatic attempts are absent from the active build but remain recoverable in Git history; see [integration and provenance](docs/MAIN_INTEGRATION.md).
 
-## Relationship to the thesis and other software
+## Manuscript correspondence and verification scope
 
 Numbered thesis references in the conceptual tour refer specifically to the
 **historical research revision v0.30 (19 September 2026)**. They are not page
-references to the later, independently versioned PATH1 and PATH2 manuscripts.
+references to later, independently versioned editions of the thesis.
 The repository's formal statements and their hypotheses are given in
 [RESULTS.md](docs/RESULTS.md) and the linked Lean sources.
 
@@ -120,7 +120,11 @@ representations. In particular, the written indexed-arena bound and this Lean
 implementation's composed counter are distinguished in
 [the cost contract](docs/RESULTS.md#4-additional-result-a-closed-bound-for-the-composed-counter).
 
-The [independent Python model checker](https://github.com/david-arruga/Compilation-from-ATL-to-ACG/tree/codex/thesis-alignment) has its own tests and measurements. These Lean results do **not** certify that Python program, parsing or loading arbitrary files, physical runtime, memory, ACG nonemptiness, or ATL* compilation. Those boundaries are listed in [RESULTS.md](docs/RESULTS.md); they are not missing steps in the advertised compilation theorem.
+The formal guarantees concern the definitions and implementations in this
+repository. They do **not** certify independently implemented programs, parsing
+or loading arbitrary files, physical runtime, memory, ACG nonemptiness, or ATL*
+compilation. [RESULTS.md](docs/RESULTS.md) states these boundaries alongside the
+verified compilation and finite-decision results.
 
 ## Citation and contributions
 
