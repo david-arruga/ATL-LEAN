@@ -1,4 +1,4 @@
 .lake/
-ci-diagnostics/
 __pycache__/
 *.pyc
+evidence/

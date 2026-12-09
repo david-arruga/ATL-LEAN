@@ -5,7 +5,6 @@ title: "ATL to ACG: formally verified compilation and finite model checking"
 authors:
   - family-names: Arruga
     given-names: David
-repository-code: "https://github.com/david-arruga/ATL-LEAN"
 abstract: >-
   Lean 4 formalization of compilation from alternating-time temporal logic to
   automata over concurrent game structures, with soundness and completeness.

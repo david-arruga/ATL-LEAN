@@ -1,35 +1,9 @@
 # Repository map and reading order
 
-[Home](../README.md) · [Mathematical guide](READING_GUIDE.md) · [Results](RESULTS.md) · [Verification](VERIFY.md)
+[Home](../README.md) · [Reading guide](READING_GUIDE.md) · [Results](RESULTS.md) · [Verification](VERIFY.md)
 
-The [documentation index](README.md) separates current guides, manuscript
-editions and historical records.
-
-## Reader entry points
-
-```text
-README.md                       purpose, primary theorem, first commands
-  docs/READING_GUIDE.md          concepts, soundness/completeness, representations
-  docs/RESULTS.md                exact declaration names, assumptions and limits
-  docs/VERIFY.md                 clone/build/inspect, expected output and trust
-  docs/PROJECT_MAP.md            this guide to the source and historical records
-  docs/MAIN_INTEGRATION.md       official main, source preservation and retired files
-
-Lean/                           all mathematical sources (72 library modules)
-  ATLCompilation.lean           primary compilation correctness theorem
-  ATLExecutable.lean            executable representation and compiler bounds
-  ...                           complete list in MODULE_INDEX.md
-  Verification/
-    Compilation.lean              inspect the primary contribution (12 reports)
-    FiniteDecision.lean            inspect the additional decision/cost results (5)
-scripts/
-  verify_claims.py               run checks, enforce coverage, save versioned logs
-  test_verify_claims.py          test the log checker, not the mathematics
-  check_reader_docs.py          validate local reader navigation
-  check_source_layout.py        check preservation and active target coverage
-```
-
-The official `main` contains the active development. All project `.lean` files now live under `Lean/`; their contents and logical module names are unchanged by this move. [`MODULE_INDEX.md`](MODULE_INDEX.md) lists all 74 files and direct imports, not merely the representative modules below. The two retired modules and four unused axioms described in the historical integration record remain absent. `Lean/Verification/` contains inspection entry points, not alternate implementations. [Source-layout record](SOURCE_LAYOUT.md).
+The library contains 72 proof modules and two inspection entry points.
+[MODULE_INDEX.md](MODULE_INDEX.md) lists every source file and its direct imports.
 
 ## Mathematical route: the central ATL-to-ACG theorem
 
@@ -64,34 +38,5 @@ a reading order; the [module index](MODULE_INDEX.md) gives actual direct imports
 
 Names ending in `Size`, `Volume`, `Cost` or `Bound` identify size estimates, counter instrumentation or inequalities. The distinction must be checked in the declaration: a vertex-count lemma alone is not a construction-time theorem. Some files are proof-only; others define the timed implementation and prove its value correspondence.
 
-`HistoricalGameDisjoint.lean` is **active mathematical infrastructure** about history-dependent game strategies. Its name is not a reason to classify it as obsolete. Likewise, older intermediate lemmas can remain dependencies of later results even when their original pending notes are superseded.
-
-## Historical and auxiliary material
-
-`Centraltheorem2.lean` and `LTLtoAutomata.lean` are **not included in the active tree or default build**. The former was a superseded axiomatic attempt; the latter was auxiliary LTL material outside the current ATL result. The [integration record](MAIN_INTEGRATION.md) identifies recoverable pre-cleanup versions. Four unused historical unfolding axioms were also removed from `ATL.lean`. No Git history was rewritten. The source-preservation check and a rebuild without old project artifacts guard against removing a dependency or altering a retained proof.
-
-[FORMALIZATION_STATUS.md](FORMALIZATION_STATUS.md) and [END_TO_END_CORRECTNESS_STATUS.md](END_TO_END_CORRECTNESS_STATUS.md) retain earlier results and development history. They are not independent current to-do lists; read later closures alongside them. References to old branches or retired modules in these dated records describe past snapshots, not current checkout instructions.
-
-## Checkpoints: provenance rather than the front page
-
-The current consolidation is described in [MAIN_INTEGRATION.md](MAIN_INTEGRATION.md). The [reader-release checkpoint](CHECKPOINT_2026_09_21_READER_GUIDE.md) and earlier milestones remain historical records:
-
-| Milestone | Record |
-|---|---|
-| Thesis v0.30 delivered separately | [19 September: MAIN/PDF delivery](CHECKPOINT_2026_09_19_THESIS_V030.md) |
-| Explicit input-only polynomial | [Polynomial bound](CHECKPOINT_2026_09_18_EXPLICIT_POLYNOMIAL_COST.md) |
-| Complete coded decision | [Full decision](CHECKPOINT_2026_09_18_FULL_DECISION_COST.md) |
-| Packaged solver input | [Packing](CHECKPOINT_2026_09_18_PACKED_ARENA_COST.md) |
-| Global vertices and rows | [Global preparation](CHECKPOINT_2026_09_18_GLOBAL_PREPARATION_COST.md) |
-| Local support/atom preparation | [Local preparation](CHECKPOINT_2026_09_18_LOCAL_PREPARATION_COST.md) |
-| Structural row generation | [Rows](CHECKPOINT_2026_09_18_STRUCTURAL_ROWS_COST.md) |
-| Direct arena/indexing | [Direct route](CHECKPOINT_2026_09_18_DIRECT_INDEX_COST.md) |
-| Timed solver certificate | [Solver certificate](CHECKPOINT_2026_09_18_TIMED_CERTIFICATE.md) |
-
-Some older checkpoints say a later-completed stage is pending. That is historical context, not a reopened obligation. The correction from 870 to 1066 jobs in the structural-row checkpoint remains in place; build-job counts are not theorem counts.
-
-## Build configuration and other deliverables
-
-`lean-toolchain` chooses Lean, `lake-manifest.json` pins dependencies, and `lakefile.toml` defines build targets and the source directory `Lean/`. `import ATLCompilation` still means the module `ATLCompilation`, now located at `Lean/ATLCompilation.lean`; there is no new `Lean.ATLCompilation` namespace. [.github/workflows/lean_action_ci.yml](../.github/workflows/lean_action_ci.yml) runs automated checks on the current project, including main. It does not publish documentation. None of these files is a mathematical theorem.
-
-The LaTeX/PDF thesis and independent Python implementation are separate artifacts. Their relationship and locations are identified in [RESULTS.md](RESULTS.md). A reference to a thesis file does not make that file available from this repository. Cloning Lean does not download the thesis or certify Python.
+`HistoricalGameDisjoint.lean` establishes facts about history-dependent game
+strategies used in the acceptance correspondence.

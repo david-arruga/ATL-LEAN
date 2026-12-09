@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and inspect selected ATL-LEAN claims. Python 3.10+, standard library only.
+"""Build and inspect selected ATL-LEAN claims. Python 3.11+, standard library only.
 
 This is a log/coverage checker, NOT a replacement for Lean's kernel or a review
 of the mathematical definitions. It changes no source or dependency versions.
@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
+from check_package import check_package
 import re
 import shutil
 import subprocess
@@ -66,9 +67,6 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def git(root: Path, *args: str) -> str:
-    return subprocess.check_output(["git", *args], cwd=root, text=True, encoding="utf-8").strip()
-
 
 def run_logged(command: list[str], root: Path, logfile: Path) -> str:
     print("\n$ " + " ".join(command), flush=True)
@@ -99,7 +97,7 @@ def main() -> int:
             parser.error(f"{name} is not on PATH; follow docs/VERIFY.md")
     for name in ("lean-toolchain", "lake-manifest.json", "lakefile.toml"):
         if not (root / name).is_file():
-            parser.error(f"Missing {name}; use a complete checkout of this repository")
+            parser.error(f"Missing {name}; use the complete source distribution")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     out = args.output_dir or root / ".lake" / "verification" / stamp
     if not out.is_absolute():
@@ -108,12 +106,13 @@ def main() -> int:
     checked = [("Lean/Verification/Compilation.lean", COMPILATION)]
     if args.scope == "all":
         checked.append(("Lean/Verification/FiniteDecision.lean", FINITE))
-    inputs = sorted(set(git(root, "ls-files", "*.lean").splitlines()) |
+    check_package(root)
+    inputs = sorted({str(p.relative_to(root)) for p in (root / "Lean").rglob("*.lean")} |
                     {"lean-toolchain", "lake-manifest.json", "lakefile.toml", "scripts/verify_claims.py"})
     hashes = {name: digest(root / name) for name in inputs}
     report = {
-        "scope": args.scope, "started_utc": stamp, "commit": git(root, "rev-parse", "HEAD"),
-        "working_tree_before": git(root, "status", "--porcelain"),
+        "scope": args.scope, "started_utc": stamp,
+        "source_manifest_sha256": digest(root / "provenance/source-manifest.json"),
         "toolchain": (root / "lean-toolchain").read_text().strip(),
         "python": sys.version, "source_sha256": hashes, "allowed_axioms": sorted(ALLOWED),
         "status": "failed", "axioms": {},
@@ -133,6 +132,7 @@ def main() -> int:
             report["axioms"].update(inspect_axioms(text, expected))
         if any(digest(root / name) != h for name, h in hashes.items()):
             raise RuntimeError("Tracked verification inputs changed during the check; inspect before retrying")
+        check_package(root, check_used_dependencies=True)
         report["status"] = "passed"
     except (OSError, subprocess.SubprocessError, RuntimeError, ValueError) as exc:
         report["error"] = str(exc)
@@ -143,7 +143,7 @@ def main() -> int:
     if report["status"] != "passed":
         return 1
     print(f"CHECKED {len(report['axioms'])} selected declarations: no dependencies outside the allowlist.")
-    print("Read the printed contracts and docs/RESULTS.md; this does not certify every historical file or Python.")
+    print("Read the printed contracts and docs/RESULTS.md; this does not certify external implementations or physical runtime.")
     return 0
 
 

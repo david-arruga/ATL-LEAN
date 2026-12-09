@@ -15,9 +15,7 @@ locating every file, following dependencies or giving another reader or assistan
 a navigable source snapshot. It is not a promise that an AI will read or correctly
 interpret every file. Proof checking and reading hypotheses remain necessary.
 
-This table is generated and checked by `scripts/check_source_layout.py` against
-actual imports, ignoring comments and ordinary strings. Historical checkpoints
-refer to the paths valid at their recorded commits; current paths are below.
+The package checker validates the source inventory, local imports and build targets.
 
 | Logical module | Source file | Direct project imports |
 |---|---|---|

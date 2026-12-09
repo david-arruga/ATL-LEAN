@@ -23,8 +23,6 @@ This is soundness AND completeness, not only well-typed transitions or successfu
 
 The `InThesisScope` hypotheses are finite proposition and agent types, with a nonempty agent type. The `CGS` data already supplies positive finite local move counts and a total deterministic transition on legal joint moves. Its state type **need not be finite**. Strategies use state histories. See [CGS.lean](../Lean/CGS.lean) and [ATL.lean](../Lean/ATL.lean); the printed signatures, not this abbreviation, are authoritative.
 
-`Centraltheorem2.lean` was historical material with project-specific axioms. It and the auxiliary `LTLtoAutomata.lean` have been removed from the active tree and build, with their versions preserved in Git history. Four unused unfolding axioms (`ag_unfold`, `au_unfold`, `neg_ag_unfold`, `neg_au_unfold`) were also retired from `ATL.lean`. None occurs in the checked dependency reports for the advertised results. These historical assumptions are **not** evidence for the revised compilation. [See the integration record](MAIN_INTEGRATION.md).
-
 ## 2. Executable realization of the compilation
 
 [ATLExecutable.lean](../Lean/ATLExecutable.lean) connects an occurrence-indexed executable representation to the mathematical automata. In particular:
@@ -59,7 +57,7 @@ The finite decision function uses `compileInputProgramTimed`, which keeps the `P
 | `ACGFiniteDecisionPolynomialGrowth.inputPolynomial_coefficients` | Exact nonnegative coefficients in N, with degree at most three. |
 | `ACGFiniteDecisionPolynomialGrowth.fixed_cgs_cubic_certificate` | For a fixed CGS, listing and prices, counter ≤ F(1,T,2^g,s;π)N³. |
 
-Here T is the sum of all complete joint-move profiles over model states, g the agent count, s the state count, and π the explicit operation prices. Several profiles leading to one successor still count separately in T. The full formula for F and its evidence are in [the polynomial checkpoint](CHECKPOINT_2026_09_18_EXPLICIT_POLYNOMIAL_COST.md) and [the definition](../Lean/ACGFiniteExplicitDecisionBound.lean).
+Here T is the sum of all complete joint-move profiles over model states, g the agent count, s the state count, and π the explicit operation prices. Several profiles leading to one successor still count separately in T. The full formula for F and its evidence are in [the definition](../Lean/ACGFiniteExplicitDecisionBound.lean).
 
 **The cubic corollary is an upper bound, not a lower bound or optimality result.** It fixes the whole CGS and prices, not just g. It does not replace the linear symbolic-compilation theorem. If g varies, 2^g is retained. The written reduced/indexed arena has a different O(N²T²) composition argument under its own access assumptions; that is not the complexity theorem of this expanded Lean implementation.
 
@@ -75,15 +73,3 @@ The results do not certify the independent Python repository, all paragraphs of 
 
 These exclusions delimit the current result; they are not newly opened obligations for closing the original stage.
 
-## 7. Versioned evidence
-
-The [verification record](verification/2026-12-09.md) identifies the successful
-source-layout revision used by the current reproduction commands. The thesis
-v0.30 entries below are historical edition records, not a claim that v0.30 is
-the latest manuscript.
-
-- Original mathematical/code snapshot documented by thesis v0.30: `1aa6f31bb55bdcdb6224fefbabd8c048b3fa73e8`, checked by [CI 35389925770](https://github.com/david-arruga/ATL-LEAN/actions/runs/35389925770).
-- Thesis-delivery checkpoint and previous reader entry: `c429d2f7cc7a29afddf491bde60eac837bd2f0b5`.
-- Official entry: `main`, in the same repository. It contains the retained proof modules, guides and checking entry points. [Main integration](MAIN_INTEGRATION.md) records the transition and exclusions; [the earlier reader record](CHECKPOINT_2026_09_21_READER_GUIDE.md) remains historical. Current CI reports record their own exact commit and file hashes.
-
-Thesis v0.30 was delivered separately as a 136-page PDF and LaTeX package. It is not hosted here, and this documentation update is not a new thesis revision. The [delivery record](CHECKPOINT_2026_09_19_THESIS_V030.md) provides the file identities and hashes, not a permanent download URL.

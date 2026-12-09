@@ -1,14 +1,8 @@
 # A conceptual tour of the ATL-to-ACG construction
 
-[Home](../README.md) · [Thesis and page map](thesis/README.md) · [Exact results](RESULTS.md) · [Verify](VERIFY.md) · [Module map](PROJECT_MAP.md)
+[Home](../README.md) · [Exact results](RESULTS.md) · [Verify](VERIFY.md) · [Module map](PROJECT_MAP.md)
 
-This guide explains **why the construction has its shape**. It is intended for a mathematical reader who is comfortable with sets, quantifiers and induction but need not know temporal logic or Lean. The thesis supplies the extended exposition; the source links below identify the formal objects and proofs.
-
-**Edition note.** All numbered thesis sections and page references in this
-guide refer to the historical **v0.30 edition of 19 September 2026**, identified
-in the [edition map](thesis/README.md). Later manuscripts are versioned
-separately and can have different numbering and exposition. The linked Lean
-statements determine the formal claims described here.
+This guide explains **why the construction has its shape**. It is intended for a mathematical reader who is comfortable with sets, quantifiers and induction but need not know temporal logic or Lean. The source links below identify the formal objects and proofs.
 
 The central aim is to compile a formula into an automaton that accepts exactly the systems satisfying it. Solving an acceptance game on a finite system is a later application. This tour follows the verified construction through its finite-decision application and explains the scope of its cost bounds.
 
@@ -41,7 +35,7 @@ $$
 
 The compiler depends on h, not on a particular model for which we already know the answer. The same automaton may be interpreted on different compatible CGSs. Acceptance of one model does not assert that every model satisfies h; rejection of that model does not establish unsatisfiability.
 
-**Read further:** thesis §2.2.1 and §3.4; [page map](thesis/README.md#reading-map). **Formal objects:** `ATLForm` and `models` in [ATL.lean](../Lean/ATL.lean), `Correct` in [ATLCompilation.lean](../Lean/ATLCompilation.lean).
+**Formal objects:** `ATLForm` and `models` in [ATL.lean](../Lean/ATL.lean), `Correct` in [ATLCompilation.lean](../Lean/ATLCompilation.lean).
 
 ## 2. The model, strategies and the order of choices
 
@@ -83,7 +77,7 @@ Here the responding move may depend on the A-move being answered. This is not th
 
 Empty and full coalitions are included: the empty coalition has one empty move. Nonempty local action sets and total transitions avoid deadlocks being interpreted through accidental vacuous quantification.
 
-**Read further:** thesis §2.2 and §3.4, “Strategic steps.” **Formal objects:** `Strategy`, `CounterStrategy`, `moveOutcome` in [CGS.lean](../Lean/CGS.lean); `out_paths` and `models` in [ATL.lean](../Lean/ATL.lean). A positional strategy in the later acceptance game depends on the full game vertex; it does not redefine the original CGS semantics to ignore histories.
+**Formal objects:** `Strategy`, `CounterStrategy`, `moveOutcome` in [CGS.lean](../Lean/CGS.lean); `out_paths` and `models` in [ATL.lean](../Lean/ATL.lean). A positional strategy in the later acceptance game depends on the full game vertex; it does not redefine the original CGS semantics to ignore histories.
 
 ## 3. Normalization and closure
 
@@ -97,9 +91,9 @@ Writing φ for the normal form of the input θ, the required first fact is that 
 
 To check h = ⟨⟨A⟩⟩(safe U done), the automaton must be able to request checks of `safe`, `done`, and h itself at a successor state. Negative cases also require normalized negations of those obligations. Every requested destination must name a state available to the automaton.
 
-The **closure** is the finite repertoire of obligations needed for this purpose. In the thesis, cl(φ) is closed under subformulas and normalized negation. For a positive temporal obligation η of globally or until form, it also retains the historical continuation formulas ⟨⟨A⟩⟩Xη and their negations.
+The **closure** is the finite repertoire of obligations needed for this purpose. The formula-labelled closure cl(φ) is closed under subformulas and normalized negation. For a positive temporal obligation η of globally or until form, it also retains the next-continuation formulas ⟨⟨A⟩⟩Xη and their negations.
 
-For our example, this repertoire contains h, its normalized negation, `safe`, `done`, their negations, and the prescribed next-continuation formulas. This is not a claim that all these labels are reached on every run. The revised transition from h can refer directly to h for its continuation; some historical next labels need not be reachable.
+For our example, this repertoire contains h, its normalized negation, `safe`, `done`, their negations, and the prescribed next-continuation formulas. This is not a claim that all these labels are reached on every run. The revised transition from h can refer directly to h for its continuation; some next labels need not be reachable.
 
 The closure is **not a set of system states or a set of winning states**. It organizes what the automaton can ask, not which answers are true. Nor is a strategic self-reference an instruction to expand δ(h) recursively forever while constructing the automaton: it is a finite destination reference.
 
@@ -109,7 +103,7 @@ Only a bounded number of labels is added per syntactic occurrence. `closureCandi
 
 Closure under normalized negation and closure under transition targets are separate proof obligations. They ensure that negative branches and continuation references do not leave the declared state space. Counting the list alone would not prove that.
 
-**Read further:** thesis Definition 3.2 (§3.3) and §3.4, “Input and formula states.” **Formal construction:** `normalize`, `negate`, `closureCandidates`, `candidateLabel` and the closure lemmas in [ATLCompilation.lean](../Lean/ATLCompilation.lean). The thesis uses a formula-labelled closure; the formalization connects it to indexed presentations rather than identifying all three representations by definition.
+**Formal construction:** `normalize`, `negate`, `closureCandidates`, `candidateLabel` and the closure lemmas in [ATLCompilation.lean](../Lean/ATLCompilation.lean). The formula-labelled closure and the indexed presentations are connected by proofs rather than identified by definition.
 
 ## 4. What is inside the ACG?
 
@@ -147,7 +141,7 @@ At a run node labelled (q,x), choose a set of atoms satisfying δ(q,label(x)) an
 
 A model is accepted when **there exists a valid run tree whose every infinite branch satisfies Büchi**. This combines existence of a suitable run with universal requirements inside that run. A favourable single branch is insufficient. Finite leaves must also satisfy the local run rules; the absence of an infinite branch does not excuse an invalid leaf.
 
-**Read further:** thesis §2.3.3 and Definition 3.3 (§3.4). **Formal objects:** strategic atoms and run/acceptance definitions in [ACG.lean](../Lean/ACG.lean); `deltaSpec` and `buchiSpec` in [ATLCompilation.lean](../Lean/ATLCompilation.lean).
+**Formal objects:** strategic atoms and run/acceptance definitions in [ACG.lean](../Lean/ACG.lean); `deltaSpec` and `buchiSpec` in [ATLCompilation.lean](../Lean/ATLCompilation.lean).
 
 ## 5. The local transition rules
 
@@ -184,7 +178,7 @@ Consider an illustrative one-agent model. At a state `waiting`, `safe` is true a
 
 This illustration is derived from the definitions. It is **not an additional Lean regression or benchmark executed for this guide**. It also sets up the crucial question: why is the run that keeps choosing `wait` not a valid witness of h?
 
-**Read further:** thesis Definition 3.3, pp. 51–52 (PDF pages 61–62). **Formal rules:** `deltaSpec` in [ATLCompilation.lean](../Lean/ATLCompilation.lean); executable local schemas in [ATLExecutable.lean](../Lean/ATLExecutable.lean). For the negated strategic cases, retain the order of choices explained in [section 2](#2-the-model-strategies-and-the-order-of-choices).
+**Formal rules:** `deltaSpec` in [ATLCompilation.lean](../Lean/ATLCompilation.lean); executable local schemas in [ATLExecutable.lean](../Lean/ATLExecutable.lean). For the negated strategic cases, retain the order of choices explained in [section 2](#2-the-model-strategies-and-the-order-of-choices).
 
 ## 6. Why Büchi is needed
 
@@ -220,7 +214,7 @@ $$
 | Negative globally ¬g | No: the demanded eventual failure cannot be postponed forever. | No |
 | Negative until ¬h | Yes: a persistent refutation can be legitimate if all its local obligations hold. | Yes |
 
-The table does **not** claim that a mark alone proves a formula. The transition rules and the run's strategic coverage remain mandatory. In fixed-point terminology, positive until and negative globally carry least-fixed-point/progress obligations; positive globally and negative until allow greatest-fixed-point persistence. The thesis develops those characterizations and their strategy justifications.
+The table does **not** claim that a mark alone proves a formula. The transition rules and the run's strategic coverage remain mandatory. In fixed-point terminology, positive until and negative globally carry least-fixed-point/progress obligations; positive globally and negative until allow greatest-fixed-point persistence. The temporal correctness lemmas connect these obligations to strategy semantics.
 
 For the run that continually chooses `wait`, there is an infinite h-continuation with no visit to B. That run is rejected, even though every separate `safe` test succeeds. In the `finish` run, the h obligation is eventually discharged by a justified `done` check. A formula may therefore be accepted even though its initial automaton state is not in B.
 
@@ -228,9 +222,9 @@ For the run that continually chooses `wait`, there is an infinite h-continuation
 
 The written argument first prunes accepting runs to **supported runs**: only atoms occurring in a transition are retained, together with their coverage witnesses. It then shows that silent edges strictly decrease a formula measure; every other edge also decreases it except a temporal self-continuation. An infinite supported branch eventually stays with one temporal obligation. Its Büchi status is therefore exactly the persistent-versus-progress distinction above.
 
-This is a property of these transition rules, not of arbitrary ACGs. The explanatory argument is in the thesis's supported-run and descent lemmas. The Lean correctness development proves its required temporal cases using its own formal lemmas; it is not advertised as a word-for-word transcription of every intermediate written argument.
+This is a property of these transition rules, not of arbitrary ACGs. The formal correctness development establishes the required temporal cases through the lemmas indexed in Section 8.
 
-**Read further:** thesis §3.4, Definition 3.3 and Lemmas 3.12–3.13, pp. 52–54 (PDF pages 62–64). **Formal acceptance:** `buchiSpec` and the temporal correctness lemmas in [ATLCompilation.lean](../Lean/ATLCompilation.lean); [case index](#8-why-the-translation-is-correct).
+**Formal acceptance:** `buchiSpec` and the temporal correctness lemmas in [ATLCompilation.lean](../Lean/ATLCompilation.lean); [case index](#8-why-the-translation-is-correct).
 
 ## 7. What the construction has achieved so far
 
@@ -278,7 +272,6 @@ The case proofs and assembly are in [ATLCompilation.lean](../Lean/ATLCompilation
 
 Follow a selected case rather than reading thousands of lines in file order. An exact [results inventory](RESULTS.md) and [module map](PROJECT_MAP.md) provide the technical continuation of this conceptual route.
 
-**Read further:** thesis §3.4.1 (soundness) and §3.4.2 (completeness). The two proof organizations are related but not identical; use the formal definitions and signatures to determine the precise Lean claim.
 
 ## 9. The formal statement and its scope
 
@@ -294,7 +287,7 @@ theorem compile_accepts_iff {P Agt S : Type} (f : ATLForm P Agt)
 
 `CGS.InThesisScope` is `Finite P ∧ Finite Agt ∧ Nonempty Agt`. [CGS.lean](../Lean/CGS.lean) also supplies an initial state, positive finite local move counts and a total deterministic transition on legal joint profiles. The theorem **does not require S to be finite**. The run-based contract `Correct`, proved by [`compile_correct`](../Lean/ATLCompilation.lean#L3285), additionally makes the quantification over arbitrary starting states explicit.
 
-The finite automaton does not make the input CGS finite. Local move sizes may vary across system states; do not silently impose one global action bound merely because each local set is finite. Where the thesis projects a larger label vocabulary to the propositions of a formula, it does not replace state-history strategies by observation-history strategies.
+The finite automaton does not make the input CGS finite. Local move sizes may vary across system states; do not silently impose one global action bound merely because each local set is finite. State-history strategies are not replaced by observation-history strategies.
 
 ## 10. From formula labels to executable indices
 
@@ -312,7 +305,7 @@ The genuinely executable input supplies coalition codes of type `Agt → Bool`. 
 
 The symbolic-table interface proves output-size and abstract construction-cost bounds. The whole finite decision function uses a related `Program` interface and charges local transition preparation later. The two complete compiler budgets must not be added to the same execution. [RESULTS.md](RESULTS.md) identifies these interfaces separately.
 
-**Read further:** thesis §3.4, “Effective representation and construction cost,” and Chapter 5. **Formal implementation:** [ATLExecutable.lean](../Lean/ATLExecutable.lean).
+**Formal implementation:** [ATLExecutable.lean](../Lean/ATLExecutable.lean).
 
 ## 11. The finite acceptance game as an application
 
@@ -334,7 +327,7 @@ The written reduced arena retains detailed origin labels. The Lean executable ar
 
 The general Büchi solver is one verified way of solving the game, not part of the definition of the main ATL-to-ACG equivalence. This release does not claim an optimized O(NT) complete route.
 
-**Read further:** thesis Chapter 4 for the implementation presentation and Chapter 5 for the exact Lean contract. **Formal entry:** [ACGFiniteInputDecision.lean](../Lean/ACGFiniteInputDecision.lean); [results and cost limits](RESULTS.md).
+**Formal entry:** [ACGFiniteInputDecision.lean](../Lean/ACGFiniteInputDecision.lean); [results and cost limits](RESULTS.md).
 
 ## 12. How to know what has actually been checked
 
@@ -344,4 +337,4 @@ The [reproduction guide](VERIFY.md) gives commands for building the central comp
 
 The reader must still examine whether `models`, the run semantics, the construction and the hypotheses express the intended mathematics. A theorem name, a diagram or a green badge is not enough by itself. The source definitions, proof terms, representation correspondences and reproducible dependency reports are the evidence.
 
-A useful reading order is **this tour → the thesis sections for the question of interest → the exact formal statement → the relevant proof family**. Use [Lean/Verification/Compilation.lean](../Lean/Verification/Compilation.lean) to start checking the primary contribution; the solver and cost extension can follow later.
+A useful reading order is **this tour → the exact formal statement → the relevant proof family**. Use [Lean/Verification/Compilation.lean](../Lean/Verification/Compilation.lean) to start checking the primary contribution; the solver and cost extension can follow later.
