@@ -1,8 +1,13 @@
-# Thesis v0.30: reference edition and reading map
+# Historical thesis v0.30: edition identity and reading map
 
 [Project](../../README.md) · [Conceptual tour](../READING_GUIDE.md) · [Formal results](../RESULTS.md) · [Verify the Lean proofs](../VERIFY.md)
 
 **David Arruga. _Compilation from Alternating-Time Temporal Logic to Automata over Concurrent Game Structures_. Research revision v0.30, 19 September 2026. 136 PDF pages.**
+
+This page preserves the identity and page map of an earlier research edition.
+It does **not** identify the latest PATH1 or PATH2 manuscript. The conceptual
+tour explicitly marks its numbered thesis references as belonging to this
+edition; current formal claims are listed in [RESULTS.md](../RESULTS.md).
 
 ## Access and document identity
 

@@ -4,6 +4,12 @@
 
 This guide explains **why the construction has its shape**. It is intended for a mathematical reader who is comfortable with sets, quantifiers and induction but need not know temporal logic or Lean. The thesis supplies the extended exposition; the source links below identify the formal objects and proofs.
 
+**Edition note.** All numbered thesis sections and page references in this
+guide refer to the historical **v0.30 edition of 19 September 2026**, identified
+in the [edition map](thesis/README.md). Later manuscripts are versioned
+separately and can have different numbering and exposition. The linked Lean
+statements determine the formal claims described here.
+
 The central aim is to compile a formula into an automaton that accepts exactly the systems satisfying it. Solving an acceptance game on a finite system is a later application. This tour describes the verified reference construction, not a proposed optimized algorithm.
 
 | Route | Topics |
