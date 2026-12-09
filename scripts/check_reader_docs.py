@@ -15,6 +15,9 @@ FILES = (
     'docs/CHECKPOINT_2026_09_21_READER_GUIDE.md', 'docs/MAIN_INTEGRATION.md',
     'docs/thesis/README.md', 'docs/CONCEPTUAL_TOUR_RECORD.md',
     'Lean/README.md', 'docs/MODULE_INDEX.md', 'docs/SOURCE_LAYOUT.md',
+    'CONTRIBUTING.md', 'CHANGELOG.md', 'docs/README.md',
+    'docs/verification/2026-12-09.md',
+    'docs/maintenance/RESEARCH_PRESENTATION_2026-12-09.md',
 )
 
 

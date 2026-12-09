@@ -2,7 +2,10 @@
 
 [Home](../README.md) · [Mathematical guide](READING_GUIDE.md) · [Results](RESULTS.md) · [Verification](VERIFY.md)
 
-## Start here, not at the longest file
+The [documentation index](README.md) separates current guides, manuscript
+editions and historical records.
+
+## Reader entry points
 
 ```text
 README.md                       purpose, primary theorem, first commands
@@ -40,20 +43,10 @@ The official `main` contains the active development. All project `.lean` files n
 
 The central stopping point is `ATLCompilation.compile_correct` / `compile_accepts_iff`, followed by `formula_compile_run_correct` and the executable bridges. The later finite solver is not needed to define the semantic contribution.
 
-A conceptual dependency picture (not an exhaustive import graph) is:
-
-```text
-CGS and ATL semantics -- ACG runs and acceptance games
-                         |
-                         v
-           ATLCompilation: φ -> Aφ, soundness/completeness
-                         |
-                         v
-           ATLExecutable: representation correspondence
-                         |
-                         v
-           finite arena -> finite solver -> answer and counter
-```
+The semantic compiler connects CGS/ATL semantics with ACG acceptance. The
+executable representation is then related to that compiler; finite arena and
+solver modules extend the result to a decision procedure. The tables here give
+a reading order; the [module index](MODULE_INDEX.md) gives actual direct imports.
 
 ## Additional route: decision on an explicitly finite model
 

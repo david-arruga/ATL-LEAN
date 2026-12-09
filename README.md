@@ -12,9 +12,7 @@ $$
 
 **Soundness** says that an accepted system satisfies the requirement. **Completeness** says that every system satisfying it is accepted. The automaton is constructed from the formula, independently of the particular system to which it will later be applied.
 
-[**Take the conceptual tour**](docs/READING_GUIDE.md) · [**Thesis v0.30 and reading map**](docs/thesis/README.md) · [**Check the proofs**](docs/VERIFY.md) · [**Exact results**](docs/RESULTS.md)
-
-> This is the current project on `main`: a normal clone includes the development and its guides. The repository remains private and requires authorized access. The thesis page identifies the 136-page research revision and its page references; hosting its PDF in the repository is still pending.
+[**Reading guide**](docs/READING_GUIDE.md) · [**Exact results and assumptions**](docs/RESULTS.md) · [**Verification instructions**](docs/VERIFY.md) · [**Documentation index**](docs/README.md)
 
 ## What is being constructed?
 
@@ -28,15 +26,9 @@ requires one strategy for coalition A that reaches `done` on every compatible ou
 
 The compiler turns this requirement into a finite collection of **formula obligations**. A transition explains how an obligation can be checked now or continued after the agents move. A Büchi condition rules out infinite postponement where progress is required. The correctness proof connects those local and infinite behaviours back to ATL's strategy semantics.
 
-```text
-                    CENTRAL CONTRIBUTION
-     ATL formula ─── verified compilation ───► ACG
-                     soundness + completeness   │
-                                               │ supplied finite CGS
-                                               ▼
-                          acceptance game → solver → YES/NO
-                              additional verified application
-```
+The central result is the formula-to-automaton correspondence. Supplying a finite
+CGS then gives a further application: construct its acceptance game, solve the
+Büchi objective and return the model-checking answer.
 
 The [conceptual tour](docs/READING_GUIDE.md) follows the example through strategies, normalization, closure, Boolean and strategic transitions, the four temporal cases, and the two directions of correctness. Each stage points to the thesis and to the corresponding Lean definitions or proofs. No prior expertise in temporal logic is assumed; familiarity with sets, quantifiers and induction is sufficient to start.
 
@@ -66,11 +58,14 @@ These results extend the compilation theorem; they do not replace it. [RESULTS.m
 
 ## Verify the central contribution
 
-Install Git and Lean using the [official Lean instructions](https://lean-lang.org/install/). In a new checkout:
+Install Git and Lean using the [official Lean instructions](https://lean-lang.org/install/).
+The repository is currently private and requires authorized Git access. These
+commands select a fixed source revision with a successful full verification run:
 
 ```bash
-git clone https://github.com/david-arruga/ATL-LEAN.git
+git clone --no-checkout https://github.com/david-arruga/ATL-LEAN.git
 cd ATL-LEAN
+git checkout --detach 38522f90a0b2c1115db61d56809e2e57ec133aeb
 lake exe cache get
 lake build ATLExecutable
 lake env lean Lean/Verification/Compilation.lean
@@ -90,14 +85,19 @@ The second route checks **17 selected declarations, including the same 12**. The
 
 **Compiling ATL into an ACG and building the Lean project are different operations.** The first computes a mathematical representation; the second checks the implementation and proof terms. Successful checking establishes the formal statements under their stated definitions and assumptions. It is not a proof obtained merely by running some examples.
 
-See [VERIFY.md](docs/VERIFY.md) for expected output, cached-dependency boundaries, installation details, troubleshooting and how to inspect the evidence independently. The existing [main-integration check](https://github.com/david-arruga/ATL-LEAN/actions/runs/35595293910) is a recorded check of revision `1493c9bb`, not a perpetual assertion about all future changes. Current Actions runs identify their own exact revisions.
+See [VERIFY.md](docs/VERIFY.md) for expected output, dependency-cache boundaries
+and troubleshooting. [Run 35610397212](https://github.com/david-arruga/ATL-LEAN/actions/runs/35610397212)
+checked the exact revision selected above, including both inspection routes.
+The [verification record](docs/verification/2026-12-09.md) identifies its scope
+and the relationship to this documentation update. Later runs identify their
+own checked commits; documentation checks report separately from Lean checks.
 
 ## Reading routes and source layout
 
 | Your question | Start here |
 |---|---|
 | Why do closure, strategic atoms and Büchi have this form? | [Conceptual tour](docs/READING_GUIDE.md) |
-| Where are the full mathematical arguments in the thesis? | [Versioned thesis and page map](docs/thesis/README.md) |
+| Which written edition do the guide’s thesis references use? | [Historical v0.30 edition and page map](docs/thesis/README.md) |
 | What does each intermediate theorem establish? | [Results inventory](docs/RESULTS.md) and [proof route](docs/READING_GUIDE.md#8-why-the-translation-is-correct) |
 | How can I reproduce the checks? | [Verification guide](docs/VERIFY.md) |
 | How are the modules connected? | [Repository map](docs/PROJECT_MAP.md) and [complete index](docs/MODULE_INDEX.md) |
@@ -106,6 +106,27 @@ All 74 project Lean files are grouped in **[`Lean/`](Lean/README.md)**, includin
 
 ## Relationship to the thesis and other software
 
-The guide refers to **research revision v0.30 (19 September 2026)**. It complements rather than duplicates the thesis: the guide explains the construction's logic, the thesis develops the written arguments, and the Lean sources state and check the formal results. Some intermediate proofs and representations differ; there is no claim that every paragraph was formalized verbatim.
+Numbered thesis references in the conceptual tour refer specifically to the
+**historical research revision v0.30 (19 September 2026)**. They are not page
+references to the later, independently versioned PATH1 and PATH2 manuscripts.
+The repository's formal statements and their hypotheses are given in
+[RESULTS.md](docs/RESULTS.md) and the linked Lean sources.
+
+[**Thesis v0.30 and reading map**](docs/thesis/README.md).
+The thesis page identifies the 136-page research revision and its page references; hosting its PDF in the repository is still pending.
+
+The written and formal developments use some different intermediate proofs and
+representations. In particular, the written indexed-arena bound and this Lean
+implementation's composed counter are distinguished in
+[the cost contract](docs/RESULTS.md#4-additional-result-a-closed-bound-for-the-composed-counter).
 
 The [independent Python model checker](https://github.com/david-arruga/Compilation-from-ATL-to-ACG/tree/codex/thesis-alignment) has its own tests and measurements. These Lean results do **not** certify that Python program, parsing or loading arbitrary files, physical runtime, memory, ACG nonemptiness, or ATL* compilation. Those boundaries are listed in [RESULTS.md](docs/RESULTS.md); they are not missing steps in the advertised compilation theorem.
+
+## Citation and contributions
+
+Use [CITATION.cff](CITATION.cff) for software attribution and include the exact
+Git commit used. The manuscripts have separate bibliographic identities.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains the review and checking process;
+[CHANGELOG.md](CHANGELOG.md) records presentation changes. The
+[documentation index](docs/README.md) separates current guides from historical
+milestones.

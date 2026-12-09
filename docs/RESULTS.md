@@ -77,6 +77,11 @@ These exclusions delimit the current result; they are not newly opened obligatio
 
 ## 7. Versioned evidence
 
+The [verification record](verification/2026-12-09.md) identifies the successful
+source-layout revision used by the current reproduction commands. The thesis
+v0.30 entries below are historical edition records, not a claim that v0.30 is
+the latest manuscript.
+
 - Original mathematical/code snapshot documented by thesis v0.30: `1aa6f31bb55bdcdb6224fefbabd8c048b3fa73e8`, checked by [CI 35389925770](https://github.com/david-arruga/ATL-LEAN/actions/runs/35389925770).
 - Thesis-delivery checkpoint and previous reader entry: `c429d2f7cc7a29afddf491bde60eac837bd2f0b5`.
 - Official entry: `main`, in the same repository. It contains the retained proof modules, guides and checking entry points. [Main integration](MAIN_INTEGRATION.md) records the transition and exclusions; [the earlier reader record](CHECKPOINT_2026_09_21_READER_GUIDE.md) remains historical. Current CI reports record their own exact commit and file hashes.

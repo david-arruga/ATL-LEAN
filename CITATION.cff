@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "Please cite this software and include the exact Git commit used. Cite the associated manuscript separately when referring to its exposition."
+type: software
+title: "ATL to ACG: formally verified compilation and finite model checking"
+authors:
+  - family-names: Arruga
+    given-names: David
+repository-code: "https://github.com/david-arruga/ATL-LEAN"
+abstract: >-
+  Lean 4 formalization of compilation from alternating-time temporal logic to
+  automata over concurrent game structures, with soundness and completeness.
+  The development also verifies an executable finite-model decision procedure
+  and source-operation counter bounds under explicit representation assumptions.
+keywords:
+  - alternating-time temporal logic
+  - concurrent game structures
+  - automata
+  - model checking
+  - Lean 4
+  - formal verification

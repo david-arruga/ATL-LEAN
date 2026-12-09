@@ -2,7 +2,8 @@
 
 [Home](../README.md) · [Read the mathematics](READING_GUIDE.md) · [Result inventory](RESULTS.md) · [Module map](PROJECT_MAP.md)
 
-**Start with the ATL-to-ACG compilation theorem.** Checking it does not require running the finite model checker or understanding every cost module. These commands use the official `main` branch. No development branch is required.
+**Start with the ATL-to-ACG compilation theorem.** Checking it does not require running the finite model checker or understanding every cost module. The fixed revision below reproduces a recorded successful check; a normal clone
+of `main` gives the current project. No development branch is required.
 
 ## 1. Prerequisites and access
 
@@ -17,15 +18,16 @@ Use a new checkout rather than resetting one containing your own edits. On Windo
 ## 2. Clone the official project and preserve versions
 
 ```bash
-git clone https://github.com/david-arruga/ATL-LEAN.git
+git clone --no-checkout https://github.com/david-arruga/ATL-LEAN.git
 cd ATL-LEAN
+git checkout --detach 38522f90a0b2c1115db61d56809e2e57ec133aeb
 git rev-parse HEAD
 git status --short
 lake env lean --version
 lake exe cache get
 ```
 
-Record the full commit: `main` can advance. To reproduce a recorded run, use its `report.json` commit in a separate clone with `git switch --detach FULL_COMMIT_SHA` before checking.
+The selected commit passed [run 35610397212](https://github.com/david-arruga/ATL-LEAN/actions/runs/35610397212); see the [evidence record](verification/2026-12-09.md). Record the full commit of any other checkout: `main` can advance. To reproduce a recorded run, use its `report.json` commit in a separate clone with `git switch --detach FULL_COMMIT_SHA` before checking.
 
 `lean-toolchain` selects **Lean 4.33.1**. `lakefile.toml` requests mathlib `v4.33.1`; `lake-manifest.json` pins it to `0df444a360eaa60ab8c11dca51a86af692955474` and pins the other dependencies. Elan obtains the selected toolchain when needed. The cache command obtains matching dependency artifacts.
 
@@ -134,7 +136,7 @@ A browser-hosted development environment can use the same main branch and comman
 
 ## 9. Recorded evidence
 
-CI exercises both reader routes and preserves reports in a private Actions artifact for seven days. Save a local copy for longer retention. The [main integration record](MAIN_INTEGRATION.md) explains the current procedure and retained-source comparison. The [earlier reader-release record](CHECKPOINT_2026_09_21_READER_GUIDE.md) describes its own historical snapshots, not the current active target list.
+Full Lean CI exercises both reader routes and preserves reports in a private Actions artifact for seven days. Save a local copy for longer retention. The [main integration record](MAIN_INTEGRATION.md) explains the current procedure and retained-source comparison. The [earlier reader-release record](CHECKPOINT_2026_09_21_READER_GUIDE.md) describes its own historical snapshots, not the current active target list.
 
 The original theorem/cost snapshot `1aa6f31bb55bdcdb6224fefbabd8c048b3fa73e8` predates the checking helpers. To reproduce it, build and inspect its original source files; do not expect `Verification/` to exist there.
 
@@ -169,3 +171,29 @@ and [layout record](SOURCE_LAYOUT.md) identify the mapping.
 A normal clone contains the project's source, not downloaded Lean/mathlib
 binaries. Toolchain and dependency installation still require the steps above.
 The PDF distribution status is separate: see [the thesis page](thesis/README.md).
+
+## Documentation checks and CI triggers
+
+For Markdown or citation-only work, use the lightweight documentation workflow.
+It checks reader links and the existing helper tests without installing Lean.
+Its success is not a new proof verification. The local navigation command is:
+
+```bash
+python3 -B scripts/check_reader_docs.py
+```
+
+The full Lean workflow runs on qualifying pushes to `main`, pull requests into
+`main`, and manual dispatch. It excludes only changes wholly confined to
+Markdown files and `CITATION.cff`. Changes to Lean sources, dependency/build
+configuration, verification scripts or workflows therefore still run both
+mathematical inspection routes. Review-branch pushes do not add a duplicate
+full run alongside the pull-request run.
+
+The documentation workflow runs on relevant main pushes and pull requests,
+including changes to its checker and workflow. If required branch checks are
+configured later, account for the workflow path filters: a skipped full Lean
+workflow must not be mistaken for a newly successful proof check.
+
+Source-preservation checks still enforce the recorded relocation baseline.
+This documentation work neither relaxes those checks nor updates PATH2's pinned
+dependency. A deliberate future Lean edit needs its own review of that baseline.
