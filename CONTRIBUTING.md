@@ -1,5 +1,10 @@
 # Contributing
 
+Reader documentation should explain the constructions, results and assumptions
+provided by this repository. Keep its mathematical exposition self-contained
+and its claims tied to its own declarations and evidence. Historical records
+preserve their original context; current guides describe the current result.
+
 Start with the [main results](docs/RESULTS.md) and [reading guide](docs/READING_GUIDE.md).
 The repository currently requires authorized access. Submit focused pull requests
 against `main`, describing the problem, the resulting change and the checks run.

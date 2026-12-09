@@ -5,7 +5,7 @@
 **David Arruga. _Compilation from Alternating-Time Temporal Logic to Automata over Concurrent Game Structures_. Research revision v0.30, 19 September 2026. 136 PDF pages.**
 
 This page preserves the identity and page map of an earlier research edition.
-It does **not** identify the latest PATH1 or PATH2 manuscript. The conceptual
+It does **not** identify a later edition of the thesis. The conceptual
 tour explicitly marks its numbered thesis references as belonging to this
 edition; current formal claims are listed in [RESULTS.md](../RESULTS.md).
 

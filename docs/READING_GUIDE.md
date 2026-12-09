@@ -10,7 +10,7 @@ in the [edition map](thesis/README.md). Later manuscripts are versioned
 separately and can have different numbering and exposition. The linked Lean
 statements determine the formal claims described here.
 
-The central aim is to compile a formula into an automaton that accepts exactly the systems satisfying it. Solving an acceptance game on a finite system is a later application. This tour describes the verified reference construction, not a proposed optimized algorithm.
+The central aim is to compile a formula into an automaton that accepts exactly the systems satisfying it. Solving an acceptance game on a finite system is a later application. This tour follows the verified construction through its finite-decision application and explains the scope of its cost bounds.
 
 | Route | Topics |
 |---|---|

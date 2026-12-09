@@ -22,8 +22,8 @@ implementation have distinct counter contracts.
 ## Manuscript editions
 
 [Thesis v0.30](thesis/README.md) is a **historical** 136-page edition, identified by
-its manifest and page map. It is not the latest PATH1 or PATH2 manuscript, and
-its PDF is not currently included in this repository. Numbered thesis references
+its manifest and page map. It does not identify a later edition of the thesis,
+and its PDF is not currently included in this repository. Numbered thesis references
 in the conceptual tour explicitly belong to that edition. Later manuscripts
 are independently versioned and distributed; neither cloning this repository
 nor reading an old page map retrieves them.

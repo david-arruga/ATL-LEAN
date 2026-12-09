@@ -140,8 +140,6 @@ Full Lean CI exercises both reader routes and preserves reports in a private Act
 
 The original theorem/cost snapshot `1aa6f31bb55bdcdb6224fefbabd8c048b3fa73e8` predates the checking helpers. To reproduce it, build and inspect its original source files; do not expect `Verification/` to exist there.
 
-As a presentation reference, the [PFR repository](https://github.com/teorth/pfr) puts a mathematical statement, reading paths and build instructions before development history. Its results and code are not dependencies or evidence for ATL-LEAN.
-
 ## Source directory and existing checkouts
 
 All project Lean files are in `Lean/`. Run Lake commands from the **repository
@@ -194,6 +192,6 @@ including changes to its checker and workflow. If required branch checks are
 configured later, account for the workflow path filters: a skipped full Lean
 workflow must not be mistaken for a newly successful proof check.
 
-Source-preservation checks still enforce the recorded relocation baseline.
-This documentation work neither relaxes those checks nor updates PATH2's pinned
-dependency. A deliberate future Lean edit needs its own review of that baseline.
+Source-preservation checks enforce the recorded relocation baseline. A
+deliberate future Lean edit needs its own review of that baseline and the
+affected formal claims.

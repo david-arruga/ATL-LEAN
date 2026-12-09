@@ -5,6 +5,9 @@ evidence are kept in the linked records and pull requests.
 
 ## Unreleased — research documentation
 
+- Focus current reader guides on this repository's own constructions and formal
+  guarantees; retain the historical manuscript identity and verification scope.
+
 - Add a documentation index, software citation metadata and contribution guide.
 - Separate current formal results from the historical thesis v0.30 page map.
 - Use fixed-revision reproduction commands and an explicit verification record.
