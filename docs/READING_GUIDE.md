@@ -93,7 +93,7 @@ To check h = ⟨⟨A⟩⟩(safe U done), the automaton must be able to request c
 
 The **closure** is the finite repertoire of obligations needed for this purpose. The formula-labelled closure cl(φ) is closed under subformulas and normalized negation. For a positive temporal obligation η of globally or until form, it also retains the next-continuation formulas ⟨⟨A⟩⟩Xη and their negations.
 
-For our example, this repertoire contains h, its normalized negation, `safe`, `done`, their negations, and the prescribed next-continuation formulas. This is not a claim that all these labels are reached on every run. The revised transition from h can refer directly to h for its continuation; some next labels need not be reachable.
+For our example, this repertoire contains h, its normalized negation, `safe`, `done`, their negations, and the prescribed next-continuation formulas. This is not a claim that all these labels are reached on every run. The transition from h can refer directly to h for its continuation; some next labels need not be reachable.
 
 The closure is **not a set of system states or a set of winning states**. It organizes what the automaton can ask, not which answers are true. Nor is a strategic self-reference an instruction to expand δ(h) recursively forever while constructing the automaton: it is a finite destination reference.
 
