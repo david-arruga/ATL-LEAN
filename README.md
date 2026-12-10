@@ -1,4 +1,4 @@
-# ATL → ACG: a formally verified compilation
+# ATL-to-ACG Compilation: A Lean Formalization
 
 **David Arruga — _Compilation from Alternating-Time Temporal Logic to Automata over Concurrent Game Structures_**
 
@@ -111,3 +111,10 @@ Use [CITATION.cff](CITATION.cff) for software attribution and include the exact
 Git commit used. This citation identifies the Lean development.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains the review and checking process.
 The [documentation index](docs/README.md) lists the reader guides.
+
+## License
+
+The Lean sources, verification scripts and build/CI configuration are licensed
+under the [Apache License 2.0](LICENSE). Copyright 2026 David Arruga.
+See [NOTICE](NOTICE) for the licensing scope. Third-party dependencies retain
+their own licenses. Accompanying thesis manuscripts are outside this grant.
