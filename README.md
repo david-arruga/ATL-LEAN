@@ -14,6 +14,9 @@ $$
 
 [**Reading guide**](docs/READING_GUIDE.md) · [**Exact results and assumptions**](docs/RESULTS.md) · [**Verification instructions**](docs/VERIFY.md) · [**Documentation index**](docs/README.md)
 
+**Accompanying manuscript:** In preparation. The reading and verification guides
+linked above are available with the Lean sources in this repository.
+
 ## What is being constructed?
 
 ATL describes what a coalition can guarantee, regardless of the compatible choices of the other agents. For example,
@@ -105,6 +108,6 @@ or ATL* compilation. [RESULTS.md](docs/RESULTS.md) gives the precise boundaries.
 ## Citation and contributions
 
 Use [CITATION.cff](CITATION.cff) for software attribution and include the exact
-Git commit used. The manuscripts have separate bibliographic identities.
+Git commit used. This citation identifies the Lean development.
 [CONTRIBUTING.md](CONTRIBUTING.md) explains the review and checking process.
 The [documentation index](docs/README.md) lists the reader guides.
